@@ -1,263 +1,90 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { calculationConfig } from "@/lib/calc/config";
-import { getActionUser } from "@/lib/supabase/auth";
-import { addTotals, isCalendarDate, isUuid, mealTotals, validateMeal, type MealTotals } from "@/lib/meal";
-import { loadDayTotals, type DayTotalsResult } from "@/lib/meal-days-data";
+import { getServiceContext } from "@/lib/supabase/auth";
+import type { DayTotalsResult } from "@/lib/meal-days-data";
 import {
-  checkPlanFoods,
-  findLabelClash,
-  labelClashMessage,
-  validateMealPlan,
-  type PlanFood,
-} from "@/lib/meal-plan-save";
-import type { LoggedDay } from "@/lib/meal-planner";
-import { copyDayLabels, firstFreeMealLabel, mealsToCopy } from "@/lib/meal-slots";
-import { loadMeals } from "@/lib/overview-data";
-import { addDays } from "@/lib/week";
-import { logError } from "@/lib/log";
+  copyMealDay,
+  copyMealToDate,
+  deleteMeal,
+  loadDayTotalsFor,
+  loadPlanDayMeals,
+  mealSignInErrors,
+  saveMeal,
+  saveMealPlan,
+  setMealEaten,
+  type CopyMealDayResult,
+  type CopyMealResult,
+  type PlanDaysResult,
+  type SaveMealPlanResult,
+  type SaveMealResult,
+} from "@/lib/meals-service";
+import type { ServiceResult } from "@/lib/service-context";
 
-// warning: the meal saved but a follow-up step failed (for example the "eaten" tick).
-export type SaveMealResult = { ok: true; mealId: string; warning?: string } | { ok: false; error: string };
-const eatenWarning = "Meal saved, but it could not be ticked as eaten. Tick it on the Food page.";
+// The checks, database calls and messages are in src/lib/meals-service.ts, shared with the phone app.
+// These actions add the signed-in check and refresh the page after a change.
+export type { CopyMealDayResult, CopyMealResult, PlanDaysResult, SaveMealPlanResult, SaveMealResult };
+export type SetMealEatenResult = ServiceResult;
+export type DeleteMealResult = ServiceResult;
 
 export async function saveMealAction(rawMeal: unknown): Promise<SaveMealResult> {
-  const auth = await getActionUser();
-  if (!auth) return { ok: false, error: "You must be signed in to save a meal." };
-  const { supabase } = auth;
-
-  const validated = validateMeal(rawMeal);
-  if (!validated.ok) return validated;
-  const meal = validated.data;
-
-  const { data: mealId, error } = await supabase.rpc("save_meal", {
-    p_meal_id: meal.meal_id,
-    p_meal_date: meal.meal_date,
-    p_label: meal.label,
-    p_items: meal.items,
-  });
-  if (error?.code === "23505") {
-    return { ok: false, error: `${meal.label} is already used on that date. Choose another label.` };
-  }
-  if (error || typeof mealId !== "string") {
-    if (error) logError("meals.save", error);
-    return { ok: false, error: "Your meal could not be saved. Please try again." };
-  }
-
-  // save_meal does not take the tick, so it is set straight after. If that fails, the meal is still saved.
-  if (meal.eaten !== null) {
-    const { error: eatenError } = await supabase.from("meals").update({ eaten: meal.eaten }).eq("id", mealId);
-    if (eatenError) {
-      logError("meals.saveEaten", eatenError);
-      // The meal is saved, so report success; a retry would only hit "label already used".
-      return { ok: true, mealId, warning: eatenWarning };
-    }
-  }
-
+  const context = await getServiceContext();
+  if (!context) return { ok: false, error: mealSignInErrors.save };
+  const result = await saveMeal(context, rawMeal);
   // An edited meal's page shows the saved meal again. A new meal's form is simply cleared.
-  if (meal.meal_id !== null) refresh();
-  return { ok: true, mealId };
+  const editing = ((rawMeal as { mealId?: unknown }).mealId ?? null) !== null;
+  if (result.ok && !result.warning && editing) refresh();
+  return result;
 }
 
-export type CopyMealResult = { ok: true; label: string } | { ok: false; error: string };
-
-// "Log again": copies a saved meal's foods and grams to a date as a new logged meal, under the first
-// free label. Row-level security means only the owner's meal can be read.
 export async function copyMealToDateAction(mealId: unknown, date: unknown): Promise<CopyMealResult> {
-  const auth = await getActionUser();
-  if (!auth) return { ok: false, error: "You must be signed in to log a meal." };
-  const { supabase } = auth;
-  if (!isUuid(mealId) || typeof date !== "string" || !isCalendarDate(date)) return { ok: false, error: "Meal details are invalid." };
-
-  const [{ data: meal, error: mealError }, { data: sameDay, error: dayError }] = await Promise.all([
-    supabase.from("meals").select("meal_items(food_id, grams)").eq("id", mealId).maybeSingle(),
-    supabase.from("meals").select("label").eq("meal_date", date),
-  ]);
-  if (mealError || dayError) {
-    logError("meals.copy", mealError, dayError);
-    return { ok: false, error: "That meal could not be copied. Please try again." };
-  }
-  if (!meal) return { ok: false, error: "That meal was not found." };
-
-  const label = firstFreeMealLabel((sameDay ?? []).map((row) => row.label as string));
-  if (!label) return { ok: false, error: "All six meal labels are used on that day." };
-
-  const items = (meal.meal_items as { food_id: string; grams: number | string }[]).map((item) => ({ foodId: item.food_id, grams: Number(item.grams) }));
-  const saved = await saveMealAction({ mealId: null, date, label, items });
-  if (!saved.ok) return { ok: false, error: saved.error };
+  const context = await getServiceContext();
+  if (!context) return { ok: false, error: mealSignInErrors.copy };
+  const result = await copyMealToDate(context, mealId, date);
   // Today's totals on the Meals page count the new planned meal.
-  refresh();
-  return { ok: true, label };
+  if (result.ok) refresh();
+  return result;
 }
 
-export type CopyMealDayResult = { ok: true; count: number } | { ok: false; error: string };
-
-// "Copy yesterday": copies the meals on one date to another date with the same foods and grams,
-// all or nothing. Meals already there with the same foods and grams are skipped, so a second press
-// (after a reload, or in another tab) copies nothing. Each meal keeps its label when it is free on the
-// new date, otherwise it takes the next free one. It saves through save_meal_plan, so the copies start
-// unticked; from_plan is then cleared, because they did not come from the meal planner.
 export async function copyMealDayAction(fromDate: unknown, toDate: unknown): Promise<CopyMealDayResult> {
-  const auth = await getActionUser();
-  if (!auth) return { ok: false, error: "You must be signed in to copy meals." };
-  const { supabase } = auth;
-  if (typeof fromDate !== "string" || !isCalendarDate(fromDate) || typeof toDate !== "string" || !isCalendarDate(toDate) || fromDate === toDate) {
-    return { ok: false, error: "Meal details are invalid." };
-  }
-
-  const [{ data: fromMeals, error: fromError }, { data: toMeals, error: toError }] = await Promise.all([
-    supabase.from("meals").select("label, meal_items(food_id, grams)").eq("meal_date", fromDate).order("label").order("created_at"),
-    supabase.from("meals").select("label, meal_items(food_id, grams)").eq("meal_date", toDate),
-  ]);
-  if (fromError || toError || !fromMeals || !toMeals) {
-    logError("meals.copyDay", fromError, toError);
-    return { ok: false, error: "Those meals could not be copied. Please try again." };
-  }
-
-  type CopyMeal = { label: string; meal_items: { food_id: string; grams: number | string }[] };
-  const fromWithFoods = (fromMeals as CopyMeal[]).filter((meal) => meal.meal_items.length > 0);
-  if (fromWithFoods.length === 0) return { ok: false, error: "There are no meals to copy." };
-  const meals = mealsToCopy(fromWithFoods, toMeals as CopyMeal[]);
-  if (meals.length === 0) return { ok: false, error: "Those meals are already on that day, so nothing was copied." };
-  const labels = copyDayLabels(meals.map((meal) => meal.label), (toMeals as CopyMeal[]).map((row) => row.label));
-  if (!labels) return { ok: false, error: "There are not enough free meal labels to copy every meal. Nothing was copied." };
-
-  const { data: mealIds, error } = await supabase.rpc("save_meal_plan", {
-    p_meals: meals.map((meal, index) => ({
-      meal_date: toDate,
-      label: labels[index],
-      items: meal.meal_items.map((item) => ({ food_id: item.food_id, grams: Number(item.grams) })),
-    })),
-  });
-  // A meal saved elsewhere since the read above still hits the unique label index.
-  if (error?.code === "23505") return { ok: false, error: "A meal was saved on that day at the same time. Nothing was copied. Please try again." };
-  if (error || !Array.isArray(mealIds) || mealIds.length !== meals.length) {
-    logError("meals.copyDay", error);
-    return { ok: false, error: "Those meals could not be copied. Please try again." };
-  }
-  // The copies are saved either way, and nothing on screen reads from_plan, so a failure is only logged.
-  const { error: fromPlanError } = await supabase.from("meals").update({ from_plan: false }).in("id", mealIds as string[]);
-  if (fromPlanError) logError("meals.copyDayFromPlan", fromPlanError);
-  refresh();
-  return { ok: true, count: meals.length };
+  const context = await getServiceContext();
+  if (!context) return { ok: false, error: mealSignInErrors.copyDay };
+  const result = await copyMealDay(context, fromDate, toDate);
+  if (result.ok) refresh();
+  return result;
 }
 
-export type SaveMealPlanResult = { ok: true; mealIds: string[] } | { ok: false; error: string };
-
-// Saves a previewed meal plan as normal meals. Everything is checked again here, and the database
-// function saves the whole plan or nothing.
 export async function saveMealPlanAction(rawPlan: unknown): Promise<SaveMealPlanResult> {
-  const auth = await getActionUser();
-  if (!auth) return { ok: false, error: "You must be signed in to save a meal plan." };
-  const { supabase } = auth;
-
-  const validated = validateMealPlan(rawPlan);
-  if (!validated.ok) return validated;
-  const meals = validated.data;
-
-  const foodIds = [...new Set(meals.flatMap((meal) => meal.items.map((item) => item.food_id)))];
-  const dates = [...new Set(meals.map((meal) => meal.meal_date))];
-  const [foods, preferences, avoided, saved] = await Promise.all([
-    supabase.from("foods").select("id, name, role, diet_tags, portion_class").in("id", foodIds),
-    supabase.from("user_preferences").select("allergy_tags").maybeSingle(),
-    supabase.from("user_avoided_foods").select("food_id"),
-    supabase.from("meals").select("meal_date, label").in("meal_date", dates),
-  ]);
-  // If saved allergies or avoided foods cannot be read, save nothing rather than skip the check.
-  if (foods.error || preferences.error || avoided.error || saved.error || !foods.data || !avoided.data || !saved.data) {
-    logError("meals.savePlan", foods.error, preferences.error, avoided.error, saved.error);
-    return { ok: false, error: "Your plan could not be saved. Please try again." };
-  }
-
-  const foodError = checkPlanFoods(meals, foods.data as PlanFood[], {
-    allergyTags: preferences.data?.allergy_tags ?? [],
-    avoidedFoodIds: avoided.data.map((row) => row.food_id),
-  });
-  if (foodError) return { ok: false, error: foodError };
-  const clash = findLabelClash(meals, saved.data as { meal_date: string; label: string }[]);
-  if (clash) return { ok: false, error: clash };
-
-  const { data: mealIds, error } = await supabase.rpc("save_meal_plan", {
-    p_meals: meals.map(({ meal_date, label, items }) => ({ meal_date, label, items })),
-  });
-  // A meal saved elsewhere since the check above still hits the unique label index.
-  if (error?.code === "23505") return { ok: false, error: labelClashMessage };
-  if (error || !Array.isArray(mealIds) || mealIds.length !== meals.length) {
-    if (error) logError("meals.savePlan", error);
-    return { ok: false, error: "Your plan could not be saved. Please try again." };
-  }
-
-  return { ok: true, mealIds: mealIds as string[] };
+  const context = await getServiceContext();
+  if (!context) return { ok: false, error: mealSignInErrors.savePlan };
+  return saveMealPlan(context, rawPlan);
 }
 
-export type SetMealEatenResult = { ok: true } | { ok: false; error: string };
-
-// Ticks a meal as eaten, or unticks it. Row-level security limits the update to the owner's meals.
 export async function setMealEatenAction(mealId: unknown, eaten: unknown): Promise<SetMealEatenResult> {
-  const auth = await getActionUser();
-  if (!auth) return { ok: false, error: "You must be signed in to update a meal." };
-  const { supabase } = auth;
-  if (!isUuid(mealId) || typeof eaten !== "boolean") return { ok: false, error: "Meal details are invalid." };
-
-  const { data, error } = await supabase.from("meals").update({ eaten }).eq("id", mealId).select("id");
-  if (error) {
-    logError("meals.update", error);
-    return { ok: false, error: "The meal could not be updated. Please try again." };
-  }
-  if (!data || data.length === 0) return { ok: false, error: "Meal not found." };
+  const context = await getServiceContext();
+  if (!context) return { ok: false, error: mealSignInErrors.update };
+  const result = await setMealEaten(context, mealId, eaten);
   // The Dashboard and Meals totals count only ticked meals.
-  refresh();
-  return { ok: true };
+  if (result.ok) refresh();
+  return result;
 }
 
-export type DeleteMealResult = { ok: true } | { ok: false; error: string };
-
-// Row-level security limits the delete to the owner's meals. Meal items go with the meal.
 export async function deleteMealAction(mealId: unknown): Promise<DeleteMealResult> {
-  const auth = await getActionUser();
-  if (!auth) return { ok: false, error: "You must be signed in to delete a meal." };
-  const { supabase } = auth;
-  if (!isUuid(mealId)) return { ok: false, error: "Meal details are invalid." };
-
-  const { data, error } = await supabase.from("meals").delete().eq("id", mealId).select("id");
-  if (error) {
-    logError("meals.delete", error);
-    return { ok: false, error: "The meal could not be deleted. Please try again." };
-  }
-  if (!data || data.length === 0) return { ok: false, error: "Meal not found." };
-  refresh();
-  return { ok: true };
+  const context = await getServiceContext();
+  if (!context) return { ok: false, error: mealSignInErrors.delete };
+  const result = await deleteMeal(context, mealId);
+  if (result.ok) refresh();
+  return result;
 }
 
-// For the meal builder, whose date can change in the browser. See loadDayTotals.
 export async function loadDayTotalsAction(date: unknown, excludeMealId: unknown): Promise<DayTotalsResult> {
-  const auth = await getActionUser();
-  if (!auth) return { ok: false };
-  if (typeof date !== "string" || !isCalendarDate(date)) return { ok: false };
-  if (excludeMealId !== null && !isUuid(excludeMealId)) return { ok: false };
-  return loadDayTotals(auth.supabase, date, excludeMealId);
+  const context = await getServiceContext();
+  if (!context) return { ok: false };
+  return loadDayTotalsFor(context, date, excludeMealId);
 }
 
-export type PlanDaysResult = { ok: true; logged: Record<string, LoggedDay> } | { ok: false };
-
-// Labels and totals of the meals already saved on each date of a plan, for the meal planner.
 export async function loadPlanDaysAction(startDate: unknown, days: unknown): Promise<PlanDaysResult> {
-  const auth = await getActionUser();
-  if (!auth) return { ok: false };
-  const { supabase } = auth;
-  if (typeof startDate !== "string" || !isCalendarDate(startDate)) return { ok: false };
-  if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > calculationConfig.meal_planner.max_days) {
-    return { ok: false };
-  }
-
-  const meals = await loadMeals(supabase, startDate, addDays(startDate, days - 1));
-  if (!meals) return { ok: false };
-  const logged: Record<string, { labels: string[]; totals: MealTotals }> = {};
-  for (const meal of meals) {
-    const day = (logged[meal.meal_date] ??= { labels: [], totals: mealTotals([]) });
-    day.labels.push(meal.label);
-    day.totals = addTotals(day.totals, meal.totals);
-  }
-  return { ok: true, logged };
+  const context = await getServiceContext();
+  if (!context) return { ok: false };
+  return loadPlanDayMeals(context, startDate, days);
 }

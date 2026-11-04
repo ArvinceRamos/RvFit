@@ -1,5 +1,6 @@
-import { supabase } from "~/lib/supabase";
+import { sharedClient, supabase } from "~/lib/supabase";
 import { logError } from "@/lib/log";
+import type { ServiceContext, ServiceResult } from "@/lib/service-context";
 
 // The mobile counterpart of the web's getActionUser(): the signed-in user's ID from the current
 // session. Every write also passes row-level security, which checks the token on the server, so a
@@ -10,7 +11,13 @@ export async function currentUserId(): Promise<string | null> {
   return data.session?.user.id ?? null;
 }
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+/** The signed-in user in the shape the shared services take (src/lib/*-service.ts), or null. */
+export async function currentContext(): Promise<ServiceContext | null> {
+  const userId = await currentUserId();
+  return userId ? { supabase: sharedClient, userId } : null;
+}
+
+export type ActionResult = ServiceResult;
 
 /** Network failures surface as thrown TypeErrors; give them the web's plain wording. */
 export function networkMessage(error: unknown, fallback: string): string {

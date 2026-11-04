@@ -6,6 +6,9 @@ vi.mock("~/lib/supabase", () => ({
   get supabase() {
     return fake.current!.client;
   },
+  get sharedClient() {
+    return fake.current!.client;
+  },
 }));
 vi.mock("~/lib/env", () => ({ env: { webUrl: "https://app.test", supabaseUrl: "", supabaseAnonKey: "", googleAuthEnabled: false } }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
