@@ -1,11 +1,11 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { maxDisplayNameLength } from "@/lib/display-name";
 import { GUEST_DRAFT_STORAGE_KEY } from "@/lib/guest-draft";
 import { MEAL_DRAFTS_STORAGE_KEY } from "@/lib/meal-form";
 import { WORKOUT_DRAFTS_STORAGE_KEY } from "@/lib/workout-draft";
-import { Alert, Button, Card, Field, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
+import { Alert, Button, Card, Divider, Field, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
 import { useAction } from "~/lib/actions";
 import { refreshAll } from "~/lib/query";
 import { supabase } from "~/lib/supabase";
@@ -13,7 +13,8 @@ import { deleteAccount, saveDisplayName } from "~/services/account";
 import { useTheme, type ThemeChoice } from "~/theme/theme";
 
 // Account details: the email (read only) and an optional name used in the Today greeting.
-export function AccountCard({ email, name }: { email: string; name: string }) {
+// children: the phone's own account controls (appearance, log out), which sit in the web's header.
+export function AccountCard({ email, name, children }: { email: string; name: string; children?: ReactNode }) {
   const [value, setValue] = useState(name);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
   const save = useAction(saveDisplayName, "Your name could not be saved. Please try again.");
@@ -39,21 +40,20 @@ export function AccountCard({ email, name }: { email: string; name: string }) {
         </Row>
         <Txt tone="muted" variant="xs">Used for the greeting on Today.</Txt>
         {message ? <Alert tone={message.ok ? "success" : "danger"}>{message.text}</Alert> : null}
+        {children ? <><Divider style={{ marginVertical: 6 }} />{children}</> : null}
       </Stack>
     </Card>
   );
 }
 
 // Follow the phone's setting, or always light or dark (the web header toggle).
-export function AppearanceCard() {
+export function AppearanceSetting() {
   const { choice, setChoice } = useTheme();
   return (
-    <Card>
-      <Stack gap={10}>
-        <Txt variant="section">Appearance</Txt>
-        <Segmented<ThemeChoice> label="Theme" onChange={setChoice} options={[{ value: "system", label: "Phone" }, { value: "light", label: "Day" }, { value: "dark", label: "Night" }]} value={choice} />
-      </Stack>
-    </Card>
+    <Stack gap={6}>
+      <Txt variant="label">Appearance</Txt>
+      <Segmented<ThemeChoice> label="Appearance" onChange={setChoice} options={[{ value: "system", label: "Phone" }, { value: "light", label: "Day" }, { value: "dark", label: "Night" }]} value={choice} />
+    </Stack>
   );
 }
 
@@ -142,12 +142,10 @@ export function DeleteAccountSection() {
 
 export function HelpLinks() {
   return (
-    <Card compact>
-      <Row gap={18} style={{ justifyContent: "center" }} wrap>
-        <TextLink onPress={() => router.push("/privacy")}>Privacy</TextLink>
-        <TextLink onPress={() => router.push("/terms")}>Terms</TextLink>
-        <TextLink onPress={() => router.push("/glossary")}>Glossary</TextLink>
-      </Row>
-    </Card>
+    <Row gap={10} style={{ justifyContent: "center" }} wrap>
+      <TextLink onPress={() => router.push("/privacy")} tall tone="muted">Privacy</TextLink>
+      <TextLink onPress={() => router.push("/terms")} tall tone="muted">Terms</TextLink>
+      <TextLink onPress={() => router.push("/glossary")} tall tone="muted">Glossary</TextLink>
+    </Row>
   );
 }

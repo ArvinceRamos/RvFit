@@ -27,6 +27,7 @@ import { firstFreeMealLabel, mealLabels, takenMealLabels } from "@/lib/meal-slot
 import { allergenNotice } from "@/lib/preferences";
 import { describeRemaining, formatGrams, formatKcal } from "@/lib/remaining-format";
 import { remainingTargets, suggestFoodsByRole, type SuggestionRole } from "@/lib/suggestions";
+import { formatCalendarDate } from "@/lib/workouts/format";
 import { DateStepper } from "~/components/date-stepper";
 import { FoodPicker } from "~/components/food-picker";
 import { Screen } from "~/components/screen";
@@ -231,7 +232,10 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
           Carbs {describeRemaining(remaining.carbs_g, "g")} · Fat {describeRemaining(remaining.fat_g, "g")} · Fiber {remaining.fiber_g === null ? "Incomplete" : describeRemaining(remaining.fiber_g, "g")}
         </Txt>
         {remaining.fiber_g === null ? <Txt tone="muted" variant="small">Some foods have no fiber listed, so the remaining fiber is not shown.</Txt> : null}
-        <Button onPress={() => setShowSuggestions((shown) => !shown)} size="sm" variant="secondary">{showSuggestions ? "Hide suggestions" : "Show suggestions"}</Button>
+        <Row style={{ justifyContent: "space-between", marginTop: 8 }} wrap>
+          <Txt variant="section">Suggested foods</Txt>
+          <Button onPress={() => setShowSuggestions((shown) => !shown)} size="sm" variant="secondary">{showSuggestions ? "Hide suggestions" : "Show suggestions"}</Button>
+        </Row>
         {showSuggestions ? (
           <Stack gap={14}>
             <Txt tone="muted" variant="small">These are foods to consider, not amounts. Add one, then enter how much you eat.</Txt>
@@ -365,7 +369,7 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
       <Card>
         <Stack gap={10}>
           <Txt variant="section">{dayResult?.ok && dayResult.planned.kcal > 0 ? "Left after planned meals" : "Left for the day"}</Txt>
-          <Txt tone="muted" variant="small">Your target for this date, minus every meal saved for it (planned ones too) and the foods in this meal.</Txt>
+          <Txt tone="muted" variant="small">Your target for {isCalendarDate(date) ? formatCalendarDate(date) : "this date"}, minus every meal saved for it (planned ones too) and the foods in this meal.</Txt>
           {remainingView}
         </Stack>
       </Card>

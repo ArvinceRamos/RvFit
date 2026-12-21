@@ -5,8 +5,10 @@ project as the website and reuses the website's own logic. Setup, commands and b
 [`mobile/README.md`](../mobile/README.md). This page records how it is built, the decisions behind it,
 what matches the website, and what is still unverified.
 
-Status on 2026-11-02: every web feature has a screen, tested by hand on the Android emulator against
-local Supabase. Nothing is pushed, deployed or published to a store. iOS has never been built or run.
+Status on 2026-12-22: every web feature has a screen. The November build was tested by hand on the
+Android emulator against local Supabase. The December layouts (jobs UX-5 to UX-14) were checked screen by
+screen beside the website in a 390 px browser, not on an emulator or a phone. Nothing is pushed, deployed
+or published to a store. iOS has never been built or run.
 
 ## Architecture
 
@@ -51,6 +53,11 @@ local Supabase. Nothing is pushed, deployed or published to a store. iOS has nev
 | Email links use PKCE with S256 and return to `rvfit://auth/callback` | Only the phone that asked can use the link. `crypto.subtle.digest` was added because supabase-js otherwise fell back to the weaker `plain` method (and showed a dev warning). |
 | Portrait only (`app.json`) | The screens are designed for a phone held upright. |
 | Dates use a one-day stepper; pickers use chips | Simpler than native date and select pickers, and the same on Android and iOS. |
+| The workout log shows each exercise as one line with Change; the chips open under it | The web uses one select per exercise. Showing every swap as chips made a 4-exercise log about 3,760 px tall; one line brings it to about 2,170 px, shorter than the web's 2,600. |
+| Chips and segmented buttons look 38 px tall but take taps 3 px above and below (hitSlop) | Taps on frequent actions are at least 44 px without making rows taller than the web's. The 390 px browser preview ignores hitSlop, so this is only true on a phone. |
+| Me puts Appearance and Log out inside the Account card, and Privacy, Terms and Glossary as plain links under Delete | The web has the theme switch and Log out in its header. In cards of their own they made Me about 1.6 screens; now it is about 1.55, and nothing is hidden. |
+| Progress says "Log a weigh-in above" as plain text where the web links to its weigh-in form | The phone cannot jump to a place on the same screen, and the form is just above. |
+| Food remembers the tab only while the screen is open, and a save names the tab ("It is under Upcoming") | The web keeps the tab in its address; the phone has no address bar. |
 | Deletes ask with the phone's own Yes/No dialog | Familiar on each platform; the web shows inline Yes/No buttons. |
 | The meal planner is two steps (pick, then preview) | The web's side-by-side layout does not fit a phone. |
 | The welcome and log-in screens have the web's 3D light ribbon (expo-gl), and are always dark like the web's landing and auth pages | The user asked for the web look on the phone (2026-11-03). It is the web's phone ("lite") scene: the same path, strands, shaders, keyframes and glide, drawn with plain GL (three is used only for the curve and camera maths). Welcome moves one stop per stage card as you scroll; the auth screens hold the hero pose. It draws every frame while the camera glides and about 30 fps once settled, pauses when its screen is hidden or the app is in the background, and keeps a static ribbon with reduce motion on or if GL fails. Cards are 90% opaque instead of the web's blur, so grey text stays readable over the lines. |
@@ -68,16 +75,16 @@ local Supabase. Nothing is pushed, deployed or published to a store. iOS has nev
 | `/login`, `/signup` | `login`, `signup` | Ribbon in its hero pose. Google sign-in (the "G" mark and the "or" divider, as on the web) sits behind `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED`, like the web flag. |
 | `/forgot-password`, `/reset-password` | `forgot-password`, `reset-password` | Links open the app. Ribbon in its hero pose. |
 | `/auth/callback` | `auth/callback` | Deep link `rvfit://auth/callback?code=…`; an expired link goes to Log in. |
-| `/dashboard` (Today) | Today tab | Setup steps, eaten today, meals, workout, activity cards, check-in. |
-| `/week` | `week` | |
-| `/meals` | Food tab | Today, Plan and History; Copy yesterday; Log again today. |
-| `/meals/new`, `/meals/[id]` | `meal/new`, `meal/[id]` | |
-| `/meals/plan` | `meal/plan` | Two steps. |
+| `/dashboard` (Today) | Today tab | First visit: setup steps only. Then four blocks: calories left (macros in one line), meals with Add food, workout or rest day, one next step. About 1.2 screens with three meals. |
+| `/week` | `week` | Titled Week, as on the web. |
+| `/meals` | Food tab | Today's totals, Add food, tabs Today, Upcoming (with Plan meals) and History; Copy yesterday; Log again today; Browse foods and Food settings at the bottom. |
+| `/meals/new`, `/meals/[id]` | `meal/new`, `meal/[id]` | Titled Add food and Edit meal. One search and Recent foods; the meal, date and Eaten as one line with Change; Save stays on screen with the meal's calories. |
+| `/meals/plan` | `meal/plan` | Titled Plan meals. Two steps. |
 | `/foods` | `foods` | Search, role and raw/cooked filters, Show more. |
-| `/workouts` | Train tab | Plan with Swap and Reset to default, recent workouts with Edit and Delete. |
-| `/workouts/log/new`, `/workouts/log/[id]` | `workout/new`, `workout/[id]` | Reps and Weight labels shown once, above the first set. |
-| `/progress` | Progress tab | Weigh-ins, chart, calories strip, check-in, steps, sleep, workouts per week. |
-| `/profile`, `/account` | Me tab | Target summary, links to the three pages below, account, appearance, log out, delete account. |
+| `/workouts` | Train tab | Only the next workout is open, with one main button; other days fold to one line. Swap and Reset to default, recent workouts with Edit and Delete. |
+| `/workouts/log/new`, `/workouts/log/[id]` | `workout/new`, `workout/[id]` | Save stays on screen. Each exercise is one line with Change. Reps and Weight labels shown once, above the first set; sets can be removed down to one; one tip at most. |
+| `/progress` | Progress tab | One sentence that answers "is it working?", the weight chart and the check-in first; then Weight, Training (with Strength) and Activity. Each block fails alone. |
+| `/profile`, `/account` | Me tab | Target summary, links to the three pages below, account (with appearance and log out), delete account. About 1.55 screens. |
 | `/profile/target` | `target` | Change target: the check-in, then the form. |
 | `/workouts/plan` | `training-plan` | Experience, equipment and training days. |
 | `/meals/settings` | `food-settings` | Allergies and foods to avoid. |

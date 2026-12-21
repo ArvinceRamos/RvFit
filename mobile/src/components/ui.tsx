@@ -47,6 +47,7 @@ export function Txt({
   style,
   numberOfLines,
   accessibilityRole,
+  accessibilityLabel,
   selectable,
 }: {
   children: ReactNode;
@@ -57,6 +58,7 @@ export function Txt({
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
   accessibilityRole?: "header" | "text" | "alert" | "summary";
+  accessibilityLabel?: string;
   selectable?: boolean;
 }) {
   const { colors } = useTheme();
@@ -70,6 +72,7 @@ export function Txt({
   }[tone];
   return (
     <Text
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole={accessibilityRole ?? (variant === "title" || variant === "h1" || variant === "section" || variant === "h2" ? "header" : undefined)}
       numberOfLines={numberOfLines}
       selectable={selectable}
@@ -346,6 +349,8 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ selected, checked: selected }}
+            // 38 px to look like the web, 44 px to tap.
+            hitSlop={{ top: 3, bottom: 3 }}
             key={option.value}
             onPress={() => onChange(option.value)}
             style={{ flex: 1, minHeight: 38, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, backgroundColor: selected ? colors.accent : "transparent" }}
@@ -367,6 +372,8 @@ export function Chip({ label, selected, onPress, accessibilityHint, disabled }: 
       accessibilityRole={onPress ? "checkbox" : "text"}
       accessibilityState={{ checked: !!selected, disabled: !!disabled }}
       disabled={disabled || !onPress}
+      // 38 px to look like the web, 44 px to tap. Rows of chips have an 8 px gap, so the areas never overlap.
+      hitSlop={{ top: 3, bottom: 3 }}
       onPress={onPress}
       style={{
         flexDirection: "row",

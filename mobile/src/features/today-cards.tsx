@@ -80,7 +80,7 @@ export function SetupCard({ flags }: { flags: SetupFlags }) {
               <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: step.done ? colors.accent : "transparent", borderWidth: step.done ? 0 : 1, borderColor: colors.edge }}>
                 {step.done ? <Icon color={colors.onAccent} name="check" size={12} strokeWidth={3} /> : <Txt tone="muted" variant="xs">{index + 1}</Txt>}
               </View>
-              <Txt accessibilityRole="text" style={step.done ? { textDecorationLine: "line-through" } : undefined} tone={step.done ? "muted" : "ink"} variant="label">
+              <Txt accessibilityLabel={`${step.title} ${step.done ? "(done)" : "(not done yet)"}`} accessibilityRole="text" style={step.done ? { textDecorationLine: "line-through" } : undefined} tone={step.done ? "muted" : "ink"} variant="label">
                 {step.title}
               </Txt>
             </Row>

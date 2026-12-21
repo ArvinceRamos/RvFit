@@ -141,7 +141,7 @@ function DayPlan({ day, weekday, template, isNext, isOpen, restDay, defaultExerc
             <Button full onPress={log} variant={restDay ? "secondary" : "primary"}>{restDay ? "Train today instead" : "Log this workout"}</Button>
           </>
         ) : (
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: unfolded }} onPress={() => setUnfolded((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36 }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: unfolded }} onPress={() => setUnfolded((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
             <View style={{ flex: 1 }}>{title}</View>
             <Txt tone="muted" variant="small">{day.slots.length} exercises</Txt>
             <View style={{ transform: [{ rotate: unfolded ? "90deg" : "0deg" }] }}><Icon color={colors.muted} name="chevron-right" /></View>
@@ -154,7 +154,7 @@ function DayPlan({ day, weekday, template, isNext, isOpen, restDay, defaultExerc
             <Stack gap={2} key={slot.key}>
               <Txt weight="semibold">{slot.exercise.name}</Txt>
               <Txt tone="muted" variant="small">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</Txt>
-              {slot.exercise.cue ? <Txt accessibilityRole="text" style={{ fontStyle: "italic" }} tone="muted" variant="small">{slot.exercise.cue}</Txt> : null}
+              {slot.exercise.cue ? <Txt accessibilityLabel={`Form tip: ${slot.exercise.cue}`} accessibilityRole="text" style={{ fontStyle: "italic" }} tone="muted" variant="small">{slot.exercise.cue}</Txt> : null}
               <SwapControl
                 choices={swapOptions(template, slot.key).filter((option) => option.key !== defaultKey).map((option) => ({ key: option.key, label: choiceLabel(option) }))}
                 isSwapped={slot.exercise.key !== defaultKey}
@@ -179,15 +179,15 @@ function SwapControl({ templateKey, slotKey, choices, isSwapped }: { templateKey
 
   return (
     <Stack gap={6}>
-      <Row gap={16}>
+      <Row gap={8}>
         {choices.length > 0 ? (
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 6 }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingRight: 8 }}>
             <Txt style={{ textDecorationLine: "underline" }} variant="label">Swap</Txt>
             <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}><Icon color={colors.muted} name="chevron-down" size={16} /></View>
           </Pressable>
         ) : null}
         {isSwapped ? (
-          <TextLink onPress={async () => { if (!busy && (await reset.run({ templateKey, slotKey })).ok) setOpen(false); }}>Reset to default</TextLink>
+          <TextLink onPress={async () => { if (!busy && (await reset.run({ templateKey, slotKey })).ok) setOpen(false); }} tall>Reset to default</TextLink>
         ) : null}
       </Row>
       {open ? (
@@ -228,9 +228,9 @@ function RecentWorkout({ log }: { log: { id: string; template_key: string; day_k
           <Txt weight="bold">{dayName(log.template_key, log.day_key)}</Txt>
           <Txt tone="muted" variant="small">{formatCalendarDate(log.performed_on)} · {setCount} {setCount === 1 ? "set" : "sets"}</Txt>
         </Stack>
-        <Row gap={16}>
-          <TextLink onPress={() => router.push(`/workout/${log.id}`)}>Edit</TextLink>
-          <TextLink onPress={removeWorkout} tone="danger">{remove.pending ? "Deleting…" : "Delete"}</TextLink>
+        <Row gap={4} style={{ marginRight: -8, marginTop: -6 }}>
+          <TextLink accessibilityLabel={`Edit ${dayName(log.template_key, log.day_key)}, ${formatCalendarDate(log.performed_on)}`} onPress={() => router.push(`/workout/${log.id}`)} tall>Edit</TextLink>
+          <TextLink onPress={removeWorkout} tall tone="danger">{remove.pending ? "Deleting…" : "Delete"}</TextLink>
         </Row>
       </Row>
       {remove.error ? <Txt tone="danger" variant="small">{remove.error}</Txt> : null}

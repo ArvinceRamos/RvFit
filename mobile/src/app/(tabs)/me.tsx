@@ -7,7 +7,7 @@ import { loadCurrentTarget, targetSourceLabel } from "@/lib/target-data";
 import { goalPaceLabel } from "@/lib/target-options";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
 import { Alert, Card, Divider, Stack, TextLink, Txt } from "~/components/ui";
-import { AccountCard, AppearanceCard, DeleteAccountSection, HelpLinks, LogoutButton } from "~/features/account-cards";
+import { AccountCard, AppearanceSetting, DeleteAccountSection, HelpLinks, LogoutButton } from "~/features/account-cards";
 import { useUser } from "~/lib/auth";
 import { keys } from "~/lib/query";
 import { sharedClient } from "~/lib/supabase";
@@ -79,11 +79,12 @@ export default function Me() {
         ))}
       </Card>
 
-      <AccountCard email={user.email ?? ""} name={savedDisplayName(user.user_metadata)} />
-      <AppearanceCard />
-      <LogoutButton />
-      <HelpLinks />
+      <AccountCard email={user.email ?? ""} name={savedDisplayName(user.user_metadata)}>
+        <AppearanceSetting />
+        <LogoutButton />
+      </AccountCard>
       <DeleteAccountSection />
+      <HelpLinks />
       <Txt center tone="muted" variant="xs">{DISCLAIMER}</Txt>
     </Screen>
   );

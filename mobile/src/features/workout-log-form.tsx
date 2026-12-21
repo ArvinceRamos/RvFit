@@ -66,6 +66,8 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
   const [saving, setSaving] = useState(false);
   const [units, setUnits] = useState<PreferredUnits>((restored ?? baseline).units);
   const [duration, setDuration] = useState((restored ?? baseline).duration ?? baseline.duration ?? "");
+  // The exercise whose other choices are open. One line per exercise otherwise, like the web's select.
+  const [choosing, setChoosing] = useState<string | null>(null);
   // One save key per new workout, kept in the draft once Save is pressed, so pressing Save again
   // after a lost reply updates that workout instead of adding a second one.
   const [saveKey] = useState(() => restored?.saveKey ?? (initial.logId ? undefined : globalThis.crypto?.randomUUID?.()));
@@ -207,17 +209,36 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
         return (
           <View key={slot.slotKey} style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, padding: 14, gap: 10 }}>
             <Stack gap={6}>
-              <Txt variant="label">Exercise</Txt>
-              {slot.choices.length > 1 ? (
+              <Row style={{ justifyContent: "space-between" }}>
+                <Txt style={{ flex: 1 }} variant="h2">{choice.label}</Txt>
+                {slot.choices.length > 1 ? (
+                  <TextLink
+                    accessibilityLabel={choosing === slot.slotKey ? `Close the choices for ${choice.label}` : `Change ${choice.label}`}
+                    onPress={() => setChoosing((open) => (open === slot.slotKey ? null : slot.slotKey))}
+                    tall
+                  >
+                    {choosing === slot.slotKey ? "Close" : "Change"}
+                  </TextLink>
+                ) : null}
+              </Row>
+              {choosing === slot.slotKey ? (
                 <Row gap={8} wrap>
-                  {slot.choices.map((item) => <Chip key={item.key} label={item.label} onPress={() => chooseExercise(slot, item.key)} selected={entry.exerciseKey === item.key} />)}
+                  {slot.choices.map((item) => (
+                    <Chip
+                      key={item.key}
+                      label={item.label}
+                      onPress={() => {
+                        chooseExercise(slot, item.key);
+                        setChoosing(null);
+                      }}
+                      selected={entry.exerciseKey === item.key}
+                    />
+                  ))}
                 </Row>
-              ) : (
-                <Txt variant="h2">{choice.label}</Txt>
-              )}
+              ) : null}
             </Stack>
             <Txt tone="muted" variant="small">Plan: {slot.planText}</Txt>
-            {choice.cue ? <Txt style={{ fontStyle: "italic" }} tone="muted" variant="small">{choice.cue}</Txt> : null}
+            {choice.cue ? <Txt accessibilityLabel={`Form tip: ${choice.cue}`} style={{ fontStyle: "italic" }} tone="muted" variant="small">{choice.cue}</Txt> : null}
             {sessions ? (
               <Stack gap={6}>
                 <Txt tone="muted" variant="small">Last time: {last ? lastTimeText(last, choice.measure, units) : "not logged yet"}</Txt>
@@ -248,7 +269,7 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
               );
             })}
             {entry.sets.length < maxSetsPerExercise ? (
-              <TextLink onPress={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: [...current.sets, { ...blankSet }] }))}>Add set</TextLink>
+              <Row style={{ marginLeft: -8 }}><TextLink onPress={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: [...current.sets, { ...blankSet }] }))} tall>Add set</TextLink></Row>
             ) : null}
           </View>
         );
