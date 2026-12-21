@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { addActivityAction, type ActivityLogResult } from "@/app/dashboard/actions";
 import { DeleteActivityButton } from "@/components/delete-activity-button";
+import { FailedText } from "@/components/failed-block";
 import { Icon } from "@/components/icon";
 import { localToday } from "@/components/today-summary";
 import { calculationConfig } from "@/lib/calc/config";
@@ -16,15 +17,17 @@ function activityLabel(key: string): string {
 
 // Add an Other activity on today's local date, and list today's entries with Delete. Each save or delete
 // re-renders Progress, so the list and the Burned today card's Other activity tile update. No walking: steps count it.
-export function OtherActivityCard({ entries, className = "" }: { entries: ActivityEntry[]; className?: string }) {
+export function OtherActivityCard({ entries, className = "" }: { entries: ActivityEntry[] | "error"; className?: string }) {
   return (
     <section className={`card ${className}`}>
-      <h2 className="section-title flex items-center gap-2"><Icon className="size-5 text-accent-text" name="workouts" />Other activity</h2>
+      <h3 className="section-title flex items-center gap-2"><Icon className="size-5 text-accent-text" name="workouts" />Other activity</h3>
       <div className="mt-4 grid gap-6 md:grid-cols-2">
         <AddActivityForm />
         <div>
-          <h3 className="text-sm font-semibold">Today</h3>
-          {entries.length === 0 ? (
+          <h4 className="text-sm font-semibold">Today</h4>
+          {entries === "error" ? (
+            <FailedText what="Today's activity" />
+          ) : entries.length === 0 ? (
             <p className="mt-2 text-sm text-muted">No activity added today.</p>
           ) : (
             <ul className="mt-2 grid gap-2">

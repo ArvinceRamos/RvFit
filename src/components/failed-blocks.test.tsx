@@ -1,0 +1,129 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadDashboard } from "@/lib/dashboard-data";
+import { nextStepFailed, nextSteps } from "@/lib/next-step";
+import { loadProgress } from "@/lib/progress-data";
+import { testClient } from "@/lib/service-test-client";
+import { isFirstVisit } from "@/lib/setup-steps";
+
+vi.mock("@/app/progress/actions", () => ({}));
+vi.mock("@/app/profile/actions", () => ({}));
+vi.mock("@/app/account/actions", () => ({}));
+vi.mock("@/app/dashboard/actions", () => ({}));
+vi.mock("@/app/meals/actions", () => ({}));
+
+import { DashboardView } from "./dashboard-view";
+import { ProgressView } from "./progress-view";
+
+// One failed read on Today or Progress: its block says so, and everything else still shows (audit T5).
+const today = "2026-12-22";
+const now = Date.UTC(2026, 11, 22, 4);
+const failure = { error: { code: "XX000", message: "read failed" } };
+
+const target = { target_kcal: 2100, protein_g: 120, carbs_g: 230, fat_g: 67, fiber_g: 28, source: "manual", goal: null, pace: null, floor_applied: false, created_at: "2026-11-01T00:00:00Z" };
+const weighIn = { id: "w1", logged_at: "2026-12-21T00:00:00Z", weight_kg: 74.5, waist_cm: null, chest_cm: null, hips_cm: null };
+const saved: Record<string, unknown> = {
+  calorie_targets: [target],
+  body_logs: [weighIn],
+  meals: [],
+  workout_logs: [],
+  daily_activity: [{ on_date: today, steps: 8500, sleep_minutes: 450 }],
+  activity_logs: [],
+};
+// Read with maybeSingle on Progress, and with limit on Today.
+const preferences = { experience: "beginner", equipment: "gym", training_days: 3 };
+
+// Every read of a table gets the same reply: its saved rows, or a failure for the tables in failing.
+function database(failing: readonly string[], preferenceRows: unknown) {
+  const db = testClient();
+  const rows = { ...saved, profiles: { preferred_units: "metric" }, user_preferences: preferenceRows };
+  for (const [table, data] of Object.entries(rows)) {
+    db.onTable(table, ...Array.from({ length: 6 }, () => (failing.includes(table) ? failure : { data })));
+  }
+  return db.context.supabase;
+}
+
+let log: ReturnType<typeof vi.spyOn>;
+beforeEach(() => { log = vi.spyOn(console, "error").mockImplementation(() => {}); });
+afterEach(() => vi.restoreAllMocks());
+
+describe("Progress", () => {
+  const load = (...failing: string[]) => loadProgress(database(failing, preferences), today, now);
+  const html = async (...failing: string[]) => renderToStaticMarkup(<ProgressView now={now} result={await load(...failing)} timeZone="UTC" />);
+
+  it("shows no failure when every read works", async () => {
+    expect(await html()).not.toContain("could not be loaded");
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("keeps the weight, calories and workouts when steps fail, and never shows the steps as empty", async () => {
+    const page = await html("daily_activity");
+    expect(page).toContain("74.5 kg");
+    expect(page).toContain("Weight chart");
+    expect(page).toContain("Workouts per week");
+    expect(page).toContain("Your steps and sleep could not be loaded.");
+    expect(page).toContain("Today&#x27;s steps and sleep could not be loaded.");
+    // The burned total would be too low without steps.
+    expect(page).toContain("Your burned calories could not be loaded.");
+    expect(page).not.toContain("Steps today");
+    expect(log.mock.calls[0][0]).toContain("progress.load:daily");
+  });
+
+  it("keeps the steps when the weigh-ins fail, and never says there are none", async () => {
+    const page = await html("body_logs");
+    expect(page).toContain("8,500");
+    expect(page).toContain("Your weigh-ins could not be loaded.");
+    expect(page).toContain("Your weight trend could not be loaded.");
+    expect(page).not.toMatch(/No weigh-ins|first weigh-in|not enough weigh-ins/i);
+  });
+
+  it.each([
+    ["calorie_targets", "Your target could not be loaded.", "You have no goal set"],
+    ["meals", "Your meals could not be loaded.", "nothing ticked as eaten"],
+    ["workout_logs", "Your workouts could not be loaded.", "Workouts this week"],
+    ["user_preferences", "Your training days could not be loaded.", "Set training days"],
+    ["activity_logs", "Today&#x27;s activity could not be loaded.", "No activity added today"],
+    ["profiles", "Your units could not be loaded, so weights are in kg for now.", "Save weigh-in"],
+  ])("a failed read of %s only affects its own block, and is not shown as empty", async (table, message, empty) => {
+    const page = await html(table);
+    expect(page).toContain(message);
+    expect(page).toContain("74.5 kg");
+    expect(page).not.toContain(empty);
+  });
+
+  it("fails as one page only when nothing could be read", async () => {
+    expect(await load(...Object.keys(saved), "profiles", "user_preferences")).toEqual({ ok: false, error: "Your progress could not be loaded. Please try again." });
+  });
+});
+
+describe("Today", () => {
+  const load = async (failing: string[], rows: unknown = [preferences]) => loadDashboard(database(failing, rows), today, now);
+
+  it("keeps the calories when workouts fail", async () => {
+    const page = renderToStaticMarkup(<DashboardView result={await load(["workout_logs"])} />);
+    expect(page).toContain("of 2,100 kcal");
+    expect(page).toContain("No meals saved today.");
+    expect(page).toContain("Your workout could not be loaded.");
+  });
+
+  it("never asks for a setup step because its read failed", async () => {
+    const result = await load(["user_preferences", "body_logs"]);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.workout).toBe("error");
+    expect(result.setup).toMatchObject({ hasTarget: true, hasTrainingPlan: null, hasWeighIn: null });
+    expect(isFirstVisit(result.setup)).toBe(false);
+    expect(nextSteps(result.setup, result.checkIn)).toEqual([]);
+    expect(nextStepFailed(result.setup, result.checkIn)).toBe(true);
+  });
+
+  it("still asks for a step that is really open", async () => {
+    const result = await load(["workout_logs"], []);
+    if (!result.ok) throw new Error(result.error);
+    expect(nextSteps(result.setup, result.checkIn).map((step) => step.key)).toEqual(["hasTrainingPlan"]);
+    expect(nextStepFailed(result.setup, result.checkIn)).toBe(false);
+  });
+
+  it.each(["calorie_targets", "meals"])("fails as a page when %s cannot be read", async (table) => {
+    expect(await load([table])).toEqual({ ok: false, error: "Today could not be loaded. Please try again." });
+  });
+});

@@ -6,6 +6,7 @@ import { deleteWeighInAction, loadWeightChartAction, type WeightChartResult } fr
 import { formatSleepMinutes, type ActivityBlock } from "@/lib/activity/progress";
 import { BurnedTodayCard } from "@/components/burned-today-card";
 import { CheckInCard } from "@/components/check-in-card";
+import { FailedBlock } from "@/components/failed-block";
 import { OtherActivityCard } from "@/components/other-activity-card";
 import { StepsSleepCard } from "@/components/steps-sleep-card";
 import { WeighInForm } from "@/components/weigh-in-form";
@@ -13,6 +14,7 @@ import { calculationConfig } from "@/lib/calc/config";
 import { checkInReady } from "@/lib/check-in";
 import type { WeighInRow } from "@/lib/overview-data";
 import type { KcalDay, WeekCount } from "@/lib/progress";
+import { progressAnswer, type ProgressAnswer } from "@/lib/progress-answer";
 import type { ChartPoint, ProgressResult } from "@/lib/progress-data";
 import { formatKcal } from "@/lib/remaining-format";
 import { goalPaceLabel } from "@/lib/target-options";
@@ -83,15 +85,17 @@ function LatestWeightTile({ history, units, now, timeZone }: { history: WeighInR
 }
 
 // This week's workouts against the training days saved in the training plan. The ring stops at full.
-function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays: number | null }) {
+function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays: number | null | "error" }) {
+  const failed = plannedDays === "error";
+  const planned = failed ? null : plannedDays;
   const radius = 26;
   const circumference = 2 * Math.PI * radius;
-  const share = plannedDays ? Math.min(week.count / plannedDays, 1) : 0;
+  const share = planned ? Math.min(week.count / planned, 1) : 0;
 
   return (
     <div className="card flex items-center gap-4 !p-4">
-      {plannedDays ? (
-        <svg aria-label={`${week.count} of ${plannedDays} planned workouts this week`} className="size-16 shrink-0 -rotate-90" role="img" viewBox="0 0 64 64">
+      {planned ? (
+        <svg aria-label={`${week.count} of ${planned} planned workouts this week`} className="size-16 shrink-0 -rotate-90" role="img" viewBox="0 0 64 64">
           <circle className="stroke-track" cx="32" cy="32" fill="none" r={radius} strokeWidth="7" />
           <circle
             className="stroke-accent-text"
@@ -110,10 +114,10 @@ function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays:
         <p className="text-sm text-muted">Workouts this week</p>
         <p className="mt-1 metric">
           {week.count}
-          {plannedDays ? <span className="text-lg text-muted"> / {plannedDays}</span> : null}
+          {planned ? <span className="text-lg text-muted"> / {planned}</span> : null}
         </p>
         <p className="mt-1 text-sm text-muted">
-          {plannedDays ? `Week of ${formatCalendarDate(week.week_start)}` : <Link className="font-semibold text-ink underline" href="/workouts/plan">Set training days</Link>}
+          {failed ? "Your training days could not be loaded." : planned ? `Week of ${formatCalendarDate(week.week_start)}` : <Link className="font-semibold text-ink underline" href="/workouts/plan">Set training days</Link>}
         </p>
       </div>
     </div>
@@ -249,14 +253,16 @@ const weekdayFormat = new Intl.DateTimeFormat("en", { weekday: "short" });
 
 // Eaten calories for the last 7 days (from the Week page, AU-64). Plain numbers, no good or bad colours,
 // no streaks. A day with nothing ticked as eaten shows a dash, not 0.
-function KcalStrip({ days, targetKcal }: { days: KcalDay[]; targetKcal: number | null }) {
-  const most = Math.max(1, targetKcal ?? 0, ...days.map((day) => day.kcal));
+const kcalTitle = "Calories, last 7 days";
+
+function KcalStrip({ days, targetKcal }: { days: KcalDay[]; targetKcal: number | null | "error" }) {
+  const most = Math.max(1, typeof targetKcal === "number" ? targetKcal : 0, ...days.map((day) => day.kcal));
   return (
     <section className="card">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="section-title">Calories, last 7 days</h2>
+        <h3 className="section-title">{kcalTitle}</h3>
         <p className="text-sm text-muted">
-          {targetKcal === null ? "Meals ticked as eaten" : <>Target <span className="font-semibold text-ink">{formatKcal(targetKcal)}</span> a day</>}
+          {targetKcal === "error" ? "Your target could not be loaded." : targetKcal === null ? "Meals ticked as eaten" : <>Target <span className="font-semibold text-ink">{formatKcal(targetKcal)}</span> a day</>}
         </p>
       </div>
       <ul className="mt-4 flex h-40 items-end gap-2">
@@ -284,7 +290,7 @@ function ActivityListCard({ title, block, format }: { title: string; block: Acti
   const { average, days } = block;
   return (
     <section className="card h-full">
-      <h2 className="section-title">{title}</h2>
+      <h3 className="section-title">{title}</h3>
       <p className="mt-3 text-sm text-muted">7-day average</p>
       {average.status === "ok" ? (
         <p className="metric">{format(average.value)}</p>
@@ -310,7 +316,7 @@ function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
   const most = Math.max(1, ...ordered.map((week) => week.count));
   return (
     <section className="card h-full">
-      <h2 className="section-title">Workouts per week</h2>
+      <h3 className="section-title">Workouts per week</h3>
       <ul className="mt-4 flex h-44 items-end gap-2">
         {ordered.map((week, index) => {
           const current = index === ordered.length - 1;
@@ -360,93 +366,151 @@ function DeleteWeighInButton({ weighInId }: { weighInId: string }) {
   );
 }
 
-// Progress, in this order (AU-64): weigh in, latest weight and trend, chart and History, calories for the last
-// 7 days, the target check-in, then workouts per week and today's activity (from Today, UX-5; UX-12 arranges the page). Rendered on the server with the user's today, time zone
-// and one moment (now). Saves and deletes re-render the page from their server actions.
+// What the weigh-ins looked like: closed, because the chart above already tells the story.
+function HistoryCard({ history, units, timeZone }: { history: WeighInRow[]; units: PreferredUnits; timeZone: string }) {
+  const { dateFormat } = momentFormats(timeZone);
+  return (
+    <details className="card group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
+        <h3 className="section-title">History</h3>
+        <span className="flex items-center gap-2 text-sm text-muted">
+          {history.length === 0 ? "No weigh-ins yet" : `Last ${history.length === 1 ? "weigh-in" : `${history.length} weigh-ins`}`}
+          <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
+        </span>
+      </summary>
+      {history.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">No weigh-ins saved yet.</p>
+      ) : (
+        <ol className="mt-3 divide-y divide-line">
+          {history.map((row) => {
+            const measurements = [
+              row.waist_cm !== null && `Waist ${formatLengthCm(row.waist_cm, units)}`,
+              row.chest_cm !== null && `Chest ${formatLengthCm(row.chest_cm, units)}`,
+              row.hips_cm !== null && `Hips ${formatLengthCm(row.hips_cm, units)}`,
+            ].filter(Boolean);
+            return (
+              <li className="py-3 text-sm" key={row.id}>
+                <div className="flex items-center justify-between gap-4">
+                  <time dateTime={row.logged_at}>{dateFormat.format(new Date(row.logged_at))}</time>
+                  <span className="font-semibold">{row.weight_kg === null ? "No weight" : formatWeightKg(row.weight_kg, units)}</span>
+                </div>
+                {measurements.length > 0 && <p className="mt-1 text-muted">{measurements.join(" · ")}</p>}
+                <DeleteWeighInButton weighInId={row.id} />
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </details>
+  );
+}
+
+const jumpLink = "inline-flex min-h-11 items-center text-sm font-semibold underline";
+
+// The answer to "is it working?" (see progressAnswer), with links to the check-in card and the weigh-in form below.
+function AnswerCard({ answer, goalLabel, unitsFailed, showCheckIn }: { answer: ProgressAnswer; goalLabel: string | null; unitsFailed: boolean; showCheckIn: boolean }) {
+  return (
+    <section aria-label="Is it working?" className="card h-full">
+      {goalLabel && <p className="text-sm text-muted">Goal: <span className="font-semibold text-ink">{goalLabel}</span></p>}
+      <p className="text-xl font-medium">{answer.text}</p>
+      {answer.detail && <p className="mt-1 text-sm text-muted">{answer.detail}</p>}
+      {unitsFailed && <p className="alert-warn mt-2">Your units could not be loaded, so weights are in kg for now.</p>}
+      <p className="mt-1 flex flex-wrap gap-x-5">
+        {showCheckIn && <a className={jumpLink} href="#check-in">See your check-in</a>}
+        {!unitsFailed && <a className={jumpLink} href="#weigh-in">Add a weigh-in</a>}
+      </p>
+    </section>
+  );
+}
+
+// One part of the page. A plain div: each block inside is its own section.
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-4 grid gap-5">
+      <h2 className="text-2xl font-medium tracking-tight">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+// Progress leads with the answer: one sentence and the weight chart, then the check-in when it has something to say.
+// The rest is grouped under Weight, Training and Activity. Each block fails alone. Rendered on the server with the
+// user's today, time zone and one moment (now). Saves and deletes re-render the page from their server actions.
 export function ProgressView({ result, now, timeZone }: { result: ProgressResult; now: number; timeZone: string }) {
   // After a check-in is accepted, its card stays to show the confirmation while progress reloads.
   const [keepCheckIn, setKeepCheckIn] = useState(false);
 
   if (!result.ok) return <p className="alert-danger mt-6" role="alert">{result.error}</p>;
 
-  const { units, trend, history, weeks, plannedDays, goal, pace, checkIn, chart, kcalDays, targetKcal, activity, todayActivity } = result;
-  const { dateFormat } = momentFormats(timeZone);
-  const goalLabel = goalPaceLabel(goal, pace);
+  const { trend, history, weeks, plannedDays, goal, pace, checkIn, chart, kcalDays, targetKcal, activity, todayActivity } = result;
+  // Every weight carries its unit, so kg is still true when the saved units could not be read.
+  const units = result.units === "error" ? "metric" : result.units;
+  const shownCheckIn = checkIn && checkIn !== "error" && (keepCheckIn || checkInReady(checkIn)) ? checkIn : null;
   return (
-    <div className="mt-8 grid gap-[30px]">
-      {goalLabel && (
-        <p className="-mb-4 text-sm text-muted">
-          Goal: <span className="font-semibold text-ink">{goalLabel}</span> ·{" "}
-          <Link className="font-semibold text-ink underline" href="/profile/target">Target check-in</Link>
-        </p>
-      )}
-      {/* Weigh in first, then the two weight numbers. One 3-column rhythm all the way down, so edges line up. */}
-      <div className="grid gap-[30px] md:grid-cols-3">
-        <WeighInForm preferredUnits={units} />
-        <LatestWeightTile history={history} now={now} timeZone={timeZone} units={units} />
-        <StatTile
-          label="Weight trend"
-          note={trend.status === "ok" ? `Average of ${trend.count} weigh-ins in the last ${calculationConfig.progress.trend_window_days} days` : "Not enough data yet"}
-          value={trend.status === "ok" ? formatWeightKg(trend.average_kg, units) : "—"}
+    <div className="mt-6 grid gap-5 md:gap-[30px]">
+      <div className="grid gap-5 md:grid-cols-3 md:gap-[30px]">
+        <AnswerCard
+          answer={progressAnswer({ checkIn, chart, units, now, timeZone })}
+          goalLabel={goalPaceLabel(goal, pace)}
+          showCheckIn={shownCheckIn !== null}
+          unitsFailed={result.units === "error"}
         />
+        <div className="min-w-0 md:col-span-2">
+          <WeightChartCard hasWeighIns={history === "error" || history.some((row) => row.weight_kg !== null)} initialPoints={chart} now={now} timeZone={timeZone} units={units} />
+        </div>
       </div>
 
-      <div className="grid gap-[30px] md:grid-cols-3">
-        <div className="md:col-span-2">
-          <WeightChartCard hasWeighIns={history.some((row) => row.weight_kg !== null)} initialPoints={chart} now={now} timeZone={timeZone} units={units} />
-        </div>
-        <section className="card flex flex-col">
-          <h2 className="section-title">History</h2>
-          {history.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">No weigh-ins saved yet.</p>
-          ) : (
-            <ol className="mt-3 max-h-64 divide-y divide-line overflow-y-auto pr-1">
-              {history.map((row) => {
-                const measurements = [
-                  row.waist_cm !== null && `Waist ${formatLengthCm(row.waist_cm, units)}`,
-                  row.chest_cm !== null && `Chest ${formatLengthCm(row.chest_cm, units)}`,
-                  row.hips_cm !== null && `Hips ${formatLengthCm(row.hips_cm, units)}`,
-                ].filter(Boolean);
-                return (
-                  <li className="py-3 text-sm" key={row.id}>
-                    <div className="flex items-center justify-between gap-4">
-                      <time dateTime={row.logged_at}>{dateFormat.format(new Date(row.logged_at))}</time>
-                      <span className="font-semibold">{row.weight_kg === null ? "No weight" : formatWeightKg(row.weight_kg, units)}</span>
-                    </div>
-                    {measurements.length > 0 && <p className="mt-1 text-muted">{measurements.join(" · ")}</p>}
-                    <DeleteWeighInButton weighInId={row.id} />
-                  </li>
-                );
-              })}
-            </ol>
+      {shownCheckIn && <CheckInCard checkIn={shownCheckIn} className="" onSaved={() => setKeepCheckIn(true)} units={units} />}
+      {checkIn === "error" && <FailedBlock as="h2" title="Target check-in" what="Your check-in" />}
+
+      <Group title="Weight">
+        <div className="grid gap-5 md:grid-cols-3 md:gap-[30px]">
+          {/* A number typed in the wrong unit would be saved wrong, so without the units there is no form. */}
+          {result.units === "error" ? <FailedBlock title="Add a weigh-in" what="Your units" /> : <WeighInForm preferredUnits={units} />}
+          {history === "error" ? <FailedBlock title="Latest weight" what="Your latest weight" /> : <LatestWeightTile history={history} now={now} timeZone={timeZone} units={units} />}
+          {trend === "error" ? <FailedBlock title="Weight trend" what="Your weight trend" /> : (
+            <StatTile
+              label="Weight trend"
+              note={trend.status === "ok" ? `Average of ${trend.count} weigh-ins in the last ${calculationConfig.progress.trend_window_days} days` : "Not enough data yet"}
+              value={trend.status === "ok" ? formatWeightKg(trend.average_kg, units) : "—"}
+            />
           )}
-        </section>
-      </div>
-
-      <KcalStrip days={kcalDays} targetKcal={targetKcal} />
-
-      {checkIn && (keepCheckIn || checkInReady(checkIn)) && (
-        <CheckInCard checkIn={checkIn} className="" onSaved={() => setKeepCheckIn(true)} units={units} />
-      )}
-
-      <div className="grid gap-[30px] md:grid-cols-2">
-        <ActivityListCard block={activity.steps} format={(value) => value.toLocaleString("en-US")} title="Steps" />
-        <ActivityListCard block={activity.sleep} format={formatSleepMinutes} title="Sleep" />
-      </div>
-
-      <div className="grid gap-[30px] md:grid-cols-3">
-        <div className="md:col-span-2">
-          <WorkoutBars weeks={weeks} />
         </div>
-        <WorkoutsRingTile plannedDays={plannedDays} week={weeks[0]} />
-      </div>
+        {history === "error" ? <FailedBlock title="History" what="Your weigh-ins" /> : <HistoryCard history={history} timeZone={timeZone} units={units} />}
+        {kcalDays === "error" ? <FailedBlock title={kcalTitle} what="Your meals" /> : <KcalStrip days={kcalDays} targetKcal={targetKcal} />}
+      </Group>
 
-      {/* For information only: burned calories never change the target or what is left. */}
-      <div className="grid gap-[30px] md:grid-cols-2">
-        <BurnedTodayCard burn={todayActivity.burn} serverMinutes={minutesSinceMidnightIn(timeZone, new Date(now))} />
-        <StepsSleepCard sleepMinutes={todayActivity.sleep_minutes} steps={todayActivity.steps} />
-        <OtherActivityCard className="md:col-span-2" entries={todayActivity.entries} />
-      </div>
+      <Group title="Training">
+        <div className="grid gap-5 md:grid-cols-3 md:gap-[30px]">
+          {weeks === "error" ? <FailedBlock className="md:col-span-3" title="Workouts" what="Your workouts" /> : (
+            <>
+              <div className="md:col-span-2"><WorkoutBars weeks={weeks} /></div>
+              <WorkoutsRingTile plannedDays={plannedDays} week={weeks[0]} />
+            </>
+          )}
+        </div>
+        {/* UX-13: the strength list goes here. */}
+      </Group>
+
+      <Group title="Activity">
+        <div className="grid gap-5 md:grid-cols-2 md:gap-[30px]">
+          {activity === "error" ? <FailedBlock className="md:col-span-2" title="Steps and sleep, last 7 days" what="Your steps and sleep" /> : (
+            <>
+              <ActivityListCard block={activity.steps} format={(value) => value.toLocaleString("en-US")} title="Steps" />
+              <ActivityListCard block={activity.sleep} format={formatSleepMinutes} title="Sleep" />
+            </>
+          )}
+          {/* For information only: burned calories never change the target or what is left. */}
+          {todayActivity.burn === "error"
+            ? <FailedBlock title="Burned today (estimate)" what="Your burned calories" />
+            : <BurnedTodayCard burn={todayActivity.burn} serverMinutes={minutesSinceMidnightIn(timeZone, new Date(now))} />}
+          {/* Without today's saved numbers an empty form would look as if nothing was saved. */}
+          {todayActivity.daily === "error"
+            ? <FailedBlock title="Steps and sleep" what="Today's steps and sleep" />
+            : <StepsSleepCard sleepMinutes={todayActivity.daily.sleep_minutes} steps={todayActivity.daily.steps} />}
+          <OtherActivityCard className="md:col-span-2" entries={todayActivity.entries} />
+        </div>
+      </Group>
     </div>
   );
 }

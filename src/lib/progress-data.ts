@@ -4,7 +4,7 @@ import { todayBurnInput, type ActivityEntry, type TodayBurnBase } from "@/lib/ac
 import { calculationConfig } from "@/lib/calc/config";
 import type { CheckIn } from "@/lib/check-in";
 import { loadCheckInData } from "@/lib/check-in-data";
-import { logError } from "@/lib/log";
+import { failedReads, logError } from "@/lib/log";
 import {
   loadChartWeighIns,
   loadLatestWeighIns,
@@ -24,30 +24,37 @@ import { DEFAULT_CHART_RANGE, rangeStart } from "@/lib/weight-chart";
 
 export type ChartPoint = { logged_at: string; weight_kg: number };
 
+// Every block fails alone: "error" means it could not be read, which is never the same as "none saved".
+// The chart keeps null for that, like the ranges that load later. The page fails only when nothing could be read.
 export type ProgressResult =
   | {
       ok: true;
-      units: PreferredUnits;
-      trend: WeightTrend;
-      history: WeighInRow[];
-      weeks: WeekCount[];
-      plannedDays: number | null;
-      // The current goal and pace, shown as context next to the trend. Null for a manual target.
+      units: PreferredUnits | "error";
+      trend: WeightTrend | "error";
+      history: WeighInRow[] | "error";
+      weeks: WeekCount[] | "error";
+      plannedDays: number | null | "error";
+      // The current goal and pace, shown as context next to the trend. Null for a manual target, or when it could not be read.
       goal: SavedTarget["goal"];
       pace: SavedTarget["pace"];
       // The target check-in; null without a saved target.
-      checkIn: CheckIn | null;
+      checkIn: CheckIn | null | "error";
       // The chart's first range (DEFAULT_CHART_RANGE), newest first, in kg. Other ranges load when picked.
       chart: ChartPoint[] | null;
       // Eaten calories for the last 7 days, and the target to compare with (null without one).
-      kcalDays: KcalDay[];
-      targetKcal: number | null;
+      kcalDays: KcalDay[] | "error";
+      targetKcal: number | null | "error";
       // Steps and Sleep averages and the last 7 dates (for information only).
-      activity: ActivityProgress;
+      activity: ActivityProgress | "error";
       // Today's steps and sleep (null when not saved), and the Burned today card's input.
       // Burned calories are for information only: nothing else uses them.
       // entries: today's Other activity rows, oldest first, for the list with Delete.
-      todayActivity: { steps: number | null; sleep_minutes: number | null; burn: TodayBurnBase; entries: ActivityEntry[] };
+      todayActivity: {
+        daily: { steps: number | null; sleep_minutes: number | null } | "error";
+        // "error" when any part could not be read, because the total would then be too low.
+        burn: TodayBurnBase | "error";
+        entries: ActivityEntry[] | "error";
+      };
     }
   | { ok: false; error: string };
 
@@ -75,38 +82,51 @@ export async function loadProgress(supabase: Awaited<ReturnType<typeof createCli
     loadChartWeighIns(supabase, null, 1),
     supabase.from("activity_logs").select("id, activity_key, minutes").eq("performed_on", today).order("created_at"),
   ]);
-  if (checkInData === "error" || !units || !history || !recent || !workouts || preferences.error || target === "error" || !meals || daily.error || details.error || !latestWeight || activities.error) {
-    logError("progress.load", preferences.error, daily.error, details.error, activities.error);
-    return { ok: false, error: "Your progress could not be loaded. Please try again." };
-  }
+  const reads = {
+    units: !units,
+    history: !history,
+    trend: !recent,
+    workouts: !workouts,
+    preferences: preferences.error,
+    target: target === "error",
+    checkIn: checkInData === "error",
+    chart: !chart,
+    meals: !meals,
+    daily: daily.error,
+    details: details.error,
+    latestWeight: !latestWeight,
+    activities: activities.error,
+  };
+  const failed = failedReads(reads);
+  if (failed.length > 0) logError(`progress.load:${failed.join(",")}`, preferences.error, daily.error, details.error, activities.error);
+  // Nothing at all: one message instead of ten. The phone app also needs this to keep its last data when it is offline.
+  if (failed.length === Object.keys(reads).length) return { ok: false, error: "Your progress could not be loaded. Please try again." };
 
   const dailyToday = daily.data?.find((row) => row.on_date === today) ?? null;
   return {
     ok: true,
-    units,
-    trend: weightTrend(recent, now),
-    history,
-    weeks: workoutsPerWeek(workouts.map((workout) => workout.performed_on), today),
-    plannedDays: preferences.data?.training_days ?? null,
-    goal: target?.goal ?? null,
-    pace: target?.pace ?? null,
-    checkIn: checkInData?.checkIn ?? null,
-    // A chart read error only affects the chart, which says so.
+    units: units ?? "error",
+    trend: recent ? weightTrend(recent, now) : "error",
+    history: history ?? "error",
+    weeks: workouts ? workoutsPerWeek(workouts.map((workout) => workout.performed_on), today) : "error",
+    plannedDays: preferences.error ? "error" : preferences.data?.training_days ?? null,
+    goal: target === "error" ? null : target?.goal ?? null,
+    pace: target === "error" ? null : target?.pace ?? null,
+    checkIn: checkInData === "error" ? "error" : checkInData?.checkIn ?? null,
     chart,
-    kcalDays: sevenDayKcal(meals.map((meal) => ({ meal_date: meal.meal_date, eaten: meal.eaten, kcal: meal.totals.kcal })), today),
-    targetKcal: target?.kcal ?? null,
-    activity: activityProgress(daily.data ?? [], today),
+    kcalDays: !meals ? "error" : sevenDayKcal(meals.map((meal) => ({ meal_date: meal.meal_date, eaten: meal.eaten, kcal: meal.totals.kcal })), today),
+    targetKcal: target === "error" ? "error" : target?.kcal ?? null,
+    activity: daily.error ? "error" : activityProgress(daily.data ?? [], today),
     todayActivity: {
-      steps: dailyToday?.steps ?? null,
-      sleep_minutes: dailyToday?.sleep_minutes ?? null,
-      burn: todayBurnInput({
+      daily: daily.error ? "error" : { steps: dailyToday?.steps ?? null, sleep_minutes: dailyToday?.sleep_minutes ?? null },
+      burn: details.error || !latestWeight || !workouts || daily.error || activities.error ? "error" : todayBurnInput({
         profile: details.data,
         weightKg: latestWeight[0]?.weight_kg ?? null,
         workouts: workouts.filter((workout) => workout.performed_on === today),
         daily: dailyToday,
         activities: activities.data ?? [],
       }),
-      entries: (activities.data ?? []).map((row) => ({ id: row.id as string, activity_key: row.activity_key as string, minutes: Number(row.minutes) })),
+      entries: activities.error ? "error" : (activities.data ?? []).map((row) => ({ id: row.id as string, activity_key: row.activity_key as string, minutes: Number(row.minutes) })),
     },
   };
 }

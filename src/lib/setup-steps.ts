@@ -1,17 +1,18 @@
 // Setup steps on Today. Each step is done only when real saved data exists,
 // so unsaved defaults (for example the Training plan form before Save) never count.
 
+// null: it could not be read. An unknown step is left out, so a failed read never asks for something already saved.
 export type SetupFlags = {
-  hasTarget: boolean;
-  hasTrainingPlan: boolean;
-  hasMeal: boolean;
-  hasWeighIn: boolean;
+  hasTarget: boolean | null;
+  hasTrainingPlan: boolean | null;
+  hasMeal: boolean | null;
+  hasWeighIn: boolean | null;
 };
 
 export type SetupStep = { key: keyof SetupFlags; title: string; detail: string; href: string; action: string; done: boolean };
 
 export function setupSteps(flags: SetupFlags): SetupStep[] {
-  return [
+  const steps: (Omit<SetupStep, "done"> & { done: boolean | null })[] = [
     {
       key: "hasTarget",
       title: "Set your calorie target",
@@ -40,11 +41,12 @@ export function setupSteps(flags: SetupFlags): SetupStep[] {
       key: "hasWeighIn",
       title: "Log your first weigh-in",
       detail: "Your weight trend shows whether the target is working.",
-      href: "/progress",
+      href: "/progress#weigh-in",
       action: "Log a weigh-in",
       done: flags.hasWeighIn,
     },
   ];
+  return steps.filter((step): step is SetupStep => step.done !== null);
 }
 
 /**
@@ -52,5 +54,5 @@ export function setupSteps(flags: SetupFlags): SetupStep[] {
  * logs meals keeps the full page, so skipping the training plan never hides their food.
  */
 export function isFirstVisit(flags: SetupFlags): boolean {
-  return (!flags.hasTarget || !flags.hasTrainingPlan) && !flags.hasMeal;
+  return (flags.hasTarget === false || flags.hasTrainingPlan === false) && flags.hasMeal === false;
 }

@@ -17,7 +17,7 @@ import { resolveTemplate } from "@/lib/workouts/templates";
 import type { CheckIn } from "@/lib/check-in";
 import { loadCheckInData } from "@/lib/check-in-data";
 import type { createClient } from "@/lib/supabase/server";
-import { logError } from "@/lib/log";
+import { failedReads, logError } from "@/lib/log";
 
 export type DashboardResult =
   | {
@@ -27,17 +27,21 @@ export type DashboardResult =
       // Planner meals saved for today but not ticked as eaten yet.
       planned_kcal: number;
       meals: DayMeal[];
-      workouts: LoggedWorkout[];
+      // The blocks below fail alone: "error" (or a null setup flag) means it could not be read.
+      workout: "error" | {
+        logged: LoggedWorkout[];
+        // The first plan day not logged this week; null without a saved training plan.
+        nextUp: NextUp | null;
+        // On a suggested rest day: the weekday of the next training day. Otherwise null (see restUntil).
+        restUntil: string | null;
+      };
       setup: SetupFlags;
-      // The first plan day not logged this week; null without a saved training plan.
-      nextUp: NextUp | null;
-      // On a suggested rest day: the weekday of the next training day. Otherwise null (see restUntil).
-      restUntil: string | null;
       // The target check-in; null without a saved target.
-      checkIn: CheckIn | null;
+      checkIn: CheckIn | null | "error";
     }
   | { ok: false; error: string };
 
+// Only the target and today's meals can fail the page: without them there is no "calories left".
 // today is the user's calendar date and now the render's moment (see requestClock).
 export async function loadDashboard(supabase: Awaited<ReturnType<typeof createClient>>, today: string, nowMs: number): Promise<DashboardResult> {
   const [target, meals, anyPreferences, anyMeal, anyWeighIn, weekWorkouts, checkInData] = await Promise.all([
@@ -50,17 +54,22 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     loadWorkouts(supabase, weekStart(today), today),
     loadCheckInData(supabase, nowMs, today),
   ]);
-  if (
-    target === "error" || checkInData === "error" || !meals || anyPreferences.error ||
-    anyMeal.error || anyWeighIn.error || !weekWorkouts
-  ) {
-    logError("dashboard.load", anyPreferences.error, anyMeal.error, anyWeighIn.error);
-    return { ok: false, error: "Today could not be loaded. Please try again." };
-  }
+  const failed = failedReads({
+    target: target === "error",
+    meals: !meals,
+    preferences: anyPreferences.error,
+    anyMeal: anyMeal.error,
+    anyWeighIn: anyWeighIn.error,
+    workouts: !weekWorkouts,
+    checkIn: checkInData === "error",
+  });
+  if (failed.length > 0) logError(`dashboard.load:${failed.join(",")}`, anyPreferences.error, anyMeal.error, anyWeighIn.error);
+  if (target === "error" || !meals) return { ok: false, error: "Today could not be loaded. Please try again." };
+
   const { totals, planned } = eatenAndPlanned(meals);
   const preferences = anyPreferences.data?.[0];
   const template = preferences ? resolveTemplate(preferences.experience, preferences.training_days, preferences.equipment) : null;
-  const nextUp = template
+  const nextUp = template && weekWorkouts
     ? nextWorkout(
         template.days,
         preferences!.training_days,
@@ -75,15 +84,15 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     totals,
     planned_kcal: planned.kcal,
     meals,
-    workouts: weekWorkouts.filter((workout) => workout.performed_on === today),
+    workout: anyPreferences.error || !weekWorkouts
+      ? "error"
+      : { logged: weekWorkouts.filter((workout) => workout.performed_on === today), nextUp, restUntil: restUntil(nextUp, today) },
     setup: {
       hasTarget: target !== null,
-      hasTrainingPlan: hasTrainingPlan(preferences),
-      hasMeal: (anyMeal.data ?? []).length > 0,
-      hasWeighIn: (anyWeighIn.data ?? []).length > 0,
+      hasTrainingPlan: anyPreferences.error ? null : hasTrainingPlan(preferences),
+      hasMeal: meals.length > 0 || (anyMeal.error ? null : (anyMeal.data ?? []).length > 0),
+      hasWeighIn: anyWeighIn.error ? null : (anyWeighIn.data ?? []).length > 0,
     },
-    nextUp,
-    restUntil: restUntil(nextUp, today),
-    checkIn: checkInData?.checkIn ?? null,
+    checkIn: checkInData === "error" ? "error" : checkInData?.checkIn ?? null,
   };
 }

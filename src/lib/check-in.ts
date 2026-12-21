@@ -121,22 +121,19 @@ export function plainSuggestion(checkIn: Extract<CheckIn, { status: "adjust" }>)
   return `${why} Want to try ${suggestedKcal.toLocaleString("en-US")} kcal?`;
 }
 
+/** How the weight is off the plan, in one sentence. less: the plan would need less food, not more. */
+export function offPlanReason(expected: number, less: boolean): string {
+  if (expected < 0) return less ? "Your weight is not going down as planned." : "Your weight is going down faster than planned.";
+  if (expected > 0) return less ? "Your weight is going up faster than planned." : "Your weight is not going up as planned.";
+  return less ? "Your weight is going up." : "Your weight is going down.";
+}
+
 /** Why a change is suggested, in plain words. */
 export function adjustReason({ expectedKgPerWeek: expected, changeKcal }: { expectedKgPerWeek: number; changeKcal: number }): string {
   const less = changeKcal < 0;
-  if (expected < 0) {
-    return less
-      ? "Your weight is not going down as planned. A little less food should get it moving."
-      : "Your weight is going down faster than planned. A little more food should slow it to a steadier pace.";
-  }
-  if (expected > 0) {
-    return less
-      ? "Your weight is going up faster than planned. A little less food should slow it to a steadier pace."
-      : "Your weight is not going up as planned. A little more food should get it moving.";
-  }
-  return less
-    ? "Your weight is going up. A little less food should hold it steady."
-    : "Your weight is going down. A little more food should hold it steady.";
+  const tooFast = less ? expected > 0 : expected < 0;
+  const aim = expected === 0 ? "hold it steady" : tooFast ? "slow it to a steadier pace" : "get it moving";
+  return `${offPlanReason(expected, less)} A little ${less ? "less" : "more"} food should ${aim}.`;
 }
 
 export function targetCheckIn(input: CheckInInput): CheckIn {
@@ -145,20 +142,37 @@ export function targetCheckIn(input: CheckInInput): CheckIn {
   return recent.status === "holding" ? checkInOver(input, rules.long_window_days) : recent;
 }
 
+// The weigh-ins from a moment up to now, how many days they cover, and whether that is enough for a trend.
+function usableWeighIns({ weighIns, now }: Pick<CheckInInput, "weighIns" | "now">, from: number) {
+  const points = weighIns.filter((point) => Number.isFinite(point.time) && Number.isFinite(point.kg) && point.time >= from && point.time <= now);
+  // Days count from now, so several weigh-ins on one day count once.
+  const weighInDays = new Set(points.map((point) => Math.floor((now - point.time) / dayMs))).size;
+  const times = points.map((point) => point.time);
+  const spanDays = points.length > 0 ? (Math.max(...times) - Math.min(...times)) / dayMs : 0;
+  return { points, weighInDays, spanDays, enough: weighInDays >= rules.min_weigh_in_days && spanDays >= rules.min_span_days };
+}
+
+export type PlainTrend =
+  | { status: "not_enough_data"; weighInDays: number; spanDays: number }
+  // clear: the change stands out from the usual ups and downs of the weigh-ins.
+  | { status: "ok"; kgPerWeek: number; clear: boolean };
+
+/** The weight trend on its own, for someone without a goal to compare with. The same window, minimums and noise rule as the check-in. */
+export function plainTrend(weighIns: CheckInInput["weighIns"], now: number): PlainTrend {
+  const { points, weighInDays, spanDays, enough } = usableWeighIns({ weighIns, now }, now - rules.window_days * dayMs);
+  if (!enough) return { status: "not_enough_data", weighInDays, spanDays: Math.floor(spanDays) };
+  const fit = trendSlope(points);
+  return { status: "ok", kgPerWeek: fit.kgPerWeek, clear: Math.abs(fit.kgPerWeek) >= rules.clear_trend_std_errors * fit.standardError };
+}
+
 function checkInOver(input: CheckInInput, maxDays: number): CheckIn {
   if (!input.goal) return { status: "no_goal" };
 
   // Skip the first days after a new target, then read the latest window.
   const usableFrom = Math.max(input.targetSetAt + rules.settle_days * dayMs, input.now - maxDays * dayMs);
-  const points = input.weighIns.filter(
-    (point) => Number.isFinite(point.time) && Number.isFinite(point.kg) && point.time >= usableFrom && point.time <= input.now,
-  );
-  // Days count from now, so several weigh-ins on one day count once.
-  const weighInDays = new Set(points.map((point) => Math.floor((input.now - point.time) / dayMs))).size;
-  const times = points.map((point) => point.time);
-  const spanDays = points.length > 0 ? (Math.max(...times) - Math.min(...times)) / dayMs : 0;
+  const { points, weighInDays, spanDays, enough } = usableWeighIns(input, usableFrom);
 
-  if (weighInDays < rules.min_weigh_in_days || spanDays < rules.min_span_days) {
+  if (!enough) {
     const earliest = input.targetSetAt + (rules.settle_days + rules.min_span_days) * dayMs;
     return {
       status: "not_enough_data",

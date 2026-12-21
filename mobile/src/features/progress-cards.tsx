@@ -1,17 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState } from "react";
-import { View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Stop, Text as SvgText } from "react-native-svg";
 import type { ActivityBlock } from "@/lib/activity/progress";
 import { calculationConfig } from "@/lib/calc/config";
 import type { WeighInRow } from "@/lib/overview-data";
 import type { KcalDay, WeekCount } from "@/lib/progress";
+import type { ProgressAnswer } from "@/lib/progress-answer";
 import type { ChartPoint } from "@/lib/progress-data";
 import { formatKcal } from "@/lib/remaining-format";
 import { chartLayout, chartRanges, DEFAULT_CHART_RANGE, filterByRange, weightChange, type ChartRangeKey } from "@/lib/weight-chart";
 import { formatLengthCm, formatWeightKg, type PreferredUnits, type WeighInFields } from "@/lib/weigh-in";
 import { formatCalendarDate } from "@/lib/workouts/format";
+import { Icon } from "~/components/icon";
 import { Alert, Button, Card, NumberField, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
 import { confirmAction, useAction } from "~/lib/actions";
 import { fonts } from "~/theme/tokens";
@@ -32,6 +34,40 @@ function inUnits(weightKg: number, units: PreferredUnits): number {
 function plainDate(date: string): Date {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day);
+}
+
+// A line that opens what is under it (web: <details>). Closed at first.
+function Fold({ title, note, children }: { title: ReactNode; note?: string; children: ReactNode }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <Stack gap={8}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
+        <View style={{ flex: 1 }}>{title}</View>
+        {note ? <Txt tone="muted" variant="small">{note}</Txt> : null}
+        <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}><Icon color={colors.muted} name="chevron-right" /></View>
+      </Pressable>
+      {open ? children : null}
+    </Stack>
+  );
+}
+
+// The answer to "is it working?" (see progressAnswer), with links to the check-in card and the weigh-in form below.
+export function AnswerCard({ answer, goalLabel, unitsFailed, onCheckIn, onWeighIn }: { answer: ProgressAnswer; goalLabel: string | null; unitsFailed: boolean; onCheckIn?: () => void; onWeighIn?: () => void }) {
+  return (
+    <Card>
+      <Stack gap={4}>
+        {goalLabel ? <Txt tone="muted" variant="small">Goal: <Txt variant="small" weight="semibold">{goalLabel}</Txt></Txt> : null}
+        <Txt variant="section">{answer.text}</Txt>
+        {answer.detail ? <Txt tone="muted" variant="small">{answer.detail}</Txt> : null}
+        {unitsFailed ? <Alert tone="warn">Your units could not be loaded, so weights are in kg for now.</Alert> : null}
+        <Row gap={12} style={{ marginLeft: -8, marginBottom: -8 }} wrap>
+          {onCheckIn ? <TextLink onPress={onCheckIn} tall>See your check-in</TextLink> : null}
+          {onWeighIn ? <TextLink onPress={onWeighIn} tall>Add a weigh-in</TextLink> : null}
+        </Row>
+      </Stack>
+    </Card>
+  );
 }
 
 const emptyFields: WeighInFields = { weight: "", waist: "", chest: "", hips: "" };
@@ -57,11 +93,13 @@ export function WeighInForm({ preferredUnits }: { preferredUnits: PreferredUnits
       <Stack gap={12}>
         <Txt variant="section">Add a weigh-in</Txt>
         <NumberField label={`Weight (${weightUnit})`} onChangeText={update("weight")} value={fields.weight} />
-        <Row align="flex-start" gap={10}>
-          <NumberField label={`Waist (${lengthUnit})`} onChangeText={update("waist")} style={{ flex: 1 }} value={fields.waist} />
-          <NumberField label={`Chest (${lengthUnit})`} onChangeText={update("chest")} style={{ flex: 1 }} value={fields.chest} />
-          <NumberField label={`Hips (${lengthUnit})`} onChangeText={update("hips")} style={{ flex: 1 }} value={fields.hips} />
-        </Row>
+        <Fold title={<Txt variant="label">Body measurements (optional)</Txt>}>
+          <Row align="flex-start" gap={10}>
+            <NumberField label={`Waist (${lengthUnit})`} onChangeText={update("waist")} style={{ flex: 1 }} value={fields.waist} />
+            <NumberField label={`Chest (${lengthUnit})`} onChangeText={update("chest")} style={{ flex: 1 }} value={fields.chest} />
+            <NumberField label={`Hips (${lengthUnit})`} onChangeText={update("hips")} style={{ flex: 1 }} value={fields.hips} />
+          </Row>
+        </Fold>
         {message ? <Alert tone={message === "Weigh-in saved." ? "success" : "danger"}>{message}</Alert> : null}
         <Button loading={save.pending} loadingText="Saving…" onPress={submit}>Save weigh-in</Button>
       </Stack>
@@ -192,9 +230,7 @@ export function WeightChartCard({ hasWeighIns, initialPoints, units, now }: { ha
 
 export function WeighInHistory({ history, units }: { history: WeighInRow[]; units: PreferredUnits }) {
   const { colors } = useTheme();
-  const [showAll, setShowAll] = useState(false);
   const remove = useAction(deleteWeighIn, "The weigh-in could not be deleted. Please try again.");
-  const shown = showAll ? history : history.slice(0, 5);
 
   async function removeRow(row: WeighInRow) {
     const when = dateFormat.format(new Date(row.logged_at));
@@ -204,10 +240,9 @@ export function WeighInHistory({ history, units }: { history: WeighInRow[]; unit
 
   return (
     <Card>
-      <Stack gap={4}>
-        <Txt variant="section">History</Txt>
+      <Fold note={history.length === 0 ? "No weigh-ins yet" : history.length === 1 ? "Last weigh-in" : `Last ${history.length} weigh-ins`} title={<Txt variant="section">History</Txt>}>
         {history.length === 0 ? <Txt tone="muted" variant="small">No weigh-ins saved yet.</Txt> : null}
-        {shown.map((row, index) => {
+        {history.map((row, index) => {
           const measurements = [
             row.waist_cm !== null && `Waist ${formatLengthCm(row.waist_cm, units)}`,
             row.chest_cm !== null && `Chest ${formatLengthCm(row.chest_cm, units)}`,
@@ -224,23 +259,22 @@ export function WeighInHistory({ history, units }: { history: WeighInRow[]; unit
             </View>
           );
         })}
-        {history.length > 5 ? <Button onPress={() => setShowAll((value) => !value)} size="sm" variant="secondary">{showAll ? "Show fewer" : `Show all ${history.length}`}</Button> : null}
         {remove.error ? <Alert tone="danger">{remove.error}</Alert> : null}
-      </Stack>
+      </Fold>
     </Card>
   );
 }
 
 // Eaten calories for the last 7 days. Plain numbers, no good or bad colours. Nothing ticked shows a dash.
-export function KcalStrip({ days, targetKcal }: { days: KcalDay[]; targetKcal: number | null }) {
+export function KcalStrip({ days, targetKcal }: { days: KcalDay[]; targetKcal: number | null | "error" }) {
   const { colors } = useTheme();
-  const most = Math.max(1, targetKcal ?? 0, ...days.map((day) => day.kcal));
+  const most = Math.max(1, typeof targetKcal === "number" ? targetKcal : 0, ...days.map((day) => day.kcal));
   return (
     <Card>
       <Stack gap={14}>
         <Stack gap={2}>
           <Txt variant="section">Calories, last 7 days</Txt>
-          <Txt tone="muted" variant="small">{targetKcal === null ? "Meals ticked as eaten" : <>Target <Txt variant="small" weight="semibold">{formatKcal(targetKcal)}</Txt> a day</>}</Txt>
+          <Txt tone="muted" variant="small">{targetKcal === "error" ? "Your target could not be loaded." : targetKcal === null ? "Meals ticked as eaten" : <>Target <Txt variant="small" weight="semibold">{formatKcal(targetKcal)}</Txt> a day</>}</Txt>
         </Stack>
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6, height: 150 }}>
           {days.map((day, index) => {
@@ -305,16 +339,18 @@ export function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
 }
 
 // This week's workouts against the training days saved in the training plan. The ring stops at full.
-export function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays: number | null }) {
+export function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays: number | null | "error" }) {
+  const failed = plannedDays === "error";
+  const planned = failed ? null : plannedDays;
   const { colors } = useTheme();
   const ring = 26;
   const circumference = 2 * Math.PI * ring;
-  const share = plannedDays ? Math.min(week.count / plannedDays, 1) : 0;
+  const share = planned ? Math.min(week.count / planned, 1) : 0;
   return (
     <Card compact>
       <Row gap={16}>
-        {plannedDays ? (
-          <View accessibilityLabel={`${week.count} of ${plannedDays} planned workouts this week`} accessibilityRole="image" accessible>
+        {planned ? (
+          <View accessibilityLabel={`${week.count} of ${planned} planned workouts this week`} accessibilityRole="image" accessible>
             <Svg height={64} style={{ transform: [{ rotate: "-90deg" }] }} viewBox="0 0 64 64" width={64}>
               <Circle cx={32} cy={32} fill="none" r={ring} stroke={colors.track} strokeWidth={7} />
               <Circle cx={32} cy={32} fill="none" r={ring} stroke={colors.accentText} strokeDasharray={`${circumference}`} strokeDashoffset={circumference * (1 - share)} strokeLinecap="round" strokeWidth={share === 0 ? 0 : 7} />
@@ -323,8 +359,8 @@ export function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plann
         ) : null}
         <Stack gap={2} style={{ flex: 1 }}>
           <Txt tone="muted" variant="small">Workouts this week</Txt>
-          <Txt variant="metric">{week.count}{plannedDays ? <Txt tone="muted" variant="h2"> / {plannedDays}</Txt> : null}</Txt>
-          {plannedDays ? <Txt tone="muted" variant="small">Week of {formatCalendarDate(week.week_start)}</Txt> : <TextLink onPress={() => router.push("/training-plan")}>Set training days</TextLink>}
+          <Txt variant="metric">{week.count}{planned ? <Txt tone="muted" variant="h2"> / {planned}</Txt> : null}</Txt>
+          {failed ? <Txt tone="muted" variant="small">Your training days could not be loaded.</Txt> : planned ? <Txt tone="muted" variant="small">Week of {formatCalendarDate(week.week_start)}</Txt> : <TextLink onPress={() => router.push("/training-plan")}>Set training days</TextLink>}
         </Stack>
       </Row>
     </Card>

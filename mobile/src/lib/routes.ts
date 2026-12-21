@@ -3,7 +3,8 @@ import type { Href } from "expo-router";
 // The shared lib (setup steps, landing stages) links to web addresses. This maps each one to the
 // matching app screen, so the same steps and links work on both.
 export function toAppRoute(webHref: string): Href {
-  const [path, query] = webHref.split("?");
+  // A web #section has no screen of its own here.
+  const [path, query] = webHref.split("#")[0].split("?");
   const suffix = query ? `?${query}` : "";
   const fixed: Record<string, string> = {
     "/dashboard": "/today",

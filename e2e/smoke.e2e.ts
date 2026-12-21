@@ -1089,6 +1089,26 @@ test.describe("signed in", () => {
       await expect(card).toHaveCount(0);
       expect(await targets()).toHaveLength(1);
 
+      // Progress answers first: the same plateau in one sentence, with the chart, before any scrolling.
+      if ((page.viewportSize()?.width ?? 0) < 768) await page.setViewportSize({ width: 390, height: 844 });
+      await open(page, "/progress");
+      const answer = page.getByRole("region", { name: "Is it working?" });
+      await expect(answer.getByText("Your weight is not going down as planned.", { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("img", { name: /^Weight in kg, 21 weigh-ins/ })).toBeInViewport({ ratio: 1 });
+      // The check-in link stays on the page and goes to the card.
+      await answer.getByRole("link", { name: "See your check-in" }).click();
+      await expect(page).toHaveURL(/\/progress#check-in$/);
+      await expect(page.getByRole("heading", { name: "Target check-in" })).toBeInViewport({ ratio: 1 });
+      // Measurements and history start folded.
+      await expect(page.getByLabel("Waist (cm)")).toBeHidden();
+      await page.getByText("Body measurements (optional)").click();
+      await expect(page.getByLabel("Waist (cm)")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+      await page.getByRole("heading", { name: "History" }).click();
+      await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(20);
+      await expectNoAxeViolations(page);
+      await open(page, "/dashboard");
+
       // It comes back once the choice on this device is gone. Offline, Yes says so and changes nothing.
       await page.evaluate(() => window.localStorage.removeItem("rvfit-not-now"));
       await page.reload();

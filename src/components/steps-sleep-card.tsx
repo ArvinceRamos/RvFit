@@ -13,7 +13,7 @@ const SAVED = "Saved.";
 export function StepsSleepCard({ steps, sleepMinutes, className = "" }: { steps: number | null; sleepMinutes: number | null; className?: string }) {
   return (
     <section className={`card ${className}`}>
-      <h2 className="section-title flex items-center gap-2"><Icon className="size-5 text-accent-text" name="dashboard" />Steps and sleep</h2>
+      <h3 className="section-title flex items-center gap-2"><Icon className="size-5 text-accent-text" name="dashboard" />Steps and sleep</h3>
       <div className="mt-4 grid gap-6">
         <StepsForm initial={steps === null ? "" : String(steps)} />
         <SleepForm initial={sleepFields(sleepMinutes)} />

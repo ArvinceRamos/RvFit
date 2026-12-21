@@ -7,6 +7,7 @@ import { Icon, type IconName } from "~/components/icon";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
 import { Button, Card, Row, Stack, TextLink, Txt } from "~/components/ui";
 import { CaloriesLeft } from "~/features/day-totals";
+import { FailedBlock } from "~/features/failed-block";
 import { MealEatenToggle } from "~/features/meal-eaten-toggle";
 import { DraftSaver, NextStepCard, SetupCard } from "~/features/today-cards";
 import { useUser } from "~/lib/auth";
@@ -57,7 +58,8 @@ export default function Today() {
     );
   }
 
-  const { target, totals, planned_kcal, meals, workouts, setup, nextUp, restUntil, checkIn } = screen.data;
+  const { target, totals, planned_kcal, meals, workout, setup, checkIn } = screen.data;
+  const { logged, nextUp, restUntil } = workout === "error" ? { logged: [], nextUp: null, restUntil: null } : workout;
   if (firstVisit) {
     return (
       <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} topInset>
@@ -103,18 +105,19 @@ export default function Today() {
       </Card>
 
       {/* Without a training plan there is nothing to show here: the next step below asks for one. */}
-      {nextUp || workouts.length > 0 ? (
+      {workout === "error" ? <FailedBlock title="Workout" what="Your workout" /> : null}
+      {nextUp || logged.length > 0 ? (
         <Card>
           <Stack gap={10}>
             <CardTitle icon="workouts">Workout</CardTitle>
-            {workouts.length > 0 ? (
-              workouts.map((workout) => (
-                <Row key={workout.id} style={{ justifyContent: "space-between" }}>
+            {logged.length > 0 ? (
+              logged.map((log) => (
+                <Row key={log.id} style={{ justifyContent: "space-between" }}>
                   <Txt style={{ flex: 1 }} variant="small">
-                    <Txt variant="small" weight="bold">{workout.day_name}</Txt>
-                    <Txt tone="muted" variant="small"> · {workout.set_count} {workout.set_count === 1 ? "set" : "sets"}</Txt>
+                    <Txt variant="small" weight="bold">{log.day_name}</Txt>
+                    <Txt tone="muted" variant="small"> · {log.set_count} {log.set_count === 1 ? "set" : "sets"}</Txt>
                   </Txt>
-                  <Button accessibilityLabel={`Edit ${workout.day_name}`} onPress={() => router.push(`/workout/${workout.id}`)} variant="ghost">Edit</Button>
+                  <Button accessibilityLabel={`Edit ${log.day_name}`} onPress={() => router.push(`/workout/${log.id}`)} variant="ghost">Edit</Button>
                 </Row>
               ))
             ) : nextUp?.status === "next" && restUntil ? (

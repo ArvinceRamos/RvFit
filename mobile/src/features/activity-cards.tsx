@@ -7,6 +7,7 @@ import { calculationConfig } from "@/lib/calc/config";
 import { formatKcal } from "@/lib/remaining-format";
 import { Icon } from "~/components/icon";
 import { Alert, Button, Card, Chip, NumberField, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
+import { FailedText } from "~/features/failed-block";
 import { confirmAction, useAction } from "~/lib/actions";
 import { clockNow } from "~/lib/clock";
 import { addActivity, deleteActivity, saveSleep, saveSteps } from "~/services/activity";
@@ -40,7 +41,7 @@ function useMinutes(): number {
 export function BurnedTodayCard({ burn }: { burn: TodayBurnBase }) {
   const minutesSinceMidnight = useMinutes();
   const result = burnedToday({ ...burn, minutesSinceMidnight });
-  // Plain text: this card is on Progress, where the weigh-in form is the first card.
+  // Plain text: the weigh-in form is higher on the same screen.
   const weighInLink = <Txt tone="muted" variant="small">Log a weigh-in above</Txt>;
   const restingMissing = burn.hasDetails ? weighInLink : <TextLink onPress={() => router.push("/target")}>Add your details in Me</TextLink>;
   const parts = [
@@ -129,7 +130,7 @@ function activityLabel(key: string): string {
 }
 
 // Add an Other activity on today's local date, and list today's entries with Delete. No walking: steps count it.
-export function OtherActivityCard({ entries }: { entries: ActivityEntry[] }) {
+export function OtherActivityCard({ entries }: { entries: ActivityEntry[] | "error" }) {
   const [key, setKey] = useState<string>(activities[0].key);
   const [minutes, setMinutes] = useState("");
   const [message, setMessage] = useState<string>();
@@ -166,7 +167,9 @@ export function OtherActivityCard({ entries }: { entries: ActivityEntry[] }) {
         <Button loading={add.pending} loadingText="Saving…" onPress={submit} size="sm">Add activity</Button>
         <Stack gap={8}>
           <Txt variant="label">Today</Txt>
-          {entries.length === 0 ? (
+          {entries === "error" ? (
+            <FailedText what="Today's activity" />
+          ) : entries.length === 0 ? (
             <Txt tone="muted" variant="small">No activity added today.</Txt>
           ) : (
             entries.map((entry) => (

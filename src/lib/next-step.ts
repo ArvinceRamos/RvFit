@@ -10,11 +10,12 @@ export type NextStep =
   | { kind: "notice"; key: string; message: string };
 
 /** What could be next, most useful first. A check-in shows here only when it needs an answer or action. */
-export function nextSteps(setup: SetupFlags, checkIn: CheckIn | null): NextStep[] {
+export function nextSteps(setup: SetupFlags, checkIn: CheckIn | null | "error"): NextStep[] {
   // The first meal is left out: Add food is already the main button on the page.
   const steps: NextStep[] = setupSteps(setup)
     .filter((step) => !step.done && step.key !== "hasMeal")
     .map((step) => ({ kind: "setup", key: step.key, step }));
+  if (checkIn === "error") return steps;
   if (checkIn?.status === "adjust") {
     steps.push({ kind: "try", key: `try-${checkIn.suggestedKcal}`, message: plainSuggestion(checkIn), suggestedKcal: checkIn.suggestedKcal });
   } else if (checkIn?.status === "log_first") {
@@ -25,6 +26,11 @@ export function nextSteps(setup: SetupFlags, checkIn: CheckIn | null): NextStep[
     steps.push({ kind: "notice", key: checkIn.status, message: atFloorMessage(checkIn.floorKcal) });
   }
   return steps;
+}
+
+/** True when a setup step or the check-in could not be read, so an empty slot must not look like "nothing to do". */
+export function nextStepFailed(setup: SetupFlags, checkIn: CheckIn | null | "error"): boolean {
+  return checkIn === "error" || Object.values(setup).includes(null);
 }
 
 /** The first step that was not put off with "Not now". hidden is null until the device's storage is read. */

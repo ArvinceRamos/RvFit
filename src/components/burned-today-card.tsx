@@ -25,8 +25,8 @@ export function BurnedTodayCard({ burn, serverMinutes, className = "" }: { burn:
   const minutesSinceMidnight = useSyncExternalStore(subscribe, browserMinutes, () => serverMinutes);
   const result = burnedToday({ ...burn, minutesSinceMidnight });
 
-  // The weigh-in form is at the top of the same page.
-  const weighInLink = <Link className="font-semibold text-ink underline" href="/progress">Log a weigh-in</Link>;
+  // The weigh-in form is higher on the same page.
+  const weighInLink = <Link className="font-semibold text-ink underline" href="#weigh-in">Log a weigh-in</Link>;
   const restingMissing = burn.hasDetails ? weighInLink : <Link className="font-semibold text-ink underline" href="/profile/target">Add your details in Me</Link>;
   const parts = [
     { name: "Resting", value: result.resting, missing: restingMissing },
@@ -37,7 +37,7 @@ export function BurnedTodayCard({ burn, serverMinutes, className = "" }: { burn:
 
   return (
     <section className={`card ${className}`}>
-      <h2 className="section-title flex items-center gap-2"><Icon className="size-5 text-accent-text" name="calories" />Burned today (estimate)</h2>
+      <h3 className="section-title flex items-center gap-2"><Icon className="size-5 text-accent-text" name="calories" />Burned today (estimate)</h3>
       {result.total !== null && (
         <p className="mt-4">
           <span className="metric">{Math.round(result.total).toLocaleString("en-US")}</span>

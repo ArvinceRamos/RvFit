@@ -9,7 +9,7 @@ describe("toAppRoute", () => {
     expect(toAppRoute("/meals/settings")).toBe("/food-settings");
     expect(toAppRoute("/profile/target")).toBe("/target");
     expect(toAppRoute("/preferences")).toBe("/me");
-    expect(toAppRoute("/progress")).toBe("/progress");
+    expect(toAppRoute("/progress#weigh-in")).toBe("/progress");
     expect(toAppRoute("/profile")).toBe("/me");
     expect(toAppRoute("/workouts/log/new?day=a")).toBe("/workout/new?day=a");
   });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { FailedBlock } from "@/components/failed-block";
 import { MealEatenToggle } from "@/components/meal-eaten-toggle";
 import { NextStepCard } from "@/components/next-step-card";
 import { SetupCard } from "@/components/setup-card";
@@ -25,8 +26,9 @@ export function DashboardView({ result }: { result: DashboardResult }) {
     );
   }
 
-  const { target, totals, planned_kcal, meals, workouts, setup, nextUp, restUntil, checkIn } = result;
+  const { target, totals, planned_kcal, meals, workout, setup, checkIn } = result;
   if (isFirstVisit(setup)) return <SetupCard flags={setup} />;
+  const { logged, nextUp, restUntil } = workout === "error" ? { logged: [], nextUp: null, restUntil: null } : workout;
 
   return (
     <div className="mt-6 grid gap-5 md:grid-cols-2 md:gap-[30px]">
@@ -57,15 +59,16 @@ export function DashboardView({ result }: { result: DashboardResult }) {
       </section>
 
       {/* Without a training plan there is nothing to show here: the next step below asks for one. */}
-      {(nextUp || workouts.length > 0) && (
+      {workout === "error" && <FailedBlock as="h2" title="Workout" what="Your workout" />}
+      {(nextUp || logged.length > 0) && (
         <section className="card">
           <h2 className="section-title flex items-center gap-2"><Icon className="size-5 text-accent-text" name="workouts" />Workout</h2>
-          {workouts.length > 0 ? (
+          {logged.length > 0 ? (
             <ul className="mt-2 grid">
-              {workouts.map((workout) => (
-                <li className="flex items-center justify-between gap-3 text-sm" key={workout.id}>
-                  <span><span className="font-bold">{workout.day_name}</span> <span className="text-muted">· {workout.set_count} {workout.set_count === 1 ? "set" : "sets"}</span></span>
-                  <Link aria-label={`Edit ${workout.day_name}`} className={rowLink} href={`/workouts/log/${workout.id}`}>Edit</Link>
+              {logged.map((log) => (
+                <li className="flex items-center justify-between gap-3 text-sm" key={log.id}>
+                  <span><span className="font-bold">{log.day_name}</span> <span className="text-muted">· {log.set_count} {log.set_count === 1 ? "set" : "sets"}</span></span>
+                  <Link aria-label={`Edit ${log.day_name}`} className={rowLink} href={`/workouts/log/${log.id}`}>Edit</Link>
                 </li>
               ))}
             </ul>

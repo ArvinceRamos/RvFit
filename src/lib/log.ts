@@ -22,3 +22,8 @@ export function logError(scope: string, ...errors: unknown[]): void {
   const error = errors.find((candidate) => candidate !== null && candidate !== undefined && candidate !== false);
   console.error(JSON.stringify({ level: "error", scope, ...(error === undefined ? { message: "No error details" } : describeError(error)) }));
 }
+
+/** The names of the reads that failed, for the log scope of a page whose blocks fail alone. */
+export function failedReads(reads: Record<string, unknown>): string[] {
+  return Object.keys(reads).filter((name) => Boolean(reads[name]));
+}

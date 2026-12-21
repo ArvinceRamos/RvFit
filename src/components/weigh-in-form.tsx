@@ -34,15 +34,21 @@ export function WeighInForm({ preferredUnits, onSaved }: { preferredUnits: Prefe
   }
 
   return (
-    <section className="card h-full">
-      <h2 className="section-title">Add a weigh-in</h2>
+    <section className="card h-full scroll-mt-24" id="weigh-in">
+      <h3 className="section-title">Add a weigh-in</h3>
       <form className="mt-4 grid gap-4" onSubmit={submit}>
         <Field label={`Weight (${weightUnit})`} name="weight" required value={fields.weight} onChange={updateField} />
-        <div className="grid grid-cols-3 gap-3">
-          <Field label={`Waist (${measurementUnit})`} name="waist" value={fields.waist} onChange={updateField} />
-          <Field label={`Chest (${measurementUnit})`} name="chest" value={fields.chest} onChange={updateField} />
-          <Field label={`Hips (${measurementUnit})`} name="hips" value={fields.hips} onChange={updateField} />
-        </div>
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            Body measurements (optional)
+            <span aria-hidden className="text-muted transition-transform group-open:rotate-90">▸</span>
+          </summary>
+          <div className="mt-1 grid grid-cols-3 gap-3">
+            <Field label={`Waist (${measurementUnit})`} name="waist" value={fields.waist} onChange={updateField} />
+            <Field label={`Chest (${measurementUnit})`} name="chest" value={fields.chest} onChange={updateField} />
+            <Field label={`Hips (${measurementUnit})`} name="hips" value={fields.hips} onChange={updateField} />
+          </div>
+        </details>
         <div aria-live="polite">{message && <p className={message === "Weigh-in saved." ? "alert-success" : "alert-danger"}>{message}</p>}</div>
         <button className="btn-primary w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} type="submit">
           {saving ? "Saving…" : "Save weigh-in"}

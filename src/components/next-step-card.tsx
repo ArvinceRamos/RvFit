@@ -3,14 +3,15 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { acceptCheckInAction } from "@/app/profile/actions";
+import { FailedText } from "@/components/failed-block";
 import type { CheckIn } from "@/lib/check-in";
-import { nextSteps, shownStep } from "@/lib/next-step";
+import { nextStepFailed, nextSteps, shownStep } from "@/lib/next-step";
 import { notNow, notNowSnapshot, subscribeNotNow } from "@/lib/not-now";
 import { formatKcal } from "@/lib/remaining-format";
 import type { SetupFlags } from "@/lib/setup-steps";
 
 // Today's next-step slot: one setup step or one check-in message, or nothing. A target changes only on Yes.
-export function NextStepCard({ setup, checkIn, className = "" }: { setup: SetupFlags; checkIn: CheckIn | null; className?: string }) {
+export function NextStepCard({ setup, checkIn, className = "" }: { setup: SetupFlags; checkIn: CheckIn | null | "error"; className?: string }) {
   // Nothing is drawn until this browser's "Not now" choices are read, so a hidden step never flashes.
   const hidden = useSyncExternalStore(subscribeNotNow, notNowSnapshot, () => null);
   const [saving, setSaving] = useState(false);
@@ -18,7 +19,8 @@ export function NextStepCard({ setup, checkIn, className = "" }: { setup: SetupF
   // Kept after the save, so the confirmation stays while Today loads the new target.
   const [savedKcal, setSavedKcal] = useState<number>();
   const next = shownStep(nextSteps(setup, checkIn), hidden === null ? null : hidden.split(" "));
-  if (!next && savedKcal === undefined) return null;
+  const failed = hidden !== null && nextStepFailed(setup, checkIn);
+  if (!next && !failed && savedKcal === undefined) return null;
 
   async function accept(kcal: number) {
     if (saving) return;
@@ -50,11 +52,13 @@ export function NextStepCard({ setup, checkIn, className = "" }: { setup: SetupF
             <button className="btn-secondary" disabled={saving} onClick={() => accept(next.suggestedKcal)} type="button">{saving ? "Saving…" : "Yes"}</button>
           )}
           <button className="btn-ghost" disabled={saving} onClick={() => notNow(next.key)} type="button">Not now</button>
-          {next.kind !== "setup" && <Link className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline" href="/progress#check-in-title">See why</Link>}
+          {next.kind !== "setup" && <Link className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline" href="/progress#check-in">See why</Link>}
         </div>
         {error && <p className="alert-danger mt-3" role="alert">{error}</p>}
       </>
     );
+  } else {
+    body = <FailedText what="Your next step" />;
   }
 
   return (

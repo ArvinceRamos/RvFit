@@ -2,12 +2,13 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import type { CheckIn } from "@/lib/check-in";
-import { nextSteps, shownStep } from "@/lib/next-step";
+import { nextStepFailed, nextSteps, shownStep } from "@/lib/next-step";
 import { notNow, notNowSnapshot, subscribeNotNow } from "@/lib/not-now";
 import { formatKcal } from "@/lib/remaining-format";
 import { setupSteps, type SetupFlags } from "@/lib/setup-steps";
 import { Icon } from "~/components/icon";
 import { Alert, Button, Card, FormError, ProgressBar, Row, Stack, TextLink, Txt } from "~/components/ui";
+import { FailedText } from "~/features/failed-block";
 import { useAction } from "~/lib/actions";
 import { clearDraft, storedDraft } from "~/lib/guest-draft-store";
 import { refreshAll } from "~/lib/query";
@@ -94,7 +95,7 @@ export function SetupCard({ flags }: { flags: SetupFlags }) {
 
 // Today's next-step slot: one setup step or one check-in message, or nothing (web: src/components/next-step-card.tsx).
 // A target changes only on Yes.
-export function NextStepCard({ setup, checkIn }: { setup: SetupFlags; checkIn: CheckIn | null }) {
+export function NextStepCard({ setup, checkIn }: { setup: SetupFlags; checkIn: CheckIn | null | "error" }) {
   const hidden = useSyncExternalStore(subscribeNotNow, notNowSnapshot, notNowSnapshot);
   // Kept after the save, so the confirmation stays while Today loads the new target.
   const [savedKcal, setSavedKcal] = useState<number>();
@@ -102,7 +103,7 @@ export function NextStepCard({ setup, checkIn }: { setup: SetupFlags; checkIn: C
     if ("kcal" in result) setSavedKcal(result.kcal);
   });
   const next = shownStep(nextSteps(setup, checkIn), hidden.split(" "));
-  if (!next && savedKcal === undefined) return null;
+  if (!next && !nextStepFailed(setup, checkIn) && savedKcal === undefined) return null;
 
   let body: React.ReactNode = null;
   if (savedKcal !== undefined) {
@@ -129,6 +130,8 @@ export function NextStepCard({ setup, checkIn }: { setup: SetupFlags; checkIn: C
         <FormError message={accept.error} />
       </>
     );
+  } else {
+    body = <FailedText what="Your next step" />;
   }
 
   return (

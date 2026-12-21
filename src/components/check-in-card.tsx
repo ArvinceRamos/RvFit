@@ -72,7 +72,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
         {checkIn.availableFrom
           ? `The earliest check-in is ${dateFormat.format(new Date(checkIn.availableFrom))}.`
           : `So far you have ${checkIn.weighInDays} ${checkIn.weighInDays === 1 ? "day" : "days"} with a weigh-in, over ${checkIn.spanDays} ${checkIn.spanDays === 1 ? "day" : "days"}.`}{" "}
-        <Link className="font-semibold text-ink underline" href="/progress">Log a weigh-in</Link>
+        <Link className="font-semibold text-ink underline" href="/progress#weigh-in">Log a weigh-in</Link>
       </p>
     );
   } else {
@@ -151,7 +151,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
   }
 
   return (
-    <section aria-labelledby="check-in-title" className={`card ${className}`}>
+    <section aria-labelledby="check-in-title" className={`card scroll-mt-24 ${className}`} id="check-in">
       <h2 className="section-title" id="check-in-title">Target check-in</h2>
       <p className="mt-1 text-sm text-muted">Every few weeks, RvFit compares your weight trend with the pace you chose and may suggest a small calorie change.</p>
       {body}
