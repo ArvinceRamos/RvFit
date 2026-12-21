@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAnimatedNumber } from "@/lib/animated-number";
+import { termId } from "@/lib/glossary";
 import type { MealTotals } from "@/lib/meal";
 import type { DayTotalsResult } from "@/lib/meal-days-data";
 import { describeRemaining, formatGrams, progressPercent } from "@/lib/remaining-format";
@@ -136,6 +137,7 @@ function CaloriesLeftBody({ target, totals, plannedKcal }: { target: DailyTarget
           </div>
         ))}
       </dl>
+      <Link className="mt-1 inline-flex min-h-11 items-center text-sm text-muted underline" href={`/glossary#${termId("Macros")}`}>What are macros?</Link>
     </>
   );
 }

@@ -451,6 +451,10 @@ body:has(.landing) {
     outline-offset: 1px;
   }
 
+  .field[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+
   .field:disabled {
     opacity: 0.6;
   }

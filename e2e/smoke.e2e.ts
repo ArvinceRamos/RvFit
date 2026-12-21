@@ -98,6 +98,43 @@ test.describe("guest", () => {
     await expect(faq.getByRole("link", { name: "Get my starting estimate" })).toBeVisible();
   });
 
+  test("an empty calculator marks every missing field and moves to the first, with nothing assumed", async ({ page }) => {
+    await open(page, "/start");
+    // A click before the page is live is lost, so try until the links open.
+    await expect(async () => {
+      await page.getByLabel("I am 18 or older").check({ timeout: 1000 });
+      await expect(page.getByRole("link", { name: "Calculate my estimate" })).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Calculate my estimate" }).click();
+    await expect(page.getByLabel("Age")).toBeVisible();
+    await expect(page.locator("input:checked, .choice[aria-pressed=true]")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "See my estimate" }).click();
+    for (const message of ["Enter your age.", "Enter your height.", "Enter your current weight.", "Choose Male or Female for the calorie formula.", "Choose an activity level.", "Choose a goal."]) {
+      await expect(page.getByText(message, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByLabel("Age")).toBeFocused();
+    await expectNoAxeViolations(page);
+
+    await page.getByLabel("Age").fill("30");
+    await expect(page.getByText("Enter your age.")).toHaveCount(0);
+    await page.getByLabel("Height (cm)").fill("180");
+    await page.getByLabel("Current weight (kg)").fill("80");
+    await page.getByRole("button", { name: "male", exact: true }).click();
+    await page.getByRole("radio").nth(1).check();
+    await page.getByRole("button", { name: /^Lose/ }).click();
+    await page.getByRole("button", { name: "See my estimate" }).click();
+    await expect(page.getByText("Choose how fast.")).toBeVisible();
+    await page.getByRole("group", { name: "How fast?" }).getByRole("button").first().click();
+    await page.getByRole("button", { name: "See my estimate" }).click();
+    await expect(page).toHaveURL(/\/results/);
+    await expect(page.getByRole("link", { name: "Maintenance" })).toHaveAttribute("href", "/glossary#maintenance");
+    await page.getByRole("link", { name: "macros" }).click();
+    await expect(page).toHaveURL(/\/glossary#macros/);
+    await expect(page.locator("#macros")).toBeInViewport();
+  });
+
   test("a signed-in page sends a guest to log in", async ({ page }) => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login/);
@@ -142,6 +179,59 @@ test.describe("sign up", () => {
       const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
       const user = data.users.find((candidate) => candidate.email === email);
       if (user) await admin.auth.admin.deleteUser(user.id);
+    }
+  });
+});
+
+test.describe("target setup", () => {
+  test("a signed-in user without a target sets one inside the app and saves it", async ({ page }) => {
+    const { email, password } = newTestUser();
+    const admin = adminClient();
+    const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    if (error) throw error;
+    const userId = created.user.id;
+    const menu = page.getByRole("navigation", { name: "Main" });
+    try {
+      await page.goto("/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in" }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+      await page.getByRole("link", { name: "Get my estimate" }).click();
+      await expect(page).toHaveURL(/\/start/);
+      await expect(menu).toBeVisible();
+      await expectNoAxeViolations(page);
+      await expect(async () => {
+        await page.getByLabel("I am 18 or older").check({ timeout: 1000 });
+        await expect(page.getByRole("link", { name: "Enter my own target" })).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await page.getByRole("link", { name: "Enter my own target" }).click();
+      await expect(menu).toBeVisible();
+      await page.getByRole("button", { name: "See my target" }).click();
+      await expect(page.getByText("Enter a calorie target.")).toBeVisible();
+      await expect(page.getByLabel("Calorie target (kcal)")).toBeFocused();
+      await page.getByLabel("Calorie target (kcal)").fill("2100");
+      await page.getByLabel("Current weight (kg)").fill("80");
+      await page.getByRole("button", { name: "See my target" }).click();
+      await expect(page).toHaveURL(/\/results/);
+      await expect(menu).toBeVisible();
+      await page.getByRole("link", { name: "Save to my account" }).click();
+      await expect(page.getByText("Your targets are saved to your account.")).toBeVisible();
+      const { data: targets } = await admin.from("calorie_targets").select("target_kcal").eq("user_id", userId);
+      expect(targets).toEqual([{ target_kcal: 2100 }]);
+
+      // Me never assumes the goal that an own target does not have.
+      await open(page, "/profile");
+      await expect(async () => {
+        await page.getByRole("button", { name: "Calculate from my details" }).click({ timeout: 1000 });
+        await expect(page.getByLabel("Age", { exact: true })).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await page.getByRole("button", { name: "Recalculate" }).click();
+      await expect(page.getByText("Choose a goal.")).toBeVisible();
+      await expect(page.getByLabel("Age", { exact: true })).toBeFocused();
+      await expectNoAxeViolations(page);
+    } finally {
+      await admin.auth.admin.deleteUser(userId).catch(() => undefined);
     }
   });
 });

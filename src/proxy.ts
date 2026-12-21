@@ -7,8 +7,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Only the pages that read the session on the server, plus log in and sign up (signed-in users are sent
-  // on to the Dashboard). Public pages, /api/health and static files never wait on Supabase.
-  // Keep this list in step with the pages that call requireUser (checked in src/proxy.test.ts).
+  // on to the Dashboard). Other public pages, /api/health and static files never wait on Supabase.
+  // Keep this list in step with the pages that call requireUser or use SetupFrame (checked in src/proxy.test.ts).
   matcher: [
     "/dashboard",
     "/foods",
@@ -18,6 +18,10 @@ export const config = {
     "/progress",
     "/week",
     "/workouts/:path*",
+    "/start",
+    "/calculate",
+    "/manual",
+    "/results",
     "/login",
     "/signup",
   ],

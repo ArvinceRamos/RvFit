@@ -26,8 +26,8 @@ export type ProfileFormInput = {
   weight: string;
   sex: FormulaBranch | "";
   activity: ActivityLevel | "";
-  goal: "lose" | "maintain" | "gain";
-  pace: "gradual" | "steady";
+  goal: "lose" | "maintain" | "gain" | "";
+  pace: "gradual" | "steady" | "";
   targetKcal: string;
 };
 
@@ -112,8 +112,8 @@ function readInput(raw: unknown): ProfileFormInput | null {
   if (input.units !== "metric" && input.units !== "imperial") return null;
   if (input.sex !== "" && input.sex !== "male" && input.sex !== "female") return null;
   if (input.activity !== "" && !activities.includes(input.activity as ActivityLevel)) return null;
-  if (input.goal !== "lose" && input.goal !== "maintain" && input.goal !== "gain") return null;
-  if (input.pace !== "gradual" && input.pace !== "steady") return null;
+  if (input.goal !== "" && input.goal !== "lose" && input.goal !== "maintain" && input.goal !== "gain") return null;
+  if (input.pace !== "" && input.pace !== "gradual" && input.pace !== "steady") return null;
   return input as ProfileFormInput;
 }
 
@@ -189,7 +189,9 @@ export function computeProfileTarget(raw: unknown, latestWeightKg: number | null
     height = { unit: "ft-in", feet, inches };
   }
 
-  const pace = input.goal === "maintain" ? undefined : input.pace;
+  if (!input.goal) return failure("Choose a goal.");
+  if (input.goal !== "maintain" && !input.pace) return failure("Choose how fast.");
+  const pace = input.goal === "maintain" || !input.pace ? undefined : input.pace;
   const calculated = calculateTarget({ age_years: age, height, weight, sex: input.sex, activity_level: input.activity, goal: input.goal, pace });
   if (!calculated.ok) return calculated;
   const validated = convertAndValidateInputs({ age_years: age, height, weight });

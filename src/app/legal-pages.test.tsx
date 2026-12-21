@@ -6,6 +6,7 @@ vi.mock("@/components/frame-shell", () => ({ PlainFrame: ({ children }: { childr
 import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
 import GlossaryPage from "./glossary/page";
+import { termId, type LinkedTerm } from "@/lib/glossary";
 import { calculationConfig } from "@/lib/calc/config";
 import { AppFooter } from "@/components/app-footer";
 
@@ -49,6 +50,12 @@ describe("footer disclaimer", () => {
 describe("glossary", () => {
   it("is linked from the footer", () => {
     expect(renderToStaticMarkup(<AppFooter />)).toContain('href="/glossary"');
+  });
+
+  it("has the entries that Today and the results link to", () => {
+    const html = renderToStaticMarkup(<GlossaryPage />);
+    const linked: LinkedTerm[] = ["Maintenance", "Macros"];
+    for (const term of linked) expect(html).toContain(`id="${termId(term)}"`);
   });
 
   it("explains food, training and progress words with the app's own numbers", () => {

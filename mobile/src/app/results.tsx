@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { checkMacroMismatch, expectedWeeklyChangeKg, validateMacroEdit, type MacroEdit } from "@/lib/calc/calculate";
+import type { LinkedTerm } from "@/lib/glossary";
 import { formatGrams, formatKcal, formatWeeklyRate } from "@/lib/remaining-format";
 import { Icon } from "~/components/icon";
 import { LegalFooter } from "~/components/legal-footer";
@@ -41,6 +42,8 @@ const macroNotes: Record<keyof MacroEdit, string> = {
 };
 
 const macroLabels: [keyof MacroEdit, string][] = [["protein_g", "Protein"], ["carbs_g", "Carbohydrates"], ["fat_g", "Fat"], ["fiber_g", "Fiber"]];
+
+const openGlossary = (term: LinkedTerm) => router.push({ pathname: "/glossary", params: { term } });
 
 export default function Results() {
   const draft = useGuestDraft();
@@ -99,7 +102,7 @@ export default function Results() {
           {target.maintenance_kcal !== undefined && rate ? (
             <Row align="stretch" gap={10}>
               <Tile style={{ flex: 1, gap: 4 }}>
-                <Txt tone="muted" variant="small">Maintenance estimate</Txt>
+                <Txt tone="muted" variant="small"><TextLink onPress={() => openGlossary("Maintenance")}>Maintenance</TextLink> estimate</Txt>
                 <Txt variant="h2">{formatKcal(target.maintenance_kcal)}</Txt>
                 <Txt tone="muted" variant="xs">About what keeps your weight the same.</Txt>
               </Tile>
@@ -115,7 +118,10 @@ export default function Results() {
 
       <Card>
         <Stack gap={12}>
-          <Txt variant="section">Daily macros</Txt>
+          <Row style={{ justifyContent: "space-between" }} wrap>
+            <Txt variant="section">Daily macros</Txt>
+            <TextLink onPress={() => openGlossary("Macros")} tone="muted">What are macros?</TextLink>
+          </Row>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {macroLabels.map(([name, label]) => (
               <Tile key={name} style={{ flexBasis: "47%", flexGrow: 1, gap: 4 }}>

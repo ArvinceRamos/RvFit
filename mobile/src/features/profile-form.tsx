@@ -3,9 +3,10 @@ import { ScrollView, View } from "react-native";
 import { checkMacroMismatch, validateMacroEdit, type DefaultMacros } from "@/lib/calc/calculate";
 import { calculationConfig, type ActivityLevel, type FormulaBranch } from "@/lib/calc/config";
 import { computeProfileTarget, heightFields, profileLossBlocked, weightField, type ComputedTarget, type ProfileFormInput } from "@/lib/profile-save";
+import { missingTargetFields } from "@/lib/target-fields";
 import { goalPaceLabel } from "@/lib/target-options";
 import type { PreferredUnits } from "@/lib/weigh-in";
-import { ActivityPicker, GoalPicker, PacePicker, SexPicker } from "~/components/target-fields";
+import { ActivityPicker, GoalPicker, PacePicker, SexPicker, useMissingFields } from "~/components/target-fields";
 import { Alert, Button, Card, Choice, NumberField, Row, Segmented, Stack, Tile, Txt } from "~/components/ui";
 import { useAction } from "~/lib/actions";
 import { saveProfileAndTarget } from "~/services/profile";
@@ -52,8 +53,8 @@ function initialDetails(profile: SavedProfile, current: CurrentTarget | null, la
     weight: latestWeightKg === null ? "" : weightField(latestWeightKg, profile.units),
     sex: profile.sex ?? "",
     activity: profile.activity ?? "",
-    goal: current?.goal ?? "maintain",
-    pace: current?.pace ?? "gradual",
+    goal: current?.goal ?? "",
+    pace: current?.pace ?? "",
     targetKcal: current ? String(current.kcal) : "",
   };
 }
@@ -95,6 +96,7 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
   // Under the BMI guard, Lose weight is hidden and a saved "lose" goal falls back to Maintain.
   const noLoss = enteredDetails.method === "calculated" && profileLossBlocked(enteredDetails);
   const details: ProfileFormInput = noLoss && enteredDetails.goal === "lose" ? { ...enteredDetails, goal: "maintain" } : enteredDetails;
+  const { errors, place, complete } = useMissingFields(missingTargetFields(details), scrollRef);
   const [preview, setPreview] = useState<{ key: string; computed: ComputedTarget }>();
   const [macros, setMacros] = useState<MacroText>();
   const [error, setError] = useState<string>();
@@ -135,6 +137,11 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
 
   function recalculate() {
     setMessage(undefined);
+    if (!complete()) {
+      setError(undefined);
+      setPreview(undefined);
+      return;
+    }
     const computed = computeProfileTarget(details, latestWeightKg);
     if (!computed.ok) {
       setError(computed.error);
@@ -186,45 +193,47 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
           </Stack>
         </Stack>
       </Card>
-      <Card>
+      <Card onLayout={place("weight", "targetKcal", "age", "height", "feet", "inches", "sex")}>
         <Stack gap={14}>
           <Txt variant="label">Your details</Txt>
           <NumberField
+            error={errors.weight}
             hint={latestWeightKg !== null ? "From your latest weigh-in. A new value is saved as a new weigh-in." : undefined}
             label={`Current weight (${weightUnit})`}
             onChangeText={(weight) => update({ weight })}
             value={details.weight}
           />
-          {details.method === "manual" ? <NumberField decimal={false} label="Calorie target (kcal)" onChangeText={(value) => update({ targetKcal: value })} value={details.targetKcal} /> : null}
+          {details.method === "manual" ? <NumberField decimal={false} error={errors.targetKcal} label="Calorie target (kcal)" onChangeText={(value) => update({ targetKcal: value })} value={details.targetKcal} /> : null}
           {details.method === "calculated" ? (
             <>
               <NumberField
                 decimal={false}
+                error={errors.age}
                 hint={profile.age_years !== null ? "The app never changes your age. Update it here." : undefined}
                 label={profile.age_years !== null ? "Age last entered" : "Age"}
                 onChangeText={(age) => update({ age })}
                 value={details.age}
               />
               {details.units === "metric" ? (
-                <NumberField label="Height (cm)" onChangeText={(height) => update({ height })} value={details.height} />
+                <NumberField error={errors.height} label="Height (cm)" onChangeText={(height) => update({ height })} value={details.height} />
               ) : (
                 <Row align="flex-start">
-                  <NumberField decimal={false} label="Height (ft)" onChangeText={(feet) => update({ feet })} style={{ flex: 1 }} value={details.feet} />
-                  <NumberField label="Height (in)" onChangeText={(inches) => update({ inches })} style={{ flex: 1 }} value={details.inches} />
+                  <NumberField decimal={false} error={errors.feet} label="Height (ft)" onChangeText={(feet) => update({ feet })} style={{ flex: 1 }} value={details.feet} />
+                  <NumberField error={errors.inches} label="Height (in)" onChangeText={(inches) => update({ inches })} style={{ flex: 1 }} value={details.inches} />
                 </Row>
               )}
-              <SexPicker onChange={(sex) => update({ sex })} value={details.sex} />
+              <SexPicker error={errors.sex} onChange={(sex) => update({ sex })} value={details.sex} />
             </>
           ) : null}
         </Stack>
       </Card>
       {details.method === "calculated" ? (
         <>
-          <Card><ActivityPicker onChange={(activity) => update({ activity })} value={(details.activity || "sedentary") as ActivityLevel} /></Card>
-          <Card>
+          <Card onLayout={place("activity")}><ActivityPicker error={errors.activity} onChange={(activity) => update({ activity })} value={details.activity} /></Card>
+          <Card onLayout={place("goal", "pace")}>
             <Stack gap={16}>
-              <GoalPicker noLoss={noLoss} onChange={(goal) => update({ goal })} value={details.goal} />
-              {details.goal === "lose" || details.goal === "gain" ? <PacePicker goal={details.goal} onChange={(pace) => update({ pace })} value={details.pace} /> : null}
+              <GoalPicker error={errors.goal} noLoss={noLoss} onChange={(goal) => update({ goal })} value={details.goal} />
+              {details.goal === "lose" || details.goal === "gain" ? <PacePicker error={errors.pace} goal={details.goal} onChange={(pace) => update({ pace })} value={details.pace} /> : null}
             </Stack>
           </Card>
         </>

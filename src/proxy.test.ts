@@ -28,7 +28,7 @@ function routeOf(file: string): string {
 
 describe("proxy matcher", () => {
   it("covers every page that reads the session on the server, so its token is refreshed and saved", () => {
-    const signedIn = pages(appDir).filter((file) => readFileSync(file, "utf8").includes("requireUser"));
+    const signedIn = pages(appDir).filter((file) => /requireUser|SetupFrame/.test(readFileSync(file, "utf8")));
     expect(signedIn.length).toBeGreaterThan(10);
     for (const file of signedIn) expect(matches(routeOf(file)), routeOf(file)).toBe(true);
   });
@@ -36,7 +36,7 @@ describe("proxy matcher", () => {
   it("covers log in and sign up, and leaves public pages and the health check alone", () => {
     expect(matches("/login")).toBe(true);
     expect(matches("/signup")).toBe(true);
-    for (const path of ["/", "/calculate", "/results", "/privacy", "/terms", "/api/health", "/auth/callback", "/favicon.ico"]) {
+    for (const path of ["/", "/glossary", "/privacy", "/terms", "/api/health", "/auth/callback", "/favicon.ico"]) {
       expect(matches(path), path).toBe(false);
     }
   });

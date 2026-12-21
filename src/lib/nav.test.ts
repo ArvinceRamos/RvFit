@@ -41,10 +41,11 @@ describe("isActiveSection", () => {
     expect(active("/progress")).toEqual(["Progress"]);
     expect(active("/profile")).toEqual(["Me"]);
     expect(active("/preferences")).toEqual(["Me"]);
+    expect(active("/calculate")).toEqual(["Me"]);
   });
 
   it("lights nothing on pages outside the app", () => {
-    expect(active("/start")).toEqual([]);
+    expect(active("/glossary")).toEqual([]);
     expect(isActiveSection("/foodsx", section("Food"))).toBe(false);
   });
 });

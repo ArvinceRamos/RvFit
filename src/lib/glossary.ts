@@ -3,6 +3,14 @@ import { calculationConfig } from "@/lib/calc/config";
 const { kcal_per_gram } = calculationConfig.macros;
 const { trend_window_days, trend_min_weigh_ins } = calculationConfig.progress;
 
+/** The glossary entries other pages link to. Each must be a term in GLOSSARY. */
+export type LinkedTerm = "Maintenance" | "Macros";
+
+/** The address of an entry on the Glossary page: "Calories (kcal)" becomes "calories-kcal". */
+export function termId(term: string): string {
+  return term.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+}
+
 // Plain meanings of the words the app uses. It explains what RvFit shows; it gives no new advice.
 export const GLOSSARY: { group: string; terms: { term: string; meaning: string }[] }[] = [
   {

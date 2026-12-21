@@ -1,8 +1,9 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { convertWeightToKg, createManualTarget } from "@/lib/calc/calculate";
+import { missingTargetFields } from "@/lib/target-fields";
 import { Screen } from "~/components/screen";
-import { UnitsPicker, type Units } from "~/components/target-fields";
+import { UnitsPicker, useMissingFields, type Units } from "~/components/target-fields";
 import { Button, FormError, NumberField, Stack, Txt } from "~/components/ui";
 import { getDraft, saveDraft, useGuestDraft } from "~/lib/guest-draft-store";
 
@@ -20,7 +21,14 @@ export default function Manual() {
     saveDraft((current) => ({ ...current, setup_inputs: { ...current.setup_inputs, manual: { target_kcal: targetKcal, weight, units } } }));
   }, [targetKcal, units, weight]);
 
+  // Both fields fit on one screen, so there is nothing to scroll to.
+  const { errors, complete } = useMissingFields(
+    missingTargetFields({ method: "manual", units, weight, targetKcal, age: "", height: "", feet: "", inches: "", sex: "", activity: "", goal: "", pace: "" }),
+  );
+
   function submit() {
+    setError(undefined);
+    if (!complete()) return;
     if (!getDraft().adult_confirmed_at) {
       setError("Confirm that you are 18 or older before entering a target.");
       return;
@@ -43,9 +51,9 @@ export default function Manual() {
   return (
     <Screen footer={<Stack gap={10}><FormError message={error} /><Button full onPress={submit}>See my target</Button></Stack>}>
       <Txt tone="muted">We will use your current weight to set starting macros. Sex is not needed for this path.</Txt>
-      <NumberField decimal={false} label="Calorie target (kcal)" onChangeText={setTargetKcal} value={targetKcal} />
+      <NumberField decimal={false} error={errors.targetKcal} label="Calorie target (kcal)" onChangeText={setTargetKcal} value={targetKcal} />
       <UnitsPicker onChange={setUnits} value={units} />
-      <NumberField label={`Current weight (${units === "metric" ? "kg" : "lb"})`} onChangeText={setWeight} value={weight} />
+      <NumberField error={errors.weight} label={`Current weight (${units === "metric" ? "kg" : "lb"})`} onChangeText={setWeight} value={weight} />
     </Screen>
   );
 }

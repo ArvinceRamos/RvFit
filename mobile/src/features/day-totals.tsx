@@ -29,6 +29,7 @@ export function CaloriesLeft({ target, totals, plannedKcal }: { target: DailyTar
           <Txt key={macro.name} tone="muted" variant="small">{macro.name} <Txt variant="small" weight="semibold">{number(macro.eaten)}/{formatGrams(macro.goal)}</Txt></Txt>
         ))}
       </Row>
+      <Row><TextLink onPress={() => router.push({ pathname: "/glossary", params: { term: "Macros" } })} tone="muted">What are macros?</TextLink></Row>
     </Stack>
   );
 }

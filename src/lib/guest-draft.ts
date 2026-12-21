@@ -25,9 +25,9 @@ export type GuestDraft = {
       inches: string;
       weight: string;
       sex: FormulaBranch | "";
-      activity: ActivityLevel;
-      goal: GoalInput;
-      pace: PaceInput;
+      activity: ActivityLevel | "";
+      goal: GoalInput | "";
+      pace: PaceInput | "";
       units: "metric" | "imperial";
     };
     manual?: {

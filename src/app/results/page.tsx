@@ -1,5 +1,6 @@
 import { GuestFlow } from "@/components/guest-flow";
+import { SetupFrame } from "@/components/setup-frame";
 
 export default function ResultsPage() {
-  return <GuestFlow screen="results" />;
+  return <SetupFrame><GuestFlow screen="results" /></SetupFrame>;
 }

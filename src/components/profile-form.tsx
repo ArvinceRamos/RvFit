@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { saveProfileAndTargetAction } from "@/app/profile/actions";
 import { checkMacroMismatch, UNDERWEIGHT_LOSS_MESSAGE, validateMacroEdit, type DefaultMacros } from "@/lib/calc/calculate";
 import { calculationConfig, type ActivityLevel, type FormulaBranch } from "@/lib/calc/config";
 import { notSent } from "@/lib/not-sent";
 import { computeProfileTarget, heightFields, profileLossBlocked, weightField, type ComputedTarget, type ProfileFormInput } from "@/lib/profile-save";
+import { missingTargetFields } from "@/lib/target-fields";
 import { activityOptions, goalOptions, goalPaceLabel, paceOptions } from "@/lib/target-options";
 import type { PreferredUnits } from "@/lib/weigh-in";
+import { FieldError, groupError, useMissingFields } from "./missing-fields";
 
 export type SavedProfile = {
   age_years: number | null;
@@ -60,19 +62,23 @@ function initialDetails(profile: SavedProfile, current: CurrentTarget | null, la
     weight: latestWeightKg === null ? "" : weightField(latestWeightKg, profile.units),
     sex: profile.sex ?? "",
     activity: profile.activity ?? "",
-    goal: current?.goal ?? "maintain",
-    pace: current?.pace ?? "gradual",
+    goal: current?.goal ?? "",
+    pace: current?.pace ?? "",
     targetKcal: current ? String(current.kcal) : "",
   };
 }
 
-function Field({ label, value, onChange, hint }: { label: string; value: string; onChange: (value: string) => void; hint?: string }) {
+function Field({ label, value, onChange, hint, error }: { label: string; value: string; onChange: (value: string) => void; hint?: string; error?: string }) {
+  const errorId = useId();
   return (
-    <label className="grid min-w-0 content-start gap-1 text-sm font-semibold">
-      {label}
-      <input className={fieldClass} inputMode="decimal" onChange={(event) => onChange(event.target.value)} type="text" value={value} />
-      {hint && <span className="text-xs font-normal text-muted">{hint}</span>}
-    </label>
+    <div className="min-w-0">
+      <label className="grid min-w-0 content-start gap-1 text-sm font-semibold">
+        {label}
+        <input aria-describedby={error ? errorId : undefined} aria-invalid={error ? true : undefined} className={fieldClass} inputMode="decimal" onChange={(event) => onChange(event.target.value)} type="text" value={value} />
+        {hint && <span className="text-xs font-normal text-muted">{hint}</span>}
+      </label>
+      <FieldError id={errorId} message={error} />
+    </div>
   );
 }
 
@@ -81,6 +87,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
   // Under the BMI guard, Lose weight is hidden and a saved "lose" goal falls back to Maintain.
   const noLoss = enteredDetails.method === "calculated" && profileLossBlocked(enteredDetails);
   const details: ProfileFormInput = noLoss && enteredDetails.goal === "lose" ? { ...enteredDetails, goal: "maintain" } : enteredDetails;
+  const { ref: formRef, errors, complete } = useMissingFields<HTMLDivElement>(missingTargetFields(details));
   const [preview, setPreview] = useState<{ key: string; computed: ComputedTarget }>();
   const [macros, setMacros] = useState<MacroText>();
   const [error, setError] = useState<string>();
@@ -135,6 +142,11 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
 
   function recalculate() {
     setMessage(undefined);
+    if (!complete()) {
+      setError(undefined);
+      setPreview(undefined);
+      return;
+    }
     const computed = computeProfileTarget(details, latestWeightKg);
     if (!computed.ok) {
       setError(computed.error);
@@ -197,7 +209,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
         {message && <p aria-live="polite" className="mt-3 text-sm font-semibold text-accent-text">{message}</p>}
       </section>
 
-      <div className="scroll-mt-20" id="update-target">
+      <div className="scroll-mt-20" id="update-target" ref={formRef}>
         <h2 className="section-title">Update your target</h2>
         <p className="mt-1 text-sm text-muted">Change your details, then recalculate. Nothing is saved until you press Save.</p>
 
@@ -234,14 +246,16 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <Field
                 hint={latestWeightKg !== null ? "From your latest weigh-in. A new value is saved as a new weigh-in." : undefined}
+                error={errors.weight}
                 label={`Current weight (${weightUnit})`}
                 onChange={(weight) => update({ weight })}
                 value={details.weight}
               />
-              {details.method === "manual" && <Field label="Calorie target (kcal)" onChange={(targetKcal) => update({ targetKcal })} value={details.targetKcal} />}
+              {details.method === "manual" && <Field error={errors.targetKcal} label="Calorie target (kcal)" onChange={(targetKcal) => update({ targetKcal })} value={details.targetKcal} />}
               {details.method === "calculated" && (
                 <>
                   <Field
+                    error={errors.age}
                     hint={profile.age_years !== null ? "The app never changes your age. Update it here." : undefined}
                     label={profile.age_years !== null ? "Age last entered" : "Age"}
                     onChange={(age) => update({ age })}
@@ -250,21 +264,22 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
                   {/* Height sits at the bottom of its row so it lines up with the Sex buttons, whose label wraps. */}
                   <div className="min-w-0 self-end">
                     {details.units === "metric" ? (
-                      <Field label="Height (cm)" onChange={(height) => update({ height })} value={details.height} />
+                      <Field error={errors.height} label="Height (cm)" onChange={(height) => update({ height })} value={details.height} />
                     ) : (
                       <div className="grid grid-cols-2 gap-2">
-                        <Field label="Height (ft)" onChange={(feet) => update({ feet })} value={details.feet} />
-                        <Field label="Height (in)" onChange={(inches) => update({ inches })} value={details.inches} />
+                        <Field error={errors.feet} label="Height (ft)" onChange={(feet) => update({ feet })} value={details.feet} />
+                        <Field error={errors.inches} label="Height (in)" onChange={(inches) => update({ inches })} value={details.inches} />
                       </div>
                     )}
                   </div>
-                  <fieldset className="min-w-0 self-end">
+                  <fieldset className="min-w-0 self-end" {...groupError("sex-error", errors.sex)}>
                     <legend className="text-sm font-semibold">Sex (used in the calorie formula): Male / Female</legend>
                     <div className="mt-1 grid grid-cols-2 gap-2">
                       {(["male", "female"] as const).map((option) => (
                         <button aria-pressed={details.sex === option} className={`${choiceClass} capitalize`} key={option} onClick={() => update({ sex: option })} type="button">{option}</button>
                       ))}
                     </div>
+                    <FieldError id="sex-error" message={errors.sex} />
                   </fieldset>
                 </>
               )}
@@ -274,7 +289,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
           {details.method === "calculated" && (
             <>
               <section className="card">
-                <fieldset>
+                <fieldset {...groupError("activity-error", errors.activity)}>
                   <legend className="text-sm font-semibold">Activity level</legend>
                   <div className="mt-2 grid gap-2">
                     {activityOptions.map((option) => (
@@ -284,11 +299,12 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
                       </label>
                     ))}
                   </div>
+                  <FieldError id="activity-error" message={errors.activity} />
                 </fieldset>
               </section>
 
               <section className="card">
-                <fieldset>
+                <fieldset {...groupError("goal-error", errors.goal)}>
                   <legend className="text-sm font-semibold">Goal</legend>
                   <div className="mt-2 grid gap-2">
                     {goalOptions.filter((option) => !noLoss || option.value !== "lose").map((option) => (
@@ -298,11 +314,12 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
                       </button>
                     ))}
                   </div>
+                  <FieldError id="goal-error" message={errors.goal} />
                   {noLoss && <p className="mt-3 alert-warn" role="note">{UNDERWEIGHT_LOSS_MESSAGE}</p>}
                 </fieldset>
 
                 {(details.goal === "lose" || details.goal === "gain") && (
-                  <fieldset className="mt-5 border-t border-line pt-4">
+                  <fieldset className="mt-5 border-t border-line pt-4" {...groupError("pace-error", errors.pace)}>
                     <legend className="sr-only">How fast?</legend>
                     <p aria-hidden className="text-sm font-semibold">How fast?</p>
                     <div className="mt-2 grid gap-2">
@@ -313,6 +330,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
                         </button>
                       ))}
                     </div>
+                    <FieldError id="pace-error" message={errors.pace} />
                   </fieldset>
                 )}
               </section>
