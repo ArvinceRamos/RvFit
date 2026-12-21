@@ -1,6 +1,7 @@
 // The Add food form's rules, shared by the website (src/components/meal-builder.tsx) and the phone app
 // (mobile/src/features/meal-builder.tsx): default amounts, the one-line meal details, and the draft.
 import type { Result } from "@/lib/calc/calculate";
+import { formatShortDay } from "@/lib/calendar-date";
 import { clearDraft, readDrafts, writeDraft } from "@/lib/draft-store";
 import { isCalendarDate, measureToGrams, parseAmount, validateGrams } from "@/lib/meal";
 import type { MealDayView } from "@/lib/meal-days";
@@ -32,8 +33,7 @@ export function dayName(date: string, today: string): string {
   if (!isCalendarDate(date)) return "No date";
   if (date === addDays(today, 1)) return "Tomorrow";
   if (date === addDays(today, -1)) return "Yesterday";
-  const [year, month, day] = date.split("-").map(Number);
-  return new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" }).format(new Date(year, month - 1, day));
+  return formatShortDay(date);
 }
 
 /** The meal's details in one line, for example "Meal 2 · Today · Eaten". */

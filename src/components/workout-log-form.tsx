@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { loadLastSessionsAction, saveWorkoutLogAction, type LastSessionsResult } from "@/app/workouts/actions";
 import { isCalendarDate } from "@/lib/meal";
+import { localToday } from "@/lib/calendar-date";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { clearWorkoutDraft, readWorkoutDraft, workoutDraftKey, writeWorkoutDraft, type WorkoutDraft } from "@/lib/workout-draft";
 import { convertWeightText, maxSetsPerExercise, weightUnit, type LogSlot, type SetFields } from "@/lib/workouts/log";
@@ -31,12 +32,6 @@ const blankSet: SetFields = { amount: "", weight: "" };
 // Set number, reps, weight, remove.
 const setRow = "grid grid-cols-[1.75rem_minmax(0,8rem)_minmax(0,8rem)_2.75rem] gap-x-3";
 
-function localToday(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 type WorkoutLogFormProps = {
   initial: WorkoutLogInitial;

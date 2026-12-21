@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { choiceLabel, formatCalendarDate, planSummary, restText, schemeText } from "@/lib/workouts/format";
+import { formatCalendarDate } from "@/lib/calendar-date";
+import { choiceLabel, planSummary, restText, schemeText } from "@/lib/workouts/format";
 import { nextWorkout, restUntil } from "@/lib/workouts/next-up";
 import { scheduleSummary, weekdayByDayKey } from "@/lib/workouts/schedule";
 import { orderSwaps } from "@/lib/workouts/swaps";

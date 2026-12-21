@@ -1,6 +1,6 @@
 import { calculationConfig } from "@/lib/calc/config";
 import type { PreferredUnits } from "@/lib/weigh-in";
-import { formatCalendarDate } from "./format";
+import { formatCalendarDate } from "@/lib/calendar-date";
 import { convertWeightText, formatWeight, maxSetsPerExercise, weightUnit, type LogChoice, type SetFields } from "./log";
 
 const limits = calculationConfig.workouts;

@@ -5,7 +5,7 @@ import { addActivityAction, type ActivityLogResult } from "@/app/dashboard/actio
 import { DeleteActivityButton } from "@/components/delete-activity-button";
 import { FailedText } from "@/components/failed-block";
 import { Icon } from "@/components/icon";
-import { localToday } from "@/components/today-summary";
+import { localToday } from "@/lib/calendar-date";
 import { calculationConfig } from "@/lib/calc/config";
 import type { ActivityEntry } from "@/lib/activity/today";
 

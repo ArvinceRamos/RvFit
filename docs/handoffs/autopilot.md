@@ -1,13 +1,13 @@
 # Autopilot status: UX-11 to UX-15
 
-Started 2026-12-22. The user approved all of these jobs and their plans, and wants no questions. One coordinator chat starts one session per job, checks it, marks TASKS and commits locally. No push, deploy or hosted database.
+Run 2026-12-22. Finished. One session per job; each was checked again in the coordinator chat, then committed locally. Nothing pushed or deployed.
 
-- Commits: one per job, see `git log` and docs/TASKS.md.
-- Next job: UX-15 (handoff: docs/handoffs/UX-15.md).
-- Models: Opus 5.5. UX-12, 14 medium; UX-13, 15 high.
-- Choices: recorded per job in docs/TASKS.md.
-- Blocked: nothing yet. UX-15 needs 3 to 5 beginners and an expert review; those stay for the user.
+- UX-11 5942bf9, UX-12 ee3f545, UX-13 0bb3ad9, UX-14 c320f6a, UX-15 (see git log). UX-1 to UX-9 b5605e7, UX-10 3b67adc.
+- UX-15 stays unchecked: it needs 3 to 5 beginners (docs/BEGINNER-TEST.md), an expert review (docs/REVIEW-SHEET.md), a real phone, a screen reader and the hosted site.
+- Before the new code goes live, each hosted database needs migrations 20261222010000_ux11_optional_training_answers and 20261222020000_ux15_tofu_mayonnaise_name, and supabase/seed.sql (260 foods).
+- Ideas found, not built: fold Steps and Sleep on Progress and cut its main buttons to one (rest of U3); fewer places for the week's workout count (rest of U10); the open Recent workouts list on Train; Peanut butter and Tahini tagged dairy.
 
+The rules and shared facts below still apply to any later job.
 ## Rules for each job session
 
 - The job is approved and the user is away. Ask nothing, decide yourself, report each choice with its reason.

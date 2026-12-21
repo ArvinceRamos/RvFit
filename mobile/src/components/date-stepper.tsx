@@ -1,6 +1,6 @@
 import { Pressable, View } from "react-native";
 import { addDays } from "@/lib/week";
-import { formatDay } from "~/lib/format";
+import { formatShortDay } from "@/lib/calendar-date";
 import { useTheme } from "~/theme/theme";
 import { Icon } from "./icon";
 import { TextLink, Txt } from "./ui";
@@ -29,8 +29,8 @@ export function DateStepper({ label, value, onChange, today, min, max }: { label
       <Txt variant="label">{label}</Txt>
       <View style={{ flexDirection: "row", alignItems: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.edge, backgroundColor: colors.field }}>
         {arrow(-1, canBack)}
-        <View accessibilityLabel={`${label}: ${formatDay(value)}`} accessibilityRole="text" style={{ flex: 1, alignItems: "center" }}>
-          <Txt weight="semibold">{formatDay(value)}</Txt>
+        <View accessibilityLabel={`${label}: ${formatShortDay(value)}`} accessibilityRole="text" style={{ flex: 1, alignItems: "center" }}>
+          <Txt weight="semibold">{formatShortDay(value)}</Txt>
           <Txt tone="muted" variant="xs">{value === today ? "Today" : value === addDays(today, -1) ? "Yesterday" : value === addDays(today, 1) ? "Tomorrow" : value}</Txt>
         </View>
         {arrow(1, canForward)}

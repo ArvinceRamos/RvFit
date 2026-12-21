@@ -6,6 +6,7 @@ import { CopyYesterdayButton } from "@/components/copy-yesterday-button";
 import { DeleteMealButton } from "@/components/delete-meal-button";
 import { MealEatenToggle } from "@/components/meal-eaten-toggle";
 import { TodaySummary } from "@/components/today-summary";
+import { formatShortDay } from "@/lib/calendar-date";
 import { dayPrepList, describeMealDay, mealDaysWindow, type MealDay, type MealDayMeal, type MealDayView } from "@/lib/meal-days";
 import type { DayTotalsResult, MealDaysResult } from "@/lib/meal-days-data";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
@@ -23,11 +24,6 @@ const emptyText: Record<MealDayView, string> = {
   past: `No meals saved in the last ${mealDaysWindow} days.`,
 };
 
-// Meal dates are plain calendar dates, so format the parts directly to avoid time zone shifts.
-function formatDay(value: string): string {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" }).format(new Date(year, month - 1, day));
-}
 
 const quietLink = "inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 hover:text-ink";
 const rowAction = "inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-sm font-semibold underline";
@@ -70,7 +66,7 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
       <details className="card group" open={isToday || undefined}>
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 [&::-webkit-details-marker]:hidden">
           <span className="flex items-center gap-2">
-            <span className="text-lg font-medium">{formatDay(day.date)}</span>
+            <span className="text-lg font-medium">{formatShortDay(day.date)}</span>
             {isToday && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">Today</span>}
           </span>
           <span className="flex items-center gap-2 text-sm text-muted">

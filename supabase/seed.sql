@@ -31,7 +31,7 @@ INSERT INTO public.foods (id, fdc_id, source_type, name, role, preparation_state
 	('74ceaf98-4d24-4236-9ac0-4e86bd6fee99', 169412, 'sr_legacy', 'Sesame seeds, dried', 'fat', 'other', '{sesame}', 631.00, 20.45, 11.73, 61.21, 11.60, '2026-10-05 20:20:31.267611+00', 'nut_seed', NULL),
 	('e2017762-0c4a-4d8e-b4cf-812efe3981db', 170170, 'sr_legacy', 'Coconut, dried, unsweetened', 'fat', 'other', '{}', 660.00, 6.88, 23.65, 64.53, 16.30, '2026-10-05 20:20:31.267611+00', 'nut_seed', NULL),
 	('5cca9b14-920a-49a0-bef6-dcb42049fd42', 170173, 'sr_legacy', 'Coconut milk, canned', 'fat', 'other', '{}', 197.00, 2.02, 2.81, 21.33, NULL, '2026-10-05 20:20:31.267611+00', 'dairy_fat', NULL),
-	('b79dfe64-3481-45ae-a3b5-ecd981071358', 167695, 'sr_legacy', 'Mayonnaise', 'fat', 'other', '{soy}', 322.00, 5.95, 3.06, 31.79, 1.10, '2026-10-05 20:20:31.267611+00', 'oil', NULL),
+	('b79dfe64-3481-45ae-a3b5-ecd981071358', 167695, 'sr_legacy', 'Tofu mayonnaise', 'fat', 'other', '{soy}', 322.00, 5.95, 3.06, 31.79, 1.10, '2026-10-05 20:20:31.267611+00', 'oil', NULL),
 	('759d6160-b9d2-4f4f-bc04-6457bb1b2f02', 2346387, 'foundation', 'Sour cream, regular', 'fat', 'other', '{dairy}', 196.41, 3.07, 5.56, 17.99, NULL, '2026-10-05 20:20:31.267611+00', 'dairy_fat', NULL),
 	('5b961bff-b0f2-4c61-8763-47c84f14e8de', 2346385, 'foundation', 'Cream cheese, regular', 'fat', 'other', '{dairy}', 342.79, 5.79, 4.56, 33.49, NULL, '2026-10-05 20:20:31.267611+00', 'dairy_fat', NULL),
 	('edc831a4-5110-4065-91ce-96b210a4cc77', 170273, 'sr_legacy', 'Dark chocolate, 70–85% cacao', 'fat', 'other', '{}', 598.00, 7.79, 45.90, 42.63, 10.90, '2026-10-05 20:20:31.267611+00', 'nut_seed', NULL),
@@ -266,6 +266,8 @@ INSERT INTO public.foods (id, fdc_id, source_type, name, role, preparation_state
 	('4d9ccdcd-371b-4659-9fb8-42def9a263c2', 167680, 'sr_legacy', 'Spaghetti with meat sauce', 'other', 'cooked', '{gluten,meat,dairy,egg}', 121.00, 5.79, 16.40, 3.59, 1.60, '2026-12-21 19:16:26.472669+00', NULL, NULL),
 	('ef4d77cf-702c-49e3-9089-aed4e571caf6', 169770, 'sr_legacy', 'Macaroni and cheese', 'other', 'cooked', '{gluten,dairy}', 164.00, 6.68, 23.10, 4.99, 1.20, '2026-12-21 19:16:26.472669+00', NULL, NULL),
 	('cadb7a51-77bf-4798-827a-04ca9825f705', 174531, 'sr_legacy', 'Fish sauce', 'other', 'other', '{fish}', 35.00, 5.06, 3.64, 0.01, 0.00, '2026-12-21 19:16:26.472669+00', NULL, NULL) ON CONFLICT DO NOTHING;
+INSERT INTO public.foods (id, fdc_id, source_type, name, role, preparation_state, diet_tags, kcal_per_100g, protein_g_per_100g, carbs_g_per_100g, fat_g_per_100g, fiber_g_per_100g, created_at, portion_class, portion_unit_g) VALUES
+	('f07ca3b4-ecd4-440e-821d-f5b87ae49a02', 171009, 'sr_legacy', 'Mayonnaise', 'fat', 'other', '{egg,soy}', 680.00, 0.96, 0.57, 74.85, 0.00, '2026-12-21 21:53:05.217336+00', 'oil', NULL) ON CONFLICT DO NOTHING;
 INSERT INTO public.food_measures (id, food_id, label, grams) VALUES
 	('b9c85bf3-3b20-4270-8e12-79f9170c0b62', '9a7436b5-5404-42e8-9594-e68b577effff', '1 cup (4.86 large eggs)', 243.00),
 	('76d354bf-de53-4585-bf92-a78830f99f34', '9a7436b5-5404-42e8-9594-e68b577effff', '1 medium', 44.00),
@@ -765,3 +767,7 @@ INSERT INTO public.food_measures (id, food_id, label, grams) VALUES
 	('3389dfac-776e-40b9-865f-a511a60071c0', '25a9ef4f-1ad7-4d44-918c-b561f13bd401', '1 link', 23.00),
 	('34a05c7b-7ce4-4651-bc52-4835541aa6f5', '25a9ef4f-1ad7-4d44-918c-b561f13bd401', '1 serving', 48.00),
 	('e32471cd-55c9-41cd-b9db-1a8d764d04b9', '85db0f0f-f85b-4ed6-b84f-ea02aeb0b268', '1 frankfurter', 48.00) ON CONFLICT DO NOTHING;
+INSERT INTO public.food_measures (id, food_id, label, grams) VALUES
+	('137ea2f9-3540-4671-9da9-e012c259eaea', 'f07ca3b4-ecd4-440e-821d-f5b87ae49a02', '1 tbsp', 13.80),
+	('26a8ca96-d6b5-4bd4-bb30-cfdfaaa38c97', 'f07ca3b4-ecd4-440e-821d-f5b87ae49a02', '1 cup', 220.00),
+	('9bb0a0b9-85ac-4696-9a02-d1ff583a3fcf', 'f07ca3b4-ecd4-440e-821d-f5b87ae49a02', '1 packet', 10.00) ON CONFLICT DO NOTHING;

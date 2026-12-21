@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { UNDERWEIGHT_LOSS_MESSAGE } from "@/lib/calc/calculate";
 import { calculationConfig } from "@/lib/calc/config";
-import { adjustReason, atFloorMessage, logFirstMessage, type CheckIn } from "@/lib/check-in";
+import { adjustReason, atFloorMessage, editTargetWords, logFirstMessage, type CheckIn } from "@/lib/check-in";
 import { formatKcal, formatWeeklyRate } from "@/lib/remaining-format";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { Alert, Button, Card, FormError, Stack, TextLink, Tile, Txt } from "~/components/ui";
@@ -13,8 +13,10 @@ const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 // Target check-in on Progress and Change target (web: src/components/check-in-card.tsx). It only suggests:
 // a new target is saved only when the user presses "Use … kcal", keeping the goal, pace and macro split.
-// onEditTarget: on Change target the form is on the same screen, so the links scroll to it.
-export function CheckInCard({ checkIn, units, onSaved, onEditTarget = () => router.push("/target") }: { checkIn: CheckIn; units: PreferredUnits; onSaved?: () => void; onEditTarget?: () => void }) {
+// onEditTarget: on Change target the form is on the same screen, below the card, so the links scroll to it and say "below".
+export function CheckInCard({ checkIn, units, onSaved, onEditTarget }: { checkIn: CheckIn; units: PreferredUnits; onSaved?: () => void; onEditTarget?: () => void }) {
+  const formBelow = onEditTarget !== undefined;
+  const editTarget = onEditTarget ?? (() => router.push("/target"));
   const [savedKcal, setSavedKcal] = useState<number>();
   // The card is kept on screen before the reload, which would otherwise hide it (the new target has no check-in yet).
   const accept = useAction(acceptCheckIn, "Your target could not be saved. Please try again.", (result) => {
@@ -71,7 +73,7 @@ export function CheckInCard({ checkIn, units, onSaved, onEditTarget = () => rout
         <>
           {trend}
           <Alert tone="warn">{UNDERWEIGHT_LOSS_MESSAGE}</Alert>
-          <Txt tone="muted" variant="xs"><TextLink onPress={onEditTarget}>Change your goal in Me</TextLink></Txt>
+          <Txt tone="muted" variant="xs"><TextLink onPress={editTarget}>{editTargetWords("goal", formBelow)}</TextLink></Txt>
         </>
       );
     } else if (checkIn.status === "log_first") {
@@ -103,7 +105,7 @@ export function CheckInCard({ checkIn, units, onSaved, onEditTarget = () => rout
             <Txt tone="muted" variant="xs">Saves a new target. Your goal, pace and macro split stay the same.</Txt>
             <FormError message={accept.error} />
             <Txt tone="muted" variant="xs">
-              Prefer another number? <TextLink onPress={onEditTarget}>Change your target in Me</TextLink>.
+              Prefer another number? <TextLink onPress={editTarget}>{editTargetWords("target", formBelow)}</TextLink>.
             </Txt>
           </Tile>
         </>

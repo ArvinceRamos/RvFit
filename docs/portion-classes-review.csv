@@ -75,7 +75,7 @@ fdc_id,name,role,preparation_state,proposed_portion_class,portion_unit_g,unit_so
 2346385,"Cream cheese, regular",fat,other,dairy_fat,,,
 170273,"Dark chocolate, 70–85% cacao",fat,other,nut_seed,,,Small-portion fat food; shares the nut_seed range.
 2262075,"Flaxseed, ground",fat,other,nut_seed,,,
-167695,Mayonnaise,fat,other,oil,,,Same 1 tbsp limit as oils.
+167695,Tofu mayonnaise,fat,other,oil,,,Same 1 tbsp limit as oils.
 171413,Olive oil,fat,other,oil,,,
 169094,"Olives, ripe, canned",fat,other,avocado_olive,,,
 172458,"Peanut butter, smooth",fat,other,nut_seed,,,
@@ -90,3 +90,4 @@ fdc_id,name,role,preparation_state,proposed_portion_class,portion_unit_g,unit_so
 170562,"Sunflower seed kernels, dried",fat,other,nut_seed,,,
 168604,Tahini,fat,other,nut_seed,,,
 2346394,"Walnuts, raw",fat,raw,nut_seed,,,
+171009,Mayonnaise,fat,other,oil,,,Same 1 tbsp limit as oils. Added by UX-15.

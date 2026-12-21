@@ -27,7 +27,7 @@ import { firstFreeMealLabel, mealLabels, takenMealLabels } from "@/lib/meal-slot
 import { allergenNotice } from "@/lib/preferences";
 import { describeRemaining, formatGrams, formatKcal } from "@/lib/remaining-format";
 import { remainingTargets, suggestFoodsByRole, type SuggestionRole } from "@/lib/suggestions";
-import { formatCalendarDate } from "@/lib/workouts/format";
+import { formatCalendarDate } from "@/lib/calendar-date";
 import { DateStepper } from "~/components/date-stepper";
 import { FoodPicker } from "~/components/food-picker";
 import { Screen } from "~/components/screen";

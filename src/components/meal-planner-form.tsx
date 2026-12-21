@@ -18,6 +18,7 @@ import {
   type Rotation,
 } from "@/lib/meal-planner";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
+import { formatShortDay, localToday } from "@/lib/calendar-date";
 import { plannerQuickPicks } from "@/lib/planner-picks";
 import { type DailyTargets, type Exclusions } from "@/lib/suggestions";
 
@@ -44,18 +45,7 @@ const rotationOptions: { value: Rotation; label: string; hint: string }[] = [
 type Picks = Record<PlannerGroup, BuilderFood[]>;
 type Preview = { days: PlannedDay<BuilderFood>[]; logged: Record<string, LoggedDay> };
 
-function localToday(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
-// Plan dates are plain calendar dates, so format the parts directly to avoid time zone shifts.
-function formatPlanDate(value: string): string {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" }).format(new Date(year, month - 1, day));
-}
 
 function describeAmount(item: PlannedItem<BuilderFood>): string {
   if (item.units === null || !item.food.portion_class) return `${item.grams} g`;
@@ -90,7 +80,7 @@ function DayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Logged
   return (
     <article className="card grid content-start gap-4">
       <header>
-        <h3 className="text-lg font-bold">{formatPlanDate(day.date)}</h3>
+        <h3 className="text-lg font-bold">{formatShortDay(day.date)}</h3>
         {logged && day.status === "planned" && (
           <p className="text-sm text-muted">Planned for what is left after {logged.labels.length} logged {logged.labels.length === 1 ? "meal" : "meals"}.</p>
         )}

@@ -108,6 +108,11 @@ export function logFirstMessage(loggedDays: number): string {
   return `Your weight is not moving as planned, but only ${loggedDays} of the last ${rules.log_window_days} days have a meal ticked as eaten. Log what you eat for two weeks first. Then RvFit can tell whether your target is the problem.`;
 }
 
+/** The link words to the target form: on Change target the form is just below the card; elsewhere it is in Me. */
+export function editTargetWords(what: "target" | "goal", formBelow: boolean): string {
+  return `Change your ${what} ${formBelow ? "below" : "in Me"}`;
+}
+
 /** For at_floor: never less than the minimum. */
 export function atFloorMessage(floorKcal: number): string {
   return `Your target is already at the minimum of ${floorKcal.toLocaleString("en-US")} kcal, so RvFit will not suggest eating less. A little more daily activity can help, or talk to a doctor or dietitian.`;

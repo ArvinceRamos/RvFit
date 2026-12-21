@@ -12,7 +12,7 @@ import type { ChartPoint } from "@/lib/progress-data";
 import { formatKcal } from "@/lib/remaining-format";
 import { chartLayout, chartRanges, DEFAULT_CHART_RANGE, filterByRange, weightChange, type ChartRangeKey } from "@/lib/weight-chart";
 import { formatLengthCm, formatWeightKg, type PreferredUnits, type WeighInFields } from "@/lib/weigh-in";
-import { formatCalendarDate } from "@/lib/workouts/format";
+import { formatCalendarDate } from "@/lib/calendar-date";
 import { strengthChangeText, strengthLimitNote, strengthListNote, strengthListShown, strengthSetText, type StrengthEntry } from "@/lib/workouts/strength";
 import { Icon } from "~/components/icon";
 import { Alert, Button, Card, NumberField, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";

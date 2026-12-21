@@ -16,7 +16,7 @@ import { ErrorView, LoadingView, Screen } from "~/components/screen";
 import { Alert, Button, Card, Chip, Divider, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
 import { confirmAction } from "~/lib/actions";
 import { clockNow } from "~/lib/clock";
-import { formatDay } from "~/lib/format";
+import { formatShortDay } from "@/lib/calendar-date";
 import { refreshAll } from "~/lib/query";
 import { sharedClient } from "~/lib/supabase";
 import { useScreenData } from "~/lib/use-screen-data";
@@ -281,7 +281,7 @@ function PlanDayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Lo
     <Card compact>
       <Stack gap={12}>
         <Stack gap={2}>
-          <Txt variant="h2">{formatDay(day.date)}</Txt>
+          <Txt variant="h2">{formatShortDay(day.date)}</Txt>
           {logged && day.status === "planned" ? <Txt tone="muted" variant="small">Planned for what is left after {logged.labels.length} logged {logged.labels.length === 1 ? "meal" : "meals"}.</Txt> : null}
         </Stack>
         {day.status === "met" ? <Txt variant="small" weight="semibold">Already met. No meals planned.</Txt> : null}

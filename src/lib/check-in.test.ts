@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustReason, expectedKgPerWeek, targetCheckIn, trendSlope, type CheckInInput } from "./check-in";
+import { adjustReason, editTargetWords, expectedKgPerWeek, targetCheckIn, trendSlope, type CheckInInput } from "./check-in";
 
 const day = 24 * 60 * 60 * 1000;
 const now = 200 * day;
@@ -198,5 +198,14 @@ describe("adjustReason", () => {
     expect(adjustReason({ expectedKgPerWeek: 0.18, changeKcal: -150 })).toMatch(/faster than planned/);
     expect(adjustReason({ expectedKgPerWeek: 0, changeKcal: -200 })).toMatch(/going up/);
     expect(adjustReason({ expectedKgPerWeek: 0, changeKcal: 200 })).toMatch(/going down/);
+  });
+});
+
+describe("editTargetWords", () => {
+  it("points below on Change target, where the form is, and to Me elsewhere", () => {
+    expect(editTargetWords("target", true)).toBe("Change your target below");
+    expect(editTargetWords("goal", true)).toBe("Change your goal below");
+    expect(editTargetWords("target", false)).toBe("Change your target in Me");
+    expect(editTargetWords("goal", false)).toBe("Change your goal in Me");
   });
 });

@@ -28,6 +28,7 @@ import {
   type MealFormItem,
 } from "@/lib/meal-form";
 import { firstFreeMealLabel, mealLabels, takenMealLabels } from "@/lib/meal-slots";
+import { localToday } from "@/lib/calendar-date";
 import { notSent } from "@/lib/not-sent";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
 import { remainingTargets, suggestFoodsByRole } from "@/lib/suggestions";
@@ -43,12 +44,6 @@ export type MealBuilderInitial = {
 
 const fieldClass = "field";
 
-function localToday(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 function readDraft(key: string, foodsById: Map<string, BuilderFood>): MealDraft | null {
   try {

@@ -25,7 +25,7 @@ export default async function ChangeTargetPage() {
         </p>
       ) : (
         <>
-          {checkInData && <CheckInCard checkIn={checkInData.checkIn} units={data.profile.units} />}
+          {checkInData && <CheckInCard checkIn={checkInData.checkIn} formBelow units={data.profile.units} />}
           <ProfileForm current={data.current} latestWeightKg={data.latestWeightKg} profile={data.profile} />
         </>
       )}

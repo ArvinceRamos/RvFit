@@ -23,11 +23,6 @@ export function choiceLabel(exercise: Pick<Exercise, "name" | "equipment">): str
   return `${exercise.name} (${equipmentShortLabels[exercise.equipment]})`;
 }
 
-// Workout dates are plain calendar dates, so format the parts directly to avoid time zone shifts.
-export function formatCalendarDate(value: string): string {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(year, month - 1, day));
-}
 
 export function restText(scheme: Scheme): string {
   return `Rest ${scheme.restSeconds} s`;

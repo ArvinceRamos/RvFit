@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { saveSleepAction, saveStepsAction, type SaveDailyActivityResult } from "@/app/dashboard/actions";
 import { Icon } from "@/components/icon";
-import { localToday } from "@/components/today-summary";
+import { localToday } from "@/lib/calendar-date";
 import { sleepFields } from "@/lib/activity/inputs";
 
 const SAVED = "Saved.";

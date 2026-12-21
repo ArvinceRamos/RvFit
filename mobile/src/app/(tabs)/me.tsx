@@ -31,7 +31,7 @@ async function loadMe() {
 export default function Me() {
   const user = useUser();
   const screen = useScreenData([...keys.profile, "me"], loadMe);
-  if (screen.loading) return <LoadingView label="Loading your profile…" />;
+  if (screen.loading) return <LoadingView label="Loading Me…" />;
   if (!screen.data && screen.offline) return <ErrorView message="" offline onRetry={screen.retry} />;
   const target = screen.data?.target;
   const goalLabel = target ? goalPaceLabel(target.goal, target.pace) : null;

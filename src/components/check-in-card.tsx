@@ -5,7 +5,7 @@ import Link from "next/link";
 import { acceptCheckInAction } from "@/app/profile/actions";
 import { UNDERWEIGHT_LOSS_MESSAGE } from "@/lib/calc/calculate";
 import { calculationConfig } from "@/lib/calc/config";
-import { adjustReason, atFloorMessage, logFirstMessage, type CheckIn } from "@/lib/check-in";
+import { adjustReason, atFloorMessage, editTargetWords, logFirstMessage, type CheckIn } from "@/lib/check-in";
 import { formatKcal, formatWeeklyRate } from "@/lib/remaining-format";
 import type { PreferredUnits } from "@/lib/weigh-in";
 
@@ -42,7 +42,8 @@ function AcceptSuggestion({ kcal, onSaved }: { kcal: number; onSaved: (kcal: num
   );
 }
 
-export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { checkIn: CheckIn; units: PreferredUnits; className?: string; onSaved?: () => void }) {
+// formBelow: on Change target the target form is just below the card, so the links say "below".
+export function CheckInCard({ checkIn, units, className = "mt-8", onSaved, formBelow = false }: { checkIn: CheckIn; units: PreferredUnits; className?: string; onSaved?: () => void; formBelow?: boolean }) {
   // Kept after the save, so the confirmation stays while the page loads the new target.
   const [savedKcal, setSavedKcal] = useState<number>();
   if (checkIn.status === "no_goal" && savedKcal === undefined) return null;
@@ -105,7 +106,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
           {trend}
           <p className="alert-warn mt-3">
             {UNDERWEIGHT_LOSS_MESSAGE}{" "}
-            <Link className="font-semibold underline" href="/profile/target#update-target">Change your goal in Me</Link>
+            <Link className="font-semibold underline" href={formBelow ? "#update-target" : "/profile/target#update-target"}>{editTargetWords("goal", formBelow)}</Link>
           </p>
         </>
       );
@@ -142,7 +143,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
             </p>
             <AcceptSuggestion kcal={checkIn.suggestedKcal} onSaved={saved} />
             <p className="mt-3 text-xs text-muted">
-              Prefer another number? <Link className="font-semibold text-ink underline" href="/profile/target#update-target">Change your target in Me</Link>.
+              Prefer another number? <Link className="font-semibold text-ink underline" href={formBelow ? "#update-target" : "/profile/target#update-target"}>{editTargetWords("target", formBelow)}</Link>.
             </p>
           </div>
         </>

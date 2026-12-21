@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { copyMealToDateAction } from "@/app/meals/actions";
-import { localToday } from "@/components/today-summary";
+import { localToday } from "@/lib/calendar-date";
 
 // "Log again today" on a past meal: a new logged meal with the same foods and grams, under the
 // first free label for today. Nothing else changes.

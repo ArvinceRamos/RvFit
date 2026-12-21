@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { GUEST_DRAFT_STORAGE_KEY } from "@/lib/guest-draft";
+import { authCookieNames, expiredCookie, isSessionMissing } from "@/lib/log-out";
 import { MEAL_DRAFTS_STORAGE_KEY } from "@/lib/meal-form";
 import { WORKOUT_DRAFTS_STORAGE_KEY } from "@/lib/workout-draft";
 
@@ -23,6 +24,15 @@ export function LogoutButton({ className = defaultClassName }: { className?: str
       ({ error } = await createClient().auth.signOut());
     } catch (loadError) {
       error = loadError;
+    }
+    if (isSessionMissing(error)) {
+      // Already logged out elsewhere (for example in the phone app): only the cookies are left. See src/lib/log-out.ts.
+      try {
+        for (const name of authCookieNames(document.cookie)) document.cookie = expiredCookie(name);
+        error = null;
+      } catch {
+        // Cookies are blocked, so they cannot be cleared: say Try again.
+      }
     }
     if (error) {
       // The session is still active, so say so instead of pretending the user is logged out.

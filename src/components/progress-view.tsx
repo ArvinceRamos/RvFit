@@ -21,7 +21,7 @@ import { goalPaceLabel } from "@/lib/target-options";
 import { minutesSinceMidnightIn } from "@/lib/time-zone";
 import { chartLayout, chartRanges, DEFAULT_CHART_RANGE, filterByRange, weightChange, type ChartRangeKey } from "@/lib/weight-chart";
 import { formatLengthCm, formatWeightKg, type PreferredUnits } from "@/lib/weigh-in";
-import { formatCalendarDate } from "@/lib/workouts/format";
+import { formatCalendarDate } from "@/lib/calendar-date";
 import { strengthChangeText, strengthLimitNote, strengthListNote, strengthListShown, strengthSetText, type StrengthEntry } from "@/lib/workouts/strength";
 
 // Weigh-in times are moments, so they are shown in the user's time zone. The server renders with the same

@@ -2,9 +2,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(12);
 
-select cmp_ok((select count(*)::int from public.foods), '>=', 259, 'the catalog has the 180 first foods and the 79 everyday ones');
+select cmp_ok((select count(*)::int from public.foods), '>=', 260, 'the catalog has the 180 first foods, the 79 everyday ones and regular mayonnaise');
 select is_empty($$select name from public.foods where role in ('protein', 'carb', 'fat') and portion_class is null$$,
   'every protein, carb and fat food has a portion class');
 select is_empty($$select name from public.foods where role = 'other' and portion_class is not null$$, 'other foods have none');
@@ -22,12 +22,15 @@ select is_empty($$select name from public.foods where name ~* '(sugar|soda|juice
 -- Allergy tags for foods whose name says what is in them.
 select is_empty($$select name from public.foods where name ~* '(^milk[ ,]|cheese|yogurt|ice cream|butter,|^cream|evaporated|condensed)'
   and name !~* '(peanut butter)' and not 'dairy' = any (diet_tags)$$, 'dairy foods are tagged');
-select is_empty($$select name from public.foods where name ~* '(^egg[ ,]|egg, cooked|pancake|ranch)' and not 'egg' = any (diet_tags)$$, 'egg foods are tagged');
+select is_empty($$select name from public.foods where name ~* '(^egg[ ,]|egg, cooked|pancake|ranch|^mayonnaise)' and not 'egg' = any (diet_tags)$$, 'egg foods are tagged');
 select is_empty($$select name from public.foods where name ~* '(bread|bagel|burger bun|pasta|spaghetti|macaroni|ramen|pizza|burger|cookie|cake|cracker|doughnut|nugget)'
   and not 'gluten' = any (diet_tags)$$, 'wheat foods are tagged');
 select is_empty($$select name from public.foods where name ~* '(tilapia|milkfish|sardine|salmon|tuna|^cod|fish sauce)' and not 'fish' = any (diet_tags)$$, 'fish is tagged');
 select is_empty($$select name from public.foods where name ~* '(chicken|beef|pork|ham[, b]|bacon|sausage|hot dog|luncheon|burger$|pepperoni|meat sauce)'
   and not 'meat' = any (diet_tags)$$, 'meat is tagged');
+
+-- "Mayonnaise" is the usual kind, with egg (UX-15). The tofu kind says so in its name.
+select is((select fdc_id from public.foods where name = 'Mayonnaise'), 171009::bigint, 'Mayonnaise is regular mayonnaise, and the tofu kind is named Tofu mayonnaise');
 
 select * from finish();
 rollback;

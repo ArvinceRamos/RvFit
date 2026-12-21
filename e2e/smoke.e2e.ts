@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { adminClient, newTestUser, readTestUser } from "./test-user";
 
@@ -269,6 +270,40 @@ test.describe("account deletion", () => {
       expect(await rowCount("activity_logs")).toBe(0);
     } finally {
       await admin.auth.admin.deleteUser(userId).catch(() => undefined);
+    }
+  });
+});
+
+test.describe("log out", () => {
+  test("Log out works after a log-out in the phone app ended every session", async ({ page }) => {
+    const { email, password } = newTestUser();
+    const admin = adminClient();
+    const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    if (error) throw error;
+    try {
+      await page.goto("/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in" }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+      await page.evaluate(() => window.localStorage.setItem("rvfit-meal-drafts", "{}"));
+
+      // The phone app's Log out ends every session of the account (a global sign-out).
+      const phone = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "", {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      expect((await phone.auth.signInWithPassword({ email, password })).error).toBeNull();
+      expect((await phone.auth.signOut({ scope: "global" })).error).toBeNull();
+
+      await expect(async () => {
+        await page.getByRole("button", { name: "Log out" }).locator("visible=true").first().click({ timeout: 1000 });
+        await expect(page).toHaveURL(/\/login/, { timeout: 2000 });
+      }).toPass();
+      expect(await page.evaluate(() => window.localStorage.getItem("rvfit-meal-drafts"))).toBeNull();
+      await page.goto("/dashboard");
+      await expect(page).toHaveURL(/\/login/);
+    } finally {
+      await admin.auth.admin.deleteUser(created.user.id).catch(() => undefined);
     }
   });
 });

@@ -8,12 +8,6 @@ import type { DayTotalsResult } from "@/lib/meal-days-data";
 import { describeRemaining, formatGrams, progressPercent } from "@/lib/remaining-format";
 import { remainingTargets, type DailyTargets } from "@/lib/suggestions";
 
-export function localToday(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 const number = (value: number) => Math.round(value).toLocaleString("en-US");
 

@@ -1,5 +1,7 @@
 # Splits, incline press, rest-day calories, and review fixes
 
+> **Update 2026-12-22 (UX-3):** rest-day calories were removed after the UX audit. The calorie target is the same every day; it changes only when the user edits it or accepts a check-in. The splits and incline press below still apply.
+
 Agreed with the user on 2026-11-04 in chat. The user asked for:
 - incline barbell, dumbbell, and machine chest presses;
 - research on the best splits for 2–6 training days;

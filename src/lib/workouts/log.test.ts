@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCalendarDate } from "./format";
+import { formatCalendarDate } from "@/lib/calendar-date";
 import { convertWeightText, formatWeight, logSlots, planForLog, resolveUnits, validateWorkoutLog, weightUnit, type LogRules } from "./log";
 import { swapOptions } from "./templates";
 

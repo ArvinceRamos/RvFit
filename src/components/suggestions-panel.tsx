@@ -6,7 +6,7 @@ import type { BuilderFood } from "@/lib/meal-foods";
 import { allergenNotice } from "@/lib/preferences";
 import { describeRemaining } from "@/lib/remaining-format";
 import type { Remaining, RoleSuggestions, SuggestionRole } from "@/lib/suggestions";
-import { formatCalendarDate } from "@/lib/workouts/format";
+import { formatCalendarDate } from "@/lib/calendar-date";
 
 export type SuggestionsView =
   | { state: "no-target" }

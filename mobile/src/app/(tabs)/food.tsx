@@ -12,7 +12,7 @@ import { DayTotals } from "~/features/day-totals";
 import { MealEatenToggle } from "~/features/meal-eaten-toggle";
 import { confirmAction, useAction } from "~/lib/actions";
 import { clockNow } from "~/lib/clock";
-import { formatDay } from "~/lib/format";
+import { formatShortDay } from "@/lib/calendar-date";
 import { keys } from "~/lib/query";
 import { sharedClient, supabase } from "~/lib/supabase";
 import { useNoticeParam } from "~/lib/use-notice-param";
@@ -147,7 +147,7 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
   return (
     <Card compact>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36 }}>
-        <Txt variant="h2">{formatDay(day.date)}</Txt>
+        <Txt variant="h2">{formatShortDay(day.date)}</Txt>
         {isToday ? (
           <View style={{ borderRadius: 999, backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 2 }}>
             <Txt tone="onAccent" variant="xs" weight="bold">Today</Txt>
