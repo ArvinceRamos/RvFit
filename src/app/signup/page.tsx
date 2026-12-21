@@ -54,7 +54,7 @@ export default function SignUpPage() {
                 If you open it somewhere else, you can set up your targets again in about a minute.
               </p>
             ) : (
-              <p className="text-sm">After you confirm, you will set up your calorie target from the dashboard.</p>
+              <p className="text-sm">After you confirm, you will set up your calorie target on the Today page.</p>
             )}
             <p className="text-sm">No email after a few minutes? Check your spam folder.</p>
           </div>

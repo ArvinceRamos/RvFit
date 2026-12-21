@@ -1,9 +1,9 @@
+import { clearDraft, readDrafts, writeDraft } from "@/lib/draft-store";
 import { isUuid } from "@/lib/meal";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { maxSetsPerExercise, type LogSlot, type SetFields } from "@/lib/workouts/log";
 
-// Unsaved workout log forms, kept in the browser so a reload or a closed tab does not lose typed sets.
-// One storage entry holds every draft, so logout clears them all with one key.
+// Unsaved workout log forms (see draft-store.ts).
 export const WORKOUT_DRAFTS_STORAGE_KEY = "rvfit-workout-drafts";
 
 export type WorkoutDraft = {
@@ -19,17 +19,6 @@ export type WorkoutDraft = {
 // New logs keep one draft per plan day; edits keep one per saved log.
 export function workoutDraftKey(logId: string | null, templateKey: string, dayKey: string): string {
   return logId ? `edit:${logId}` : `new:${templateKey}:${dayKey}`;
-}
-
-function readAll(storage: Storage): Record<string, unknown> {
-  const raw = storage.getItem(WORKOUT_DRAFTS_STORAGE_KEY);
-  if (!raw) return {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
 }
 
 function isSet(value: unknown): value is SetFields {
@@ -65,16 +54,13 @@ export function parseWorkoutDraft(value: unknown, slots: LogSlot[]): WorkoutDraf
 }
 
 export function readWorkoutDraft(storage: Storage, key: string, slots: LogSlot[]): WorkoutDraft | null {
-  return parseWorkoutDraft(readAll(storage)[key], slots);
+  return parseWorkoutDraft(readDrafts(storage, WORKOUT_DRAFTS_STORAGE_KEY)[key], slots);
 }
 
 export function writeWorkoutDraft(storage: Storage, key: string, draft: WorkoutDraft): void {
-  storage.setItem(WORKOUT_DRAFTS_STORAGE_KEY, JSON.stringify({ ...readAll(storage), [key]: draft }));
+  writeDraft(storage, WORKOUT_DRAFTS_STORAGE_KEY, key, draft);
 }
 
 export function clearWorkoutDraft(storage: Storage, key: string): void {
-  const { [key]: removed, ...rest } = readAll(storage);
-  if (removed === undefined) return;
-  if (Object.keys(rest).length === 0) storage.removeItem(WORKOUT_DRAFTS_STORAGE_KEY);
-  else storage.setItem(WORKOUT_DRAFTS_STORAGE_KEY, JSON.stringify(rest));
+  clearDraft(storage, WORKOUT_DRAFTS_STORAGE_KEY, key);
 }

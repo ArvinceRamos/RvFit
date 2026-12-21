@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { resetSwapAction, saveSwapAction } from "@/app/workouts/actions";
+import { notSent } from "@/lib/not-sent";
 
 export type SwapChoice = { key: string; label: string };
 
@@ -18,7 +19,7 @@ export function SwapControl({ templateKey, slotKey, choices, isSwapped }: {
   async function run(action: () => Promise<{ ok: true } | { ok: false; error: string }>) {
     setBusy(true);
     setError(undefined);
-    const result = await action();
+    const result = await action().catch(notSent);
     setBusy(false);
     if (!result.ok) {
       setError(result.error);

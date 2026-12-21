@@ -7,11 +7,12 @@ import { ProfileForm, type SavedProfile, type CurrentTarget } from "@/components
 import { type ActivityLevel, type FormulaBranch } from "@/lib/calc/config";
 import { loadCheckInData } from "@/lib/check-in-data";
 import { savedDisplayName } from "@/lib/display-name";
+import { requestClock } from "@/lib/request-clock";
 import { requireUser } from "@/lib/supabase/auth";
 
-// Loads everything Profile needs in parallel. "now" is read here, outside the component, so rendering stays pure.
+// Loads everything Profile needs in parallel.
 async function loadProfileData(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"]) {
-  const now = Date.now();
+  const { now, today } = await requestClock();
   return Promise.all([
     supabase.from("profiles").select("age_years, sex_formula_branch, height_cm, activity_level, preferred_units").maybeSingle(),
     supabase
@@ -20,7 +21,7 @@ async function loadProfileData(supabase: Awaited<ReturnType<typeof requireUser>>
       .order("created_at", { ascending: false })
       .limit(1),
     supabase.from("body_logs").select("weight_kg").not("weight_kg", "is", null).order("logged_at", { ascending: false }).limit(1),
-    loadCheckInData(supabase, now),
+    loadCheckInData(supabase, now, today),
   ]);
 }
 
@@ -76,7 +77,7 @@ export default async function ProfilePage() {
 
   return (
     <AuthFrame showNav>
-      <h1 className="page-title">Profile and targets</h1>
+      <h1 className="page-title">Me</h1>
       <p className="mt-3 text-sm text-muted">
         Food settings (allergies and avoided foods) and your training plan are in{" "}
         <Link className="font-semibold text-ink underline" href="/preferences">Preferences</Link>.

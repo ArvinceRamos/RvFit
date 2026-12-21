@@ -6,7 +6,7 @@ import { DeleteActivityButton } from "@/components/delete-activity-button";
 import { Icon } from "@/components/icon";
 import { localToday } from "@/components/today-summary";
 import { calculationConfig } from "@/lib/calc/config";
-import type { ActivityEntry } from "@/lib/dashboard-data";
+import type { ActivityEntry } from "@/lib/activity/today";
 
 const activities = calculationConfig.activity.other_activities;
 
@@ -15,7 +15,7 @@ function activityLabel(key: string): string {
 }
 
 // Add an Other activity on today's local date, and list today's entries with Delete. Each save or delete
-// re-renders Today, so the list and the Burned today card's Other activity tile update. No walking: steps count it.
+// re-renders Progress, so the list and the Burned today card's Other activity tile update. No walking: steps count it.
 export function OtherActivityCard({ entries, className = "" }: { entries: ActivityEntry[]; className?: string }) {
   return (
     <section className={`card ${className}`}>

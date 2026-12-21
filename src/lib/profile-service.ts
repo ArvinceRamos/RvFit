@@ -8,10 +8,10 @@ import { loadChartWeighIns } from "@/lib/overview-data";
 import { availableAllergyTags, diffAvoidedFoods, validatePreferences } from "@/lib/preferences";
 import { buildProfileSave } from "@/lib/profile-save";
 import type { ChartPoint } from "@/lib/progress-data";
-import { readWeighInFields, validateWeighIn } from "@/lib/weigh-in";
+import { readWeighInFields, validateWeighIn, type ValidWeighIn } from "@/lib/weigh-in";
 import { isChartRangeKey, rangeStart } from "@/lib/weight-chart";
 import { logError } from "@/lib/log";
-import type { ServiceContext, ServiceResult } from "@/lib/service-context";
+import { resendWindowMs, type ServiceContext, type ServiceResult } from "@/lib/service-context";
 
 /** What the callers say when nobody is signed in. */
 export const profileSignInErrors = {
@@ -144,6 +144,17 @@ export async function deleteWeighIn({ supabase }: ServiceContext, weighInId: unk
   return { ok: true };
 }
 
+type SavedWeighIn = { logged_at: string } & Record<keyof ValidWeighIn, number | string | null>;
+
+// The database keeps two decimals, so values that round to the same number are the same.
+function isResentWeighIn(saved: SavedWeighIn, sent: ValidWeighIn): boolean {
+  if (Date.now() - new Date(saved.logged_at).getTime() > resendWindowMs) return false;
+  return (["weight_kg", "waist_cm", "chest_cm", "hips_cm"] as const).every((key) => {
+    const [before, now] = [saved[key], sent[key]];
+    return before === null || now === null ? before === now : Math.abs(Number(before) - now) < 0.006;
+  });
+}
+
 export async function saveWeighIn({ supabase, userId }: ServiceContext, rawFields: unknown, preferredUnits: unknown): Promise<ServiceResult> {
   if (preferredUnits !== "metric" && preferredUnits !== "imperial") {
     return { ok: false, error: "Choose metric or imperial units." };
@@ -152,6 +163,14 @@ export async function saveWeighIn({ supabase, userId }: ServiceContext, rawField
   if (!fields.ok) return fields;
   const validated = validateWeighIn(fields.data, preferredUnits);
   if (!validated.ok) return validated;
+
+  // The first try may have been saved although its reply was lost (see resendWindowMs). If this cannot be read, save anyway.
+  const { data: latest } = await supabase
+    .from("body_logs")
+    .select("logged_at, weight_kg, waist_cm, chest_cm, hips_cm")
+    .order("logged_at", { ascending: false })
+    .limit(1);
+  if (latest?.[0] && isResentWeighIn(latest[0], validated.data)) return { ok: true };
 
   const { error } = await supabase.from("body_logs").insert({
     user_id: userId,

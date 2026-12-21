@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { saveDisplayNameAction } from "@/app/profile/name-action";
 import { maxDisplayNameLength } from "@/lib/display-name";
+import { notSent } from "@/lib/not-sent";
 
-// Account details: the email (read only) and an optional name used in the Dashboard greeting.
+// Account details: the email (read only) and an optional name used in the greeting on Today.
 export function AccountCard({ email, name }: { email: string; name: string }) {
   const [value, setValue] = useState(name);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
@@ -15,7 +16,7 @@ export function AccountCard({ email, name }: { email: string; name: string }) {
     if (saving) return;
     setSaving(true);
     setMessage(undefined);
-    const result = await saveDisplayNameAction(value);
+    const result = await saveDisplayNameAction(value).catch(notSent);
     setSaving(false);
     if (!result.ok) {
       setMessage({ ok: false, text: result.error });
@@ -40,7 +41,7 @@ export function AccountCard({ email, name }: { email: string; name: string }) {
             type="text"
             value={value}
           />
-          <span className="text-xs font-normal text-muted">Used for the greeting on your Dashboard.</span>
+          <span className="text-xs font-normal text-muted">Used for the greeting on Today.</span>
         </label>
         <div aria-live="polite">{message && <p className={message.ok ? "alert-success" : "alert-danger"}>{message.text}</p>}</div>
         <button className="btn-secondary w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} type="submit">

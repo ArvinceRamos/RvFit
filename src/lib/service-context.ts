@@ -17,3 +17,9 @@ export type ServiceContext = { supabase: DbClient; userId: string };
 export type DatedServiceContext = ServiceContext & { today: string };
 
 export type ServiceResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * When a reply is lost, the save may have reached the database. The same entry sent again within this
+ * time is taken as that save, not as a second one.
+ */
+export const resendWindowMs = 10 * 60 * 1000;

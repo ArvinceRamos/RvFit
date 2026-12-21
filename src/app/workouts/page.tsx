@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/supabase/auth";
 import { weekStart } from "@/lib/week";
 import { choiceLabel, formatCalendarDate, planSummary, restText, schemeText } from "@/lib/workouts/format";
 import { orderSwaps } from "@/lib/workouts/swaps";
-import { nextWorkout } from "@/lib/workouts/next-up";
+import { nextWorkout, restUntil } from "@/lib/workouts/next-up";
 import { scheduleSummary, weekdayByDayKey } from "@/lib/workouts/schedule";
 import { applySwaps, resolveTemplate, resolveTemplateByKey, swapOptions } from "@/lib/workouts/templates";
 
@@ -54,11 +54,47 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
         weekLogs.filter((log) => log.template_key === defaultTemplate.key).map((log) => log.day_key),
       )
     : null;
+  // On a rest day the workout can wait, as on Today.
+  const restDay = restUntil(nextUp, today);
+  // The one workout shown open. If this week's logs could not be read, that is the plan's first day.
+  const openDayKey = nextUp?.status === "next" ? nextUp.dayKey : nextUp ? null : (template?.days[0]?.key ?? null);
   const suggestedWeek = template ? scheduleSummary(template.days) : null;
   const weekdayByDay = weekdayByDayKey(template?.days ?? []);
   const defaultExerciseBySlot = new Map(
     defaultTemplate?.days.flatMap((day) => day.slots.map((slot) => [slot.key, slot.exercise.key] as const)),
   );
+
+  type PlanDay = NonNullable<typeof template>["days"][number];
+  const dayTitle = (day: PlanDay) => (
+    <>
+      {weekdayByDay.has(day.key) && <span className="text-sm font-normal text-muted">{weekdayByDay.get(day.key)}</span>}
+      {day.name}
+    </>
+  );
+  const exercises = (day: PlanDay) => template && (
+    <ul className="mt-3 grid gap-4">
+      {day.slots.map((slot) => {
+        const defaultKey = defaultExerciseBySlot.get(slot.key);
+        return (
+          <li key={slot.key}>
+            <p className="font-semibold">{slot.exercise.name}</p>
+            <p className="text-sm text-muted">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</p>
+            {slot.exercise.cue && <p className="mt-0.5 text-sm italic text-muted"><span className="sr-only">Form tip: </span>{slot.exercise.cue}</p>}
+            <SwapControl
+              choices={swapOptions(template, slot.key)
+                .filter((option) => option.key !== defaultKey)
+                .map((option) => ({ key: option.key, label: choiceLabel(option) }))}
+              isSwapped={slot.exercise.key !== defaultKey}
+              slotKey={slot.key}
+              templateKey={template.key}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const openDay = template?.days.find((day) => day.key === openDayKey);
+  const otherDays = template?.days.filter((day) => day.key !== openDayKey) ?? [];
 
   return (
     <AuthFrame showNav>
@@ -85,42 +121,43 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
             <Link className="font-semibold text-ink underline" href="/preferences">Change plan</Link>
           </p>
           {suggestedWeek && <p className="mt-1 text-sm text-muted">{suggestedWeek}</p>}
-          <div className="mt-8 grid gap-[30px] md:grid-cols-2 lg:grid-cols-3">
-            {template.days.map((day) => (
-              <section className="card" key={day.key}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="section-title flex items-center gap-2">
-                    {weekdayByDay.has(day.key) && <span className="text-sm font-normal text-muted">{weekdayByDay.get(day.key)}</span>}
-                    {day.name}
-                    {nextUp?.status === "next" && nextUp.dayKey === day.key && (
-                      <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">Next up</span>
-                    )}
-                  </h2>
-                  <Link className="btn-primary btn-sm" href={`/workouts/log/new?day=${day.key}`}>Log this workout</Link>
-                </div>
-                <ul className="mt-3 grid gap-4">
-                  {day.slots.map((slot) => {
-                    const defaultKey = defaultExerciseBySlot.get(slot.key);
-                    return (
-                      <li key={slot.key}>
-                        <p className="font-semibold">{slot.exercise.name}</p>
-                        <p className="text-sm text-muted">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</p>
-                        {slot.exercise.cue && <p className="mt-0.5 text-sm italic text-muted"><span className="sr-only">Form tip: </span>{slot.exercise.cue}</p>}
-                        <SwapControl
-                          choices={swapOptions(template, slot.key)
-                            .filter((option) => option.key !== defaultKey)
-                            .map((option) => ({ key: option.key, label: choiceLabel(option) }))}
-                          isSwapped={slot.exercise.key !== defaultKey}
-                          slotKey={slot.key}
-                          templateKey={template.key}
-                        />
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
+          {nextUp?.status === "done" && <p className="mt-6 font-semibold">All {nextUp.planned} workouts are done this week.</p>}
+          {openDay && (
+            <section className="card mt-6">
+              {restDay && <p className="mb-3 text-sm text-muted">Today is a rest day. This one is for {restDay}.</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="section-title flex items-center gap-2">
+                  {dayTitle(openDay)}
+                  {nextUp && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">Next up</span>}
+                </h2>
+                <Link className={restDay ? "btn-secondary" : "btn-primary"} href={`/workouts/log/new?day=${openDay.key}`}>
+                  {restDay ? "Train today instead" : "Log this workout"}
+                </Link>
+              </div>
+              {exercises(openDay)}
+            </section>
+          )}
+          {otherDays.length > 0 && (
+            <ul className="mt-4 grid gap-3">
+              {otherDays.map((day) => (
+                <li key={day.key}>
+                  <details className="card group !py-0">
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                      <span className="flex flex-wrap items-baseline gap-x-2 text-lg font-medium">{dayTitle(day)}</span>
+                      <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
+                        {day.slots.length} exercises
+                        <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
+                      </span>
+                    </summary>
+                    <div className="pb-5">
+                      <Link className="btn-secondary btn-sm" href={`/workouts/log/new?day=${day.key}`}>Log this workout</Link>
+                      {exercises(day)}
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
 

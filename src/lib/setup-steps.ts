@@ -1,4 +1,4 @@
-// First-run setup steps on the Dashboard. Each step is done only when real saved data exists,
+// Setup steps on Today. Each step is done only when real saved data exists,
 // so unsaved defaults (for example the Preferences form before Save) never count.
 
 export type SetupFlags = {
@@ -47,7 +47,10 @@ export function setupSteps(flags: SetupFlags): SetupStep[] {
   ];
 }
 
-/** The card shows until every step is done. */
-export function setupComplete(flags: SetupFlags): boolean {
-  return setupSteps(flags).every((step) => step.done);
+/**
+ * Until a target and a training plan exist, Today shows only the setup steps. Someone who already
+ * logs meals keeps the full page, so skipping the training plan never hides their food.
+ */
+export function isFirstVisit(flags: SetupFlags): boolean {
+  return (!flags.hasTarget || !flags.hasPreferences) && !flags.hasMeal;
 }

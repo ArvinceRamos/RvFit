@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deleteAccountAction } from "@/app/profile/delete-account-action";
+import { notSent } from "@/lib/not-sent";
 
 // The confirmation step is a second button, not a checkbox. On success the action signs out and
 // goes to the home page, so this component only handles errors.
@@ -14,8 +15,12 @@ export function DeleteAccountSection() {
     if (deleting) return;
     setDeleting(true);
     setError(undefined);
-    const result = await deleteAccountAction();
-    // Only reached when the deletion did not happen.
+    // With a lost reply nobody can tell whether the account is gone, so the message says how to check.
+    const result = await deleteAccountAction().catch((error: unknown) => ({
+      ...notSent(error),
+      error: "Could not reach RvFit, so we cannot tell whether your account was deleted. Check your connection, then reload this page.",
+    }));
+    // Only reached when the deletion did not happen or did not answer.
     setDeleting(false);
     if (result && !result.ok) setError(result.error);
   }

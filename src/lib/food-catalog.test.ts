@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeLikePattern, foodsHref, formatFiber, formatMeasures, readFoodFilters, searchStem, suggestFoods } from "./food-catalog";
+import { escapeLikePattern, foodsHref, formatFiber, formatMeasures, nearestFoods, readFoodFilters, searchStem, suggestFoods } from "./food-catalog";
 
 describe("readFoodFilters", () => {
   it("reads a valid search, role, and state", () => {
@@ -149,5 +149,29 @@ describe("formatMeasures", () => {
 
   it("returns an empty string when there are no measures", () => {
     expect(formatMeasures([])).toBe("");
+  });
+});
+
+describe("nearestFoods", () => {
+  const foods = ["Rice, white, long-grain, cooked", "Rice, brown, long-grain, cooked", "Bread, white", "Chicken breast, roasted", "Chicken thigh, raw", "Spaghetti with meat sauce"].map((name) => ({ name }));
+  const names = (query: string) => nearestFoods(foods, query).map((food) => food.name);
+
+  it("finds the words in another order", () => {
+    expect(names("white rice")).toEqual(["Rice, white, long-grain, cooked"]);
+  });
+
+  it("falls back to the foods that match some of the words", () => {
+    expect(names("chicken adobo")).toEqual(["Chicken breast, roasted", "Chicken thigh, raw"]);
+  });
+
+  it("forgives a small typo", () => {
+    expect(names("chiken")).toEqual(["Chicken breast, roasted", "Chicken thigh, raw"]);
+    expect(names("spagetti")).toEqual(["Spaghetti with meat sauce"]);
+  });
+
+  it("is empty when nothing is close, or for very short text", () => {
+    expect(names("adobo")).toEqual([]);
+    expect(names("zz")).toEqual([]);
+    expect(names("")).toEqual([]);
   });
 });

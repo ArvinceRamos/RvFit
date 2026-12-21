@@ -95,7 +95,7 @@ function Navigation() {
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="week" options={{ title: "This week" }} />
-          <Stack.Screen name="meal/new" options={{ title: "New meal" }} />
+          <Stack.Screen name="meal/new" options={{ title: "Add food" }} />
           <Stack.Screen name="meal/[id]" options={{ title: "Edit meal" }} />
           <Stack.Screen name="meal/plan" options={{ title: "Meal planner" }} />
           <Stack.Screen name="foods" options={{ title: "Browse foods" }} />

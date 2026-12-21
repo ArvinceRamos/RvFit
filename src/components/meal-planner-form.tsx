@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { loadPlanDaysAction, saveMealPlanAction } from "@/app/meals/actions";
 import { FoodAutocomplete } from "@/components/food-autocomplete";
 import { calculationConfig, type PortionClass } from "@/lib/calc/config";
-import { dayTypeLabel, restDayNote } from "@/lib/calc/day-targets";
 import { isCalendarDate, type MealTotals } from "@/lib/meal";
 import type { BuilderFood } from "@/lib/meal-foods";
 import {
@@ -19,7 +18,8 @@ import {
   type Rotation,
 } from "@/lib/meal-planner";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
-import { suggestFoodsByRole, type DailyTargets, type Exclusions } from "@/lib/suggestions";
+import { plannerQuickPicks } from "@/lib/planner-picks";
+import { type DailyTargets, type Exclusions } from "@/lib/suggestions";
 
 const limits = calculationConfig.meal_planner;
 const mealCounts = Array.from(
@@ -91,11 +91,6 @@ function DayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Logged
     <article className="card grid content-start gap-4">
       <header>
         <h3 className="text-lg font-bold">{formatPlanDate(day.date)}</h3>
-        {day.target.day_type && (
-          <p className="text-sm text-muted">
-            <span className="font-semibold text-ink">{dayTypeLabel[day.target.day_type]}</span> · {Math.round(day.target.kcal).toLocaleString("en-US")} kcal
-          </p>
-        )}
         {logged && day.status === "planned" && (
           <p className="text-sm text-muted">Planned for what is left after {logged.labels.length} logged {logged.labels.length === 1 ? "meal" : "meals"}.</p>
         )}
@@ -143,11 +138,12 @@ function DayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Logged
   );
 }
 
-export function MealPlannerForm({ foods, target, trainingDays, exclusions }: {
+export function MealPlannerForm({ foods, recentFoodIds, target, exclusions }: {
   foods: BuilderFood[];
+  // Foods from the user's latest saved meals, newest first.
+  recentFoodIds: string[];
   target: DailyTargets;
   // Saved training days a week; null keeps every day at the saved target.
-  trainingDays: number | null;
   exclusions: Exclusions;
 }) {
   const router = useRouter();
@@ -163,8 +159,6 @@ export function MealPlannerForm({ foods, target, trainingDays, exclusions }: {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  // Common foods for one-tap picks: the top of the existing suggestion ranking for the full day target.
-  const common = new Map(suggestFoodsByRole(foods, target, exclusions).map((entry) => [entry.role, entry.foods.map((ranked) => ranked.food)]));
   const days = length === "day" ? 1 : limits.max_days;
   const pickedCount = plannerGroups.reduce((sum, group) => sum + picks[group].length, 0);
   const plannedMeals = preview?.days.flatMap((day) => day.meals.map((meal) => ({ day, meal }))) ?? [];
@@ -202,7 +196,7 @@ export function MealPlannerForm({ foods, target, trainingDays, exclusions }: {
       setMessage("Your logged meals could not be loaded. Please try again.");
       return;
     }
-    const result = buildMealPlan({ startDate, days, mealsPerDay, targets: target, trainingDays, foods: picks, rotations, exclusions, logged: loaded.logged });
+    const result = buildMealPlan({ startDate, days, mealsPerDay, targets: target, foods: picks, rotations, exclusions, logged: loaded.logged });
     if (!result.ok) {
       setMessage(result.error);
       return;
@@ -282,7 +276,7 @@ export function MealPlannerForm({ foods, target, trainingDays, exclusions }: {
             const picked = picks[group];
             const pickedIds = new Set(picked.map((food) => food.id));
             const full = picked.length >= limits.max_foods_per_group;
-            const quick = (common.get(group) ?? []).filter((food) => !pickedIds.has(food.id));
+            const quick = plannerQuickPicks(foods.filter((food) => !pickedIds.has(food.id)), recentFoodIds, group);
             return (
               <div className="grid gap-2" key={group}>
                 {full ? (
@@ -315,7 +309,7 @@ export function MealPlannerForm({ foods, target, trainingDays, exclusions }: {
                 )}
                 {!full && quick.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-muted">Common:</span>
+                    <span className="text-xs text-muted">Quick picks:</span>
                     {quick.map((food) => (
                       <button className="chip !py-1 text-xs" key={food.id} onClick={() => addPick(group, food)} type="button">
                         + {food.name}
@@ -340,7 +334,6 @@ export function MealPlannerForm({ foods, target, trainingDays, exclusions }: {
       {preview && (
         <section className="grid gap-4">
           <h2 className="section-title">Preview</h2>
-          {preview.days.some((day) => day.target.day_type === "rest") && <p className="text-sm text-muted">{restDayNote}</p>}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {preview.days.map((day) => <DayCard day={day} key={day.date} logged={preview.logged[day.date]} />)}
           </div>

@@ -58,7 +58,7 @@ export const STAGES: readonly LandingStage[] = [
       "Eaten checklist and a prep list for the day",
     ],
     href: "/meals",
-    linkLabel: "Open Meals",
+    linkLabel: "Open Food",
   },
   {
     number: 3,
@@ -72,7 +72,7 @@ export const STAGES: readonly LandingStage[] = [
       "Optional progression prompts from your last session",
     ],
     href: "/workouts",
-    linkLabel: "Open Workouts",
+    linkLabel: "Open Train",
   },
   {
     number: 4,
@@ -83,7 +83,7 @@ export const STAGES: readonly LandingStage[] = [
       "Weigh-ins with a 7-day average",
       "Weight chart over 7, 30 or 90 days",
       "Workouts per week",
-      "Dashboard and weekly plan",
+      "Today page and weekly plan",
     ],
     href: "/progress",
     linkLabel: "Open Progress",
@@ -99,7 +99,7 @@ export const STAGES: readonly LandingStage[] = [
       "Delete your account and data",
     ],
     href: "/profile",
-    linkLabel: "Open Profile and targets",
+    linkLabel: "Open Me",
   },
 ];
 

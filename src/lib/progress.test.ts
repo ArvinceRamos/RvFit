@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculationConfig } from "./calc/config";
-import { sevenDayKcal, weightTrend, workoutsPerWeek } from "./progress";
+import { sevenDayKcal, sevenDayStart, weightTrend, workoutsPerWeek } from "./progress";
 
 const now = new Date("2026-10-10T12:00:00Z");
 const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -76,6 +76,10 @@ describe("workoutsPerWeek", () => {
 });
 
 describe("sevenDayKcal", () => {
+  it("starts six days before today", () => {
+    expect(sevenDayStart("2026-10-25")).toBe("2026-10-19");
+  });
+
   const meals = [
     { meal_date: "2026-10-25", eaten: true, kcal: 500.4 },
     { meal_date: "2026-10-25", eaten: true, kcal: 700 },

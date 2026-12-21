@@ -6,11 +6,11 @@ import { addTotals, isCalendarDate, isUuid, mealTotals, validateMeal, type MealT
 import { loadDayTotals, type DayTotalsResult } from "@/lib/meal-days-data";
 import { checkPlanFoods, findLabelClash, labelClashMessage, validateMealPlan, type PlanFood } from "@/lib/meal-plan-save";
 import type { LoggedDay } from "@/lib/meal-planner";
-import { copyDayLabels, firstFreeMealLabel, mealsToCopy } from "@/lib/meal-slots";
+import { copyDayLabels, firstFreeMealLabel, itemsKey, mealsToCopy } from "@/lib/meal-slots";
 import { loadMeals } from "@/lib/overview-data";
 import { addDays } from "@/lib/week";
 import { logError } from "@/lib/log";
-import type { ServiceContext, ServiceResult } from "@/lib/service-context";
+import { resendWindowMs, type DbClient, type ServiceContext, type ServiceResult } from "@/lib/service-context";
 
 /** What the callers say when nobody is signed in. */
 export const mealSignInErrors = {
@@ -26,22 +26,38 @@ export const mealSignInErrors = {
 export type SaveMealResult = { ok: true; mealId: string; warning?: string } | { ok: false; error: string };
 const eatenWarning = "Meal saved, but it could not be ticked as eaten. Tick it on the Food page.";
 
+// The first try may have been saved although its reply was lost (see resendWindowMs). Then the label is
+// taken by the very same meal: its ID, or null when the label belongs to another meal.
+async function findResentMeal(supabase: DbClient, meal: { meal_date: string; label: string; items: { food_id: string; grams: number }[] }): Promise<string | null> {
+  const { data } = await supabase
+    .from("meals")
+    .select("id, created_at, meal_items(food_id, grams)")
+    .eq("meal_date", meal.meal_date)
+    .eq("label", meal.label)
+    .maybeSingle();
+  if (!data || Date.now() - new Date(data.created_at as string).getTime() > resendWindowMs) return null;
+  return itemsKey(data.meal_items as { food_id: string; grams: number | string }[]) === itemsKey(meal.items) ? (data.id as string) : null;
+}
+
 export async function saveMeal({ supabase }: ServiceContext, rawMeal: unknown): Promise<SaveMealResult> {
   const validated = validateMeal(rawMeal);
   if (!validated.ok) return validated;
   const meal = validated.data;
 
-  const { data: mealId, error } = await supabase.rpc("save_meal", {
+  const { data: savedId, error } = await supabase.rpc("save_meal", {
     p_meal_id: meal.meal_id,
     p_meal_date: meal.meal_date,
     p_label: meal.label,
     p_items: meal.items,
   });
+  let mealId = savedId as unknown;
   if (error?.code === "23505") {
-    return { ok: false, error: `${meal.label} is already used on that date. Choose another label.` };
+    mealId = meal.meal_id === null ? await findResentMeal(supabase, meal) : null;
+    if (mealId === null) return { ok: false, error: `${meal.label} is already used on that date. Choose another label.` };
+  } else if (error) {
+    logError("meals.save", error);
   }
-  if (error || typeof mealId !== "string") {
-    if (error) logError("meals.save", error);
+  if (typeof mealId !== "string") {
     return { ok: false, error: "Your meal could not be saved. Please try again." };
   }
 

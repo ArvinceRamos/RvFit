@@ -22,7 +22,7 @@ export default function TermsPage() {
       </section>
       <section>
         <h2>Your account</h2>
-        <p>You can delete your account at any time from your profile page. We may change or stop the site at any time.</p>
+        <p>You can delete your account at any time from the Me page. We may change or stop the site at any time.</p>
       </section>
       <section>
         <h2>Contact</h2>

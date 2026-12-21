@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Agent skills and worktrees are not part of the app, so their class names must not reach the CSS. */
+@source not "../../.claude";
 
 /*
   Colour tokens. See docs/UI-REFRESH.md.

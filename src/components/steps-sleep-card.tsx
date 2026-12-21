@@ -9,7 +9,7 @@ import { sleepFields } from "@/lib/activity/inputs";
 const SAVED = "Saved.";
 
 // Steps today and Sleep last night, each saved on the browser's local date. Saving again replaces the value.
-// The fields start with today's saved values. Each save re-renders Today, so Burned today counts new steps.
+// The fields start with today's saved values. Each save re-renders Progress, so Burned today counts new steps.
 export function StepsSleepCard({ steps, sleepMinutes, className = "" }: { steps: number | null; sleepMinutes: number | null; className?: string }) {
   return (
     <section className={`card ${className}`}>

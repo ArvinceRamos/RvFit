@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { savePreferencesAction } from "@/app/preferences/actions";
 import { foodRoles, roleLabels, stateLabels, type FoodRole, type PreparationState } from "@/lib/food-catalog";
+import { notSent } from "@/lib/not-sent";
 import {
   allergenNotice,
   dietTagLabels,
@@ -53,7 +54,7 @@ export function PreferencesForm({ initial, isSaved, offeredTags, foods }: {
     event.preventDefault();
     setSaving(true);
     setMessage(undefined);
-    const result = await savePreferencesAction(values);
+    const result = await savePreferencesAction(values).catch(notSent);
     setSaving(false);
     if (!result.ok) {
       setMessage(result.error);
@@ -157,8 +158,8 @@ export function PreferencesForm({ initial, isSaved, offeredTags, foods }: {
         )}
         <div aria-live="polite">
           {message === savedMessage ? (
-            <p className="text-sm text-muted">
-              {savedMessage} <Link className="font-semibold text-ink underline" href="/workouts">See your workout plan</Link>
+            <p className="alert-success">
+              {savedMessage} <Link className="font-semibold underline" href="/workouts">See your workout plan</Link>
             </p>
           ) : (
             message && <p className="alert-danger" role="alert">{message}</p>

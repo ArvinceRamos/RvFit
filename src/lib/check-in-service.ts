@@ -3,7 +3,7 @@
 import { loadCheckInData } from "@/lib/check-in-data";
 import { buildCheckInTarget } from "@/lib/check-in-save";
 import { logError } from "@/lib/log";
-import type { ServiceContext } from "@/lib/service-context";
+import type { DatedServiceContext } from "@/lib/service-context";
 
 export const checkInSignInError = "You must be signed in to save a target.";
 
@@ -18,10 +18,10 @@ export type AcceptCheckInResult = { ok: true; kcal: number } | { ok: false; erro
 // Saves the check-in suggestion as a new target row that keeps the goal, pace and macro split.
 // The suggestion is worked out again here from saved data; the screen only says which number it showed,
 // so a stale screen cannot save a number the check-in no longer suggests.
-export async function acceptCheckIn({ supabase }: ServiceContext, shownKcal: unknown, changedError: string): Promise<AcceptCheckInResult> {
+export async function acceptCheckIn({ supabase, today }: DatedServiceContext, shownKcal: unknown, changedError: string): Promise<AcceptCheckInResult> {
   if (typeof shownKcal !== "number" || !Number.isInteger(shownKcal)) return { ok: false, error: "This suggestion is not valid." };
 
-  const data = await loadCheckInData(supabase, Date.now());
+  const data = await loadCheckInData(supabase, Date.now(), today);
   if (data === "error") {
     logError("profile.loadCheckIn", null);
     return { ok: false, error: "Your target could not be saved. Please try again." };

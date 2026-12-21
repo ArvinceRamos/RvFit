@@ -1,18 +1,20 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { formatMeasures, stateLabels } from "@/lib/food-catalog";
-import { describeNutrition, itemNutrition } from "@/lib/meal";
+import { describeNutrition, isCalendarDate, itemNutrition } from "@/lib/meal";
 import type { BuilderFood } from "@/lib/meal-foods";
 import { allergenNotice } from "@/lib/preferences";
 import { describeRemaining } from "@/lib/remaining-format";
 import type { Remaining, RoleSuggestions, SuggestionRole } from "@/lib/suggestions";
+import { formatCalendarDate } from "@/lib/workouts/format";
 
 export type SuggestionsView =
   | { state: "no-target" }
   | { state: "error" }
   | { state: "no-date" }
   | { state: "loading" }
-  | { state: "ready"; remaining: Remaining; suggestions: RoleSuggestions<BuilderFood>[] };
+  // afterPlanned: the date has meals saved but not eaten yet, and they are already taken off.
+  | { state: "ready"; afterPlanned: boolean; remaining: Remaining; suggestions: RoleSuggestions<BuilderFood>[] };
 
 const roleHeadings: Record<SuggestionRole, { title: string; macro: string }> = {
   protein: { title: "Protein foods", macro: "protein" },
@@ -20,14 +22,16 @@ const roleHeadings: Record<SuggestionRole, { title: string; macro: string }> = {
   fat: { title: "Fat foods", macro: "fat" },
 };
 
-export function SuggestionsPanel({ view, date }: { view: SuggestionsView; date: string }) {
+export function SuggestionsPanel({ view, date, onAdd }: { view: SuggestionsView; date: string; onAdd: (food: BuilderFood) => void }) {
   // Phones start with the food list folded so Save is not buried under it. Desktop always shows it.
   const [showFoods, setShowFoods] = useState(false);
   const foodsId = useId();
   return (
     <section className="rounded-xl border border-line bg-card p-5">
-      <h2 className="section-title">Remaining today</h2>
-      <p className="mt-1 text-sm text-muted">Based on your saved target, meals saved on {date || "this date"}, and the foods in this meal.</p>
+      <h2 className="section-title">{view.state === "ready" && view.afterPlanned ? "Left after planned meals" : "Left for the day"}</h2>
+      <p className="mt-1 text-sm text-muted">
+        Your target for {isCalendarDate(date) ? formatCalendarDate(date) : "this date"}, minus every meal saved for it (planned ones too) and the foods in this meal.
+      </p>
 
       {view.state === "no-target" && (
         <p className="mt-4 text-sm text-muted">
@@ -36,7 +40,7 @@ export function SuggestionsPanel({ view, date }: { view: SuggestionsView; date: 
       )}
       {view.state === "no-date" && <p className="mt-4 text-sm text-muted">Choose a date to see what is left for that day.</p>}
       {view.state === "error" && <p className="alert-danger mt-4" role="alert">Suggestions are not available right now. Please try again.</p>}
-      {view.state === "loading" && <p className="mt-4 text-sm text-muted" role="status">Loading today&apos;s totals…</p>}
+      {view.state === "loading" && <p className="mt-4 text-sm text-muted" role="status">Loading the day&apos;s totals…</p>}
 
       {view.state === "ready" && (
         <>
@@ -59,7 +63,7 @@ export function SuggestionsPanel({ view, date }: { view: SuggestionsView; date: 
             </button>
           </div>
           <div className={showFoods ? "" : "hidden lg:block"} id={foodsId}>
-            <p className="mt-1 text-sm text-muted">These are foods to consider, not amounts. Choose grams or a measure above.</p>
+            <p className="mt-1 text-sm text-muted">These are foods to consider, not amounts. Add one, then enter how much you eat.</p>
             <div className="mt-4 grid gap-6">
               {view.suggestions.map((group) => (
                 <div key={group.role}>
@@ -76,7 +80,10 @@ export function SuggestionsPanel({ view, date }: { view: SuggestionsView; date: 
                         const measures = formatMeasures(food.measures);
                         return (
                           <li className="tile p-3" key={food.id}>
-                            <p className="font-semibold">{food.name} <span className="text-sm font-normal text-muted">({stateLabels[food.preparation_state]})</span></p>
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="min-w-0 font-semibold">{food.name} <span className="text-sm font-normal text-muted">({stateLabels[food.preparation_state]})</span></p>
+                              <button aria-label={`Add ${food.name}`} className="btn-secondary btn-sm shrink-0" onClick={() => onAdd(food)} type="button">Add</button>
+                            </div>
                             <p className="mt-1 text-sm text-muted">{(macro_g_per_kcal * 100).toFixed(1)} g {roleHeadings[group.role].macro} per 100 kcal</p>
                             <p className="mt-1 text-sm text-muted">Per 100 g: {describeNutrition(itemNutrition(food.nutrition, 100))}</p>
                             <p className="mt-1 text-sm text-muted">{measures ? `Common measures: ${measures}` : "No common measures listed. Use grams."}</p>

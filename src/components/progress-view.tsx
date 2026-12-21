@@ -4,7 +4,10 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { deleteWeighInAction, loadWeightChartAction, type WeightChartResult } from "@/app/progress/actions";
 import { formatSleepMinutes, type ActivityBlock } from "@/lib/activity/progress";
+import { BurnedTodayCard } from "@/components/burned-today-card";
 import { CheckInCard } from "@/components/check-in-card";
+import { OtherActivityCard } from "@/components/other-activity-card";
+import { StepsSleepCard } from "@/components/steps-sleep-card";
 import { WeighInForm } from "@/components/weigh-in-form";
 import { calculationConfig } from "@/lib/calc/config";
 import { checkInReady } from "@/lib/check-in";
@@ -13,6 +16,7 @@ import type { KcalDay, WeekCount } from "@/lib/progress";
 import type { ChartPoint, ProgressResult } from "@/lib/progress-data";
 import { formatKcal } from "@/lib/remaining-format";
 import { goalPaceLabel } from "@/lib/target-options";
+import { minutesSinceMidnightIn } from "@/lib/time-zone";
 import { chartLayout, chartRanges, DEFAULT_CHART_RANGE, filterByRange, weightChange, type ChartRangeKey } from "@/lib/weight-chart";
 import { formatLengthCm, formatWeightKg, type PreferredUnits } from "@/lib/weigh-in";
 import { formatCalendarDate } from "@/lib/workouts/format";
@@ -357,7 +361,7 @@ function DeleteWeighInButton({ weighInId }: { weighInId: string }) {
 }
 
 // Progress, in this order (AU-64): weigh in, latest weight and trend, chart and History, calories for the last
-// 7 days, the target check-in, then workouts per week. Rendered on the server with the user's today, time zone
+// 7 days, the target check-in, then workouts per week and today's activity (from Today, UX-5; UX-12 arranges the page). Rendered on the server with the user's today, time zone
 // and one moment (now). Saves and deletes re-render the page from their server actions.
 export function ProgressView({ result, now, timeZone }: { result: ProgressResult; now: number; timeZone: string }) {
   // After a check-in is accepted, its card stays to show the confirmation while progress reloads.
@@ -365,7 +369,7 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
 
   if (!result.ok) return <p className="alert-danger mt-6" role="alert">{result.error}</p>;
 
-  const { units, trend, history, weeks, plannedDays, goal, pace, checkIn, chart, kcalDays, targetKcal, activity } = result;
+  const { units, trend, history, weeks, plannedDays, goal, pace, checkIn, chart, kcalDays, targetKcal, activity, todayActivity } = result;
   const { dateFormat } = momentFormats(timeZone);
   const goalLabel = goalPaceLabel(goal, pace);
   return (
@@ -435,6 +439,13 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
           <WorkoutBars weeks={weeks} />
         </div>
         <WorkoutsRingTile plannedDays={plannedDays} week={weeks[0]} />
+      </div>
+
+      {/* For information only: burned calories never change the target or what is left. */}
+      <div className="grid gap-[30px] md:grid-cols-2">
+        <BurnedTodayCard burn={todayActivity.burn} serverMinutes={minutesSinceMidnightIn(timeZone, new Date(now))} />
+        <StepsSleepCard sleepMinutes={todayActivity.sleep_minutes} steps={todayActivity.steps} />
+        <OtherActivityCard className="md:col-span-2" entries={todayActivity.entries} />
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/supabase/auth";
 export default async function MealPlanPage() {
   const { supabase } = await requireUser();
 
-  const { foods, suggestionContext: context } = await loadMealContext(supabase);
+  const { foods, suggestionContext: context, lastGrams } = await loadMealContext(supabase, { recentFoods: true });
 
   let body: React.ReactNode;
   if (context.status === "error") {
@@ -27,14 +27,14 @@ export default async function MealPlanPage() {
     const plannerFoods = foods.filter(
       (food) => (plannerGroups as readonly string[]).includes(food.role) && !isExcluded(food, exclusions),
     );
-    body = <MealPlannerForm exclusions={exclusions} foods={plannerFoods} target={context.target} trainingDays={context.trainingDays} />;
+    body = <MealPlannerForm exclusions={exclusions} foods={plannerFoods} recentFoodIds={Object.keys(lastGrams)} target={context.target} />;
   }
 
   return (
     <AuthFrame showNav>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Plan meals</h1>
-        <Link className="text-sm font-semibold underline" href="/meals">Back to Meals</Link>
+        <Link className="text-sm font-semibold underline" href="/meals?view=upcoming">Back to Food</Link>
       </div>
       <p className="mt-2 max-w-prose text-sm text-muted">
         Pick the foods you have. The plan fits your saved target as closely as these foods allow. It is a starting estimate, not a promise.

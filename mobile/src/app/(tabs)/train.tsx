@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { choiceLabel, formatCalendarDate, planSummary, restText, schemeText } from "@/lib/workouts/format";
-import { nextWorkout } from "@/lib/workouts/next-up";
+import { nextWorkout, restUntil } from "@/lib/workouts/next-up";
 import { scheduleSummary, weekdayByDayKey } from "@/lib/workouts/schedule";
 import { orderSwaps } from "@/lib/workouts/swaps";
 import { applySwaps, resolveTemplate, resolveTemplateByKey, swapOptions } from "@/lib/workouts/templates";
@@ -54,6 +54,11 @@ export default function Train() {
   if (screen.loading) return <LoadingView label="Loading your plan…" />;
   if (!screen.data) return <ErrorView message={screen.error ?? "Your workout plan could not be loaded."} offline={screen.offline} onRetry={screen.retry} />;
   const { planError, template, nextUp, defaultExerciseBySlot, recent } = screen.data;
+  // The one workout shown open. If this week's logs could not be read, that is the plan's first day.
+  const openDayKey = nextUp?.status === "next" ? nextUp.dayKey : nextUp ? null : template?.days[0]?.key;
+  const weekdays = weekdayByDayKey(template?.days ?? []);
+  // The next workout first, then the other days in the plan's order.
+  const days = [...(template?.days ?? [])].sort((a, b) => Number(b.key === openDayKey) - Number(a.key === openDayKey));
 
   return (
     <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} topInset>
@@ -80,13 +85,16 @@ export default function Train() {
             <TextLink onPress={() => router.push("/preferences")}>Change plan</TextLink>
           </Txt>
           {scheduleSummary(template.days) ? <Txt tone="muted" variant="small">{scheduleSummary(template.days)}</Txt> : null}
-          {template.days.map((day) => (
+          {nextUp?.status === "done" ? <Txt weight="semibold">All {nextUp.planned} workouts are done this week.</Txt> : null}
+          {days.map((day) => (
             <DayPlan
               day={day}
-              weekday={weekdayByDayKey(template.days).get(day.key)}
+              weekday={weekdays.get(day.key)}
               defaultExerciseBySlot={defaultExerciseBySlot}
               isNext={nextUp?.status === "next" && nextUp.dayKey === day.key}
-              key={day.key}
+              isOpen={day.key === openDayKey}
+              key={`${day.key}:${day.key === openDayKey}`}
+              restDay={restUntil(nextUp, today)}
               template={template}
             />
           ))}
@@ -109,23 +117,38 @@ export default function Train() {
 
 type PlanTemplate = NonNullable<Awaited<ReturnType<typeof loadTrain>>["template"]>;
 
-function DayPlan({ day, weekday, template, isNext, defaultExerciseBySlot }: { day: PlanTemplate["days"][number]; weekday?: string; template: PlanTemplate; isNext: boolean; defaultExerciseBySlot: Map<string, string> }) {
+// isOpen: the one workout to do next, shown open with the main button. The other days fold to one line.
+// restDay: today is a rest day, and this is the weekday of the next workout.
+function DayPlan({ day, weekday, template, isNext, isOpen, restDay, defaultExerciseBySlot }: { day: PlanTemplate["days"][number]; weekday?: string; template: PlanTemplate; isNext: boolean; isOpen: boolean; restDay: string | null; defaultExerciseBySlot: Map<string, string> }) {
   const { colors } = useTheme();
+  const [unfolded, setUnfolded] = useState(false);
+  const log = () => router.push(`/workout/new?day=${day.key}`);
+  const title = <Txt variant="section">{weekday ? <Txt tone="muted" variant="small">{weekday} </Txt> : null}{day.name}</Txt>;
   return (
-    <Card>
+    <Card compact={!isOpen}>
       <Stack gap={14}>
-        <Row style={{ justifyContent: "space-between" }} wrap>
-          <Row gap={8}>
-            <Txt variant="section">{weekday ? <Txt tone="muted" variant="small">{weekday} </Txt> : null}{day.name}</Txt>
-            {isNext ? (
-              <View style={{ borderRadius: 999, backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 2 }}>
-                <Txt tone="onAccent" variant="xs" weight="bold">Next up</Txt>
-              </View>
-            ) : null}
-          </Row>
-          <Button onPress={() => router.push(`/workout/new?day=${day.key}`)} size="sm">Log this workout</Button>
-        </Row>
-        {day.slots.map((slot) => {
+        {isOpen ? (
+          <>
+            {restDay ? <Txt tone="muted" variant="small">Today is a rest day. This one is for {restDay}.</Txt> : null}
+            <Row gap={8}>
+              {title}
+              {isNext ? (
+                <View style={{ borderRadius: 999, backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 2 }}>
+                  <Txt tone="onAccent" variant="xs" weight="bold">Next up</Txt>
+                </View>
+              ) : null}
+            </Row>
+            <Button full onPress={log} variant={restDay ? "secondary" : "primary"}>{restDay ? "Train today instead" : "Log this workout"}</Button>
+          </>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: unfolded }} onPress={() => setUnfolded((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36 }}>
+            <View style={{ flex: 1 }}>{title}</View>
+            <Txt tone="muted" variant="small">{day.slots.length} exercises</Txt>
+            <View style={{ transform: [{ rotate: unfolded ? "90deg" : "0deg" }] }}><Icon color={colors.muted} name="chevron-right" /></View>
+          </Pressable>
+        )}
+        {!isOpen && unfolded ? <Button onPress={log} size="sm" variant="secondary">Log this workout</Button> : null}
+        {(isOpen || unfolded) && day.slots.map((slot) => {
           const defaultKey = defaultExerciseBySlot.get(slot.key);
           return (
             <Stack gap={2} key={slot.key}>

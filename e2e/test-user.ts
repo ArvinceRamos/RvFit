@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 // One throwaway user per run. Its password only lives in this git-ignored file until teardown.
-const statePath = path.join(process.cwd(), "e2e", ".auth", "user.json");
+const statePath = path.join(process.cwd(), "e2e", ".auth", `user${process.env.E2E_PORT ?? ""}.json`);
 
 export type TestUser = { id: string; email: string; password: string };
 

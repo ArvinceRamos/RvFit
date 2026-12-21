@@ -26,24 +26,31 @@ export type CheckInInput = {
   now: number;
   /** Saved height. With the latest weigh-in it checks the underweight guard for a Lose goal. Null skips the check. */
   heightCm?: number | null;
+  /** Days in the last log_window_days (before today) with an eaten meal. */
+  loggedDays: number;
 };
+
+// windowDays: how many days of weigh-ins the trend uses.
+type Trend = { observedKgPerWeek: number; expectedKgPerWeek: number; windowDays: number };
 
 export type CheckIn =
   | { status: "no_goal" }
   | { status: "not_enough_data"; availableFrom: number | null; weighInDays: number; spanDays: number }
   // The trend is off the pace, but the weigh-ins vary too much to be sure, so no change is suggested yet.
-  | { status: "holding"; observedKgPerWeek: number; expectedKgPerWeek: number }
-  | { status: "on_track"; observedKgPerWeek: number; expectedKgPerWeek: number }
-  | { status: "adjust"; observedKgPerWeek: number; expectedKgPerWeek: number; changeKcal: number; suggestedKcal: number }
-  | { status: "at_floor"; observedKgPerWeek: number; expectedKgPerWeek: number; floorKcal: number }
+  | ({ status: "holding" } & Trend)
+  | ({ status: "on_track" } & Trend)
+  | ({ status: "adjust"; changeKcal: number; suggestedKcal: number } & Trend)
+  | ({ status: "at_floor"; floorKcal: number } & Trend)
+  // Less food would be suggested, but too few days are logged to blame the target.
+  | ({ status: "log_first"; loggedDays: number } & Trend)
   // Goal is Lose but the latest weigh-in gives a BMI under the guard: never suggest eating less (PLAN.md AU-50).
-  | { status: "underweight"; observedKgPerWeek: number; expectedKgPerWeek: number };
+  | ({ status: "underweight" } & Trend);
 
 const rules = calculationConfig.check_in;
 const dayMs = 24 * 60 * 60 * 1000;
 
 /** How many days of weigh-ins a check-in reads. Pages load this much history. */
-export const checkInHistoryDays = rules.window_days;
+export const checkInHistoryDays = rules.long_window_days;
 
 /** True when the check-in has a result to show: not waiting for data and not without a goal. */
 export function checkInReady(checkIn: CheckIn): boolean {
@@ -96,11 +103,53 @@ export function trendSlope(points: readonly { time: number; kg: number }[]): { k
   return { kgPerWeek: slope, standardError: Math.sqrt(residuals / (n - 2) / sxx) };
 }
 
+/** For log_first: log food before eating less. */
+export function logFirstMessage(loggedDays: number): string {
+  return `Your weight is not moving as planned, but only ${loggedDays} of the last ${rules.log_window_days} days have a meal ticked as eaten. Log what you eat for two weeks first. Then RvFit can tell whether your target is the problem.`;
+}
+
+/** For at_floor: never less than the minimum. */
+export function atFloorMessage(floorKcal: number): string {
+  return `Your target is already at the minimum of ${floorKcal.toLocaleString("en-US")} kcal, so RvFit will not suggest eating less. A little more daily activity can help, or talk to a doctor or dietitian.`;
+}
+
+/** The suggestion as one question, for Today. "Steady" is only said when the weight has hardly moved. */
+export function plainSuggestion(checkIn: Extract<CheckIn, { status: "adjust" }>): string {
+  const { observedKgPerWeek: observed, expectedKgPerWeek: expected, windowDays, suggestedKcal } = checkIn;
+  const steady = expected !== 0 && Math.abs(observed / expected) < rules.min_pace_fraction;
+  const why = steady ? `Your weight has been steady for ${Math.round(windowDays / 7)} weeks.` : adjustReason(checkIn);
+  return `${why} Want to try ${suggestedKcal.toLocaleString("en-US")} kcal?`;
+}
+
+/** Why a change is suggested, in plain words. */
+export function adjustReason({ expectedKgPerWeek: expected, changeKcal }: { expectedKgPerWeek: number; changeKcal: number }): string {
+  const less = changeKcal < 0;
+  if (expected < 0) {
+    return less
+      ? "Your weight is not going down as planned. A little less food should get it moving."
+      : "Your weight is going down faster than planned. A little more food should slow it to a steadier pace.";
+  }
+  if (expected > 0) {
+    return less
+      ? "Your weight is going up faster than planned. A little less food should slow it to a steadier pace."
+      : "Your weight is not going up as planned. A little more food should get it moving.";
+  }
+  return less
+    ? "Your weight is going up. A little less food should hold it steady."
+    : "Your weight is going down. A little more food should hold it steady.";
+}
+
 export function targetCheckIn(input: CheckInInput): CheckIn {
+  const recent = checkInOver(input, rules.window_days);
+  // Daily swings can hide a small change, such as slow gain. A longer look makes the trend clearer.
+  return recent.status === "holding" ? checkInOver(input, rules.long_window_days) : recent;
+}
+
+function checkInOver(input: CheckInInput, maxDays: number): CheckIn {
   if (!input.goal) return { status: "no_goal" };
 
   // Skip the first days after a new target, then read the latest window.
-  const usableFrom = Math.max(input.targetSetAt + rules.settle_days * dayMs, input.now - rules.window_days * dayMs);
+  const usableFrom = Math.max(input.targetSetAt + rules.settle_days * dayMs, input.now - maxDays * dayMs);
   const points = input.weighIns.filter(
     (point) => Number.isFinite(point.time) && Number.isFinite(point.kg) && point.time >= usableFrom && point.time <= input.now,
   );
@@ -119,19 +168,22 @@ export function targetCheckIn(input: CheckInInput): CheckIn {
     };
   }
 
-  const trend = trendSlope(points);
-  const observed = trend.kgPerWeek;
+  const fit = trendSlope(points);
+  const observed = fit.kgPerWeek;
   const expected = expectedKgPerWeek(input.goal, input.pace);
+  const trend: Trend = { observedKgPerWeek: observed, expectedKgPerWeek: expected, windowDays: Math.round((input.now - usableFrom) / dayMs) };
   if (input.goal === "lose" && lossBlockedByLatestWeight(input)) {
-    return { status: "underweight", observedKgPerWeek: observed, expectedKgPerWeek: expected };
+    return { status: "underweight", ...trend };
   }
   const difference = observed - expected;
-  if (Math.abs(difference) <= rules.on_track_tolerance_kg_per_week) {
-    return { status: "on_track", observedKgPerWeek: observed, expectedKgPerWeek: expected };
+  // The tolerance is wider than the slow gain pace, so hardly moving must not pass as on track.
+  const plateau = expected !== 0 && observed / expected < rules.min_pace_fraction;
+  if (!plateau && Math.abs(difference) <= rules.on_track_tolerance_kg_per_week) {
+    return { status: "on_track", ...trend };
   }
   // Off the pace, but within the noise of the weigh-ins: wait for a clearer trend.
-  if (Math.abs(difference) < rules.clear_trend_std_errors * trend.standardError) {
-    return { status: "holding", observedKgPerWeek: observed, expectedKgPerWeek: expected };
+  if (Math.abs(difference) < rules.clear_trend_std_errors * fit.standardError) {
+    return { status: "holding", ...trend };
   }
 
   // Gaining faster (or losing slower) than planned means eating a little less, and the other way round.
@@ -143,16 +195,16 @@ export function targetCheckIn(input: CheckInInput): CheckIn {
   const floor = floorFor(input.branch);
   if (changeKcal < 0) {
     if (input.floorApplied || input.targetKcal <= floor) {
-      return { status: "at_floor", observedKgPerWeek: observed, expectedKgPerWeek: expected, floorKcal: floor };
+      return { status: "at_floor", ...trend, floorKcal: floor };
     }
+    if (input.loggedDays < rules.log_min_days) return { status: "log_first", ...trend, loggedDays: input.loggedDays };
     changeKcal = Math.max(changeKcal, floor - input.targetKcal);
   }
   // A round number is easier to aim for; the floor still wins over rounding.
   const suggestedKcal = Math.max(Math.round((input.targetKcal + changeKcal) / step) * step, changeKcal < 0 ? floor : 0);
   return {
     status: "adjust",
-    observedKgPerWeek: observed,
-    expectedKgPerWeek: expected,
+    ...trend,
     changeKcal: suggestedKcal - input.targetKcal,
     suggestedKcal,
   };

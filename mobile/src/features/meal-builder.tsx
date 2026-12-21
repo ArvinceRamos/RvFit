@@ -1,12 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useRef, useState } from "react";
-import { View } from "react-native";
-import { formatMeasures, stateLabels, type FoodRole } from "@/lib/food-catalog";
-import { addTotals, describeItemNutrition, describeNutrition, isCalendarDate, itemNutrition, mealFormEaten, mealTotals, measureToGrams, parseAmount, validateGrams } from "@/lib/meal";
+import { useEffect, useRef, useState } from "react";
+import { View, type TextInput } from "react-native";
+import { formatMeasures, stateLabels } from "@/lib/food-catalog";
+import { addTotals, describeItemNutrition, describeNutrition, isCalendarDate, itemNutrition, mealFormEaten, mealTotals } from "@/lib/meal";
 import type { SuggestionContext } from "@/lib/meal-context";
 import type { BuilderFood } from "@/lib/meal-foods";
-import { mapItemsToSlots, mealLabels, mealSlots, slotForRole, takenMealLabels, type MealSlotKey } from "@/lib/meal-slots";
+import {
+  clearMealDraft,
+  draftItems,
+  formItemGrams,
+  gramsUnit,
+  mealBaseline,
+  mealDraftKey,
+  mealLine,
+  newFormItem,
+  readMealDraft,
+  sameDraft,
+  savedMealView,
+  toDraft,
+  writeMealDraft,
+  type MealDraft,
+  type MealFormItem,
+} from "@/lib/meal-form";
+import { firstFreeMealLabel, mealLabels, takenMealLabels } from "@/lib/meal-slots";
 import { allergenNotice } from "@/lib/preferences";
 import { describeRemaining, formatGrams, formatKcal } from "@/lib/remaining-format";
 import { remainingTargets, suggestFoodsByRole, type SuggestionRole } from "@/lib/suggestions";
@@ -15,75 +32,60 @@ import { FoodPicker } from "~/components/food-picker";
 import { Screen } from "~/components/screen";
 import { Alert, Button, Card, Checkbox, Chip, Field, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
 import { clockNow } from "~/lib/clock";
-import { targetForDate } from "@/lib/calc/day-targets";
 import { refreshAll } from "~/lib/query";
 import { fetchDayTotals, saveMeal } from "~/services/meals";
 import { useTheme } from "~/theme/theme";
 
-// The meal builder (web: src/components/meal-builder.tsx): Protein, Carbs, Fat and Fiber slots,
-// other foods, recent foods, live totals and what is left today with suggested foods.
+// The Add food form (web: src/components/meal-builder.tsx): one food search, recent foods with their last
+// amount, the meal's details in one line, live totals, and what is left for the day with suggested foods.
+// An unsaved meal is kept on the phone as a draft.
 
 export type MealBuilderInitial = { mealId: string | null; date: string; label: string; eaten: boolean | null; items: { foodId: string; grams: number }[] };
 
-type ItemState = { key: number; food: BuilderFood; amount: string; unit: string };
-type SlotState = { search: string; item: ItemState | null };
-type Slots = Record<MealSlotKey, SlotState>;
+const sendError = "Your meal could not be saved. Please try again.";
 
-const gramsUnit = "grams";
-const savedMessage = "Meal saved.";
-
-function emptySlots(): Slots {
-  return { protein: { search: "", item: null }, carb: { search: "", item: null }, fat: { search: "", item: null }, fiber: { search: "", item: null } };
+function storage(): Storage {
+  return globalThis.localStorage as Storage;
 }
 
-function unitGrams(item: ItemState): number {
-  return item.unit === gramsUnit ? 1 : (item.food.measures[Number(item.unit)]?.grams ?? 1);
+function readDraft(key: string, foodsById: Map<string, BuilderFood>): MealDraft | null {
+  try {
+    return readMealDraft(storage(), key, foodsById);
+  } catch {
+    return null;
+  }
 }
 
-// The grams for an item, or the reason its amount is not usable yet.
-function itemGrams(item: ItemState): { ok: true; grams: number } | { ok: false; error: string } {
-  const amount = parseAmount(item.amount);
-  if (amount === null) return { ok: false, error: "Enter an amount." };
-  const checked = validateGrams(measureToGrams(unitGrams(item), amount));
-  return checked.ok ? { ok: true, grams: checked.data } : checked;
-}
-
-// Saved items fill the slots by role. The rest become other foods.
-function initialState(initial: MealBuilderInitial, foodsById: Map<string, BuilderFood>): { slots: Slots; extras: ItemState[] } {
-  const items = initial.items.flatMap((item, index) => {
-    const food = foodsById.get(item.foodId);
-    return food ? [{ role: food.role, item: { key: index, food, amount: String(item.grams), unit: gramsUnit } }] : [];
-  });
-  const mapped = mapItemsToSlots(items);
-  const slots = emptySlots();
-  for (const slot of mealSlots) slots[slot.key].item = mapped.slots[slot.key]?.item ?? null;
-  return { slots, extras: mapped.extras.map((entry) => entry.item) };
-}
-
-function ItemCard({ item, grams, onChange, onRemove }: { item: ItemState; grams: ReturnType<typeof itemGrams>; onChange: (changes: Partial<Pick<ItemState, "amount" | "unit">>) => void; onRemove: () => void }) {
+// focus: a food just added with no amount yet, so the keyboard opens on its amount.
+function ItemCard({ item, focus, onChange, onRemove }: { item: MealFormItem; focus: boolean; onChange: (changes: Partial<Pick<MealFormItem, "amount" | "unit">>) => void; onRemove: () => void }) {
   const { colors } = useTheme();
+  const amount = useRef<TextInput>(null);
+  useEffect(() => {
+    if (focus) amount.current?.focus();
+  }, [focus]);
+  const grams = formItemGrams(item);
   return (
     <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, padding: 14, gap: 10 }}>
       <Row align="flex-start" style={{ justifyContent: "space-between" }}>
         <Txt style={{ flex: 1 }} weight="bold">
           {item.food.name} <Txt tone="muted" variant="small">({stateLabels[item.food.preparation_state]})</Txt>
         </Txt>
-        <TextLink accessibilityHint={`Removes ${item.food.name}`} onPress={onRemove} tone="muted">Remove</TextLink>
+        <TextLink accessibilityLabel={`Remove ${item.food.name}`} onPress={onRemove} tone="muted">Remove</TextLink>
       </Row>
-      <Field keyboardType="decimal-pad" label="Amount" onChangeText={(amount) => onChange({ amount })} returnKeyType="done" value={item.amount} />
+      <Field inputRef={amount} keyboardType="decimal-pad" label="Amount" onChangeText={(value) => onChange({ amount: value })} returnKeyType="done" value={item.amount} />
       <Stack gap={6}>
         <Txt variant="label">Unit</Txt>
         <Row gap={8} wrap>
           <Chip label="grams" onPress={() => onChange({ unit: gramsUnit })} selected={item.unit === gramsUnit} />
-          {item.food.measures.map((measure, index) => (
-            <Chip key={measure.label} label={`${measure.label} (${measure.grams} g)`} onPress={() => onChange({ unit: String(index) })} selected={item.unit === String(index)} />
+          {item.food.measures.map((measure) => (
+            <Chip key={measure.label} label={`${measure.label} (${measure.grams} g)`} onPress={() => onChange({ unit: measure.label })} selected={item.unit === measure.label} />
           ))}
         </Row>
       </Stack>
       {grams.ok ? (
         <Txt tone="muted" variant="small">
-          {item.unit !== gramsUnit ? <Txt variant="small" weight="semibold">{grams.grams} g · </Txt> : null}
-          {describeItemNutrition(itemNutrition(item.food.nutrition, grams.grams))}
+          {item.unit !== gramsUnit ? <Txt variant="small" weight="semibold">{grams.data} g · </Txt> : null}
+          {describeItemNutrition(itemNutrition(item.food.nutrition, grams.data))}
         </Txt>
       ) : item.amount !== "" ? (
         <Txt accessibilityRole="alert" tone="danger" variant="small">{grams.error}</Txt>
@@ -98,113 +100,127 @@ const roleHeadings: Record<SuggestionRole, { title: string; macro: string }> = {
   fat: { title: "Fat foods", macro: "fat" },
 };
 
-export function MealBuilder({ foods, initial, recentFoodIds, suggestionContext }: { foods: BuilderFood[]; initial: MealBuilderInitial; recentFoodIds: string[]; suggestionContext: SuggestionContext }) {
+export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggestionContext }: { foods: BuilderFood[]; initial: MealBuilderInitial; recentFoodIds: string[]; lastGrams: Record<string, number>; suggestionContext: SuggestionContext }) {
+  const { colors } = useTheme();
   const today = clockNow().today;
-  const nextKey = useRef(initial.items.length);
   const foodsById = new Map(foods.map((food) => [food.id, food]));
-  const [label, setLabel] = useState(initial.label);
-  const [date, setDate] = useState(initial.date || today);
+  const draftKey = mealDraftKey(initial.mealId);
+  const [baseline] = useState<MealDraft>(() => mealBaseline(initial, today, foodsById));
+  const [restored, setRestored] = useState(() => readDraft(draftKey, foodsById));
+  const start = restored ?? baseline;
+  const nextKey = useRef(start.items.length);
+  const [date, setDate] = useState(start.date);
+  // null until the user picks a meal (or saves), so the default is the next free one.
+  const [labelChoice, setLabelChoice] = useState(start.label);
   // "I ate this": null until the user (or a saved meal) sets it, so the default follows the date.
-  const [eatenChoice, setEatenChoice] = useState<boolean | null>(initial.eaten);
-  const [slots, setSlots] = useState<Slots>(() => initialState(initial, foodsById).slots);
-  const [extras, setExtras] = useState<ItemState[]>(() => initialState(initial, foodsById).extras);
-  const [showExtraSearch, setShowExtraSearch] = useState(false);
+  const [eatenChoice, setEatenChoice] = useState(start.eaten);
+  const [items, setItems] = useState<MealFormItem[]>(() => draftItems(start, foodsById));
+  const [showDetails, setShowDetails] = useState(false);
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState<string>();
+  const [focusKey, setFocusKey] = useState<number>();
+  const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [reloadCount, setReloadCount] = useState(0);
 
-  const slotItems = mealSlots.flatMap((slot) => slots[slot.key].item ?? []);
-  const checked = [...slotItems, ...extras].map((item) => ({ item, grams: itemGrams(item) }));
-  const gramsByKey = new Map(checked.map(({ item, grams }) => [item.key, grams]));
-  const totals = mealTotals(checked.flatMap(({ item, grams }) => (grams.ok ? [{ food: item.food.nutrition, grams: grams.grams }] : [])));
+  // Keep the draft in step with the form. A form with no foods, or one that matches its starting point, keeps none.
+  useEffect(() => {
+    const current = toDraft(date, labelChoice, eatenChoice, items);
+    try {
+      if (items.length === 0 || sameDraft(current, baseline)) clearMealDraft(storage(), draftKey);
+      else writeMealDraft(storage(), draftKey, current);
+    } catch {
+      // Storage can fail; the form still works without a draft.
+    }
+  }, [date, labelChoice, eatenChoice, items, baseline, draftKey]);
+
+  function discardDraft() {
+    setDate(baseline.date);
+    setLabelChoice(baseline.label);
+    setEatenChoice(baseline.eaten);
+    setItems(draftItems(baseline, foodsById));
+    nextKey.current = baseline.items.length;
+    setFocusKey(undefined);
+    setError(undefined);
+    setRestored(null);
+  }
+
+  const checked = items.map((item) => ({ item, grams: formItemGrams(item) }));
+  const totals = mealTotals(checked.flatMap(({ item, grams }) => (grams.ok ? [{ food: item.food.nutrition, grams: grams.data }] : [])));
   const hasUnusableItem = checked.some(({ grams }) => !grams.ok);
-  const inMeal = new Set(checked.map(({ item }) => item.food.id));
+  // Foods already in this meal are not offered again as quick picks or suggestions.
+  const inMeal = new Set(items.map((item) => item.food.id));
   const recentFoods = recentFoodIds.flatMap((id) => {
     const food = foodsById.get(id);
     return food && !inMeal.has(id) ? [food] : [];
   });
 
   const validDate = isCalendarDate(date);
-  // Suggestions use the chosen date's share of the target: less on a rest day, more on a training day.
-  const savedTarget = suggestionContext.status === "ready" ? suggestionContext.target : null;
-  const target = savedTarget && suggestionContext.status === "ready"
-    ? targetForDate(savedTarget, validDate ? date : today, suggestionContext.trainingDays)
-    : null;
+  const target = suggestionContext.status === "ready" ? suggestionContext.target : null;
   const futureDate = validDate && date > today;
   const eaten = mealFormEaten(eatenChoice, date, today);
   // Saved meals on the chosen date (not counting this one), loaded again when the date changes.
-  const day = useQuery({ queryKey: ["meals", "day-totals", date, initial.mealId, reloadCount], queryFn: () => fetchDayTotals(date, initial.mealId), enabled: validDate });
+  const day = useQuery({ queryKey: ["meals", "day-totals", date, initial.mealId], queryFn: () => fetchDayTotals(date, initial.mealId), enabled: validDate });
   const dayResult = day.data;
   const taken = dayResult?.ok ? takenMealLabels(dayResult.usedLabels) : [];
+  const label = labelChoice ?? (dayResult?.ok ? firstFreeMealLabel(dayResult.usedLabels) : null);
   // An older meal keeps its free-text label as an extra option.
   const labelOptions = (mealLabels as readonly string[]).includes(initial.label) || initial.label === "" ? [...mealLabels] : [initial.label, ...mealLabels];
 
-  function newItem(food: BuilderFood): ItemState {
-    setMessage(undefined);
-    return { key: nextKey.current++, food, amount: "", unit: gramsUnit };
-  }
-  function updateSlot(key: MealSlotKey, changes: Partial<SlotState>) {
-    setSlots((current) => ({ ...current, [key]: { ...current[key], ...changes } }));
-  }
-  function updateItem(itemKey: number, changes: Partial<Pick<ItemState, "amount" | "unit">>) {
-    setSlots((current) => {
-      const next = { ...current };
-      for (const slot of mealSlots) {
-        const item = next[slot.key].item;
-        if (item?.key === itemKey) next[slot.key] = { ...next[slot.key], item: { ...item, ...changes } };
-      }
-      return next;
-    });
-    setExtras((current) => current.map((item) => (item.key === itemKey ? { ...item, ...changes } : item)));
-  }
-  // A recent food fills its group's box when that is empty; otherwise it goes under Other foods.
-  function addRecentFood(food: BuilderFood) {
-    const item = newItem(food);
-    const key = slotForRole(food.role);
-    if (key && !slots[key].item) updateSlot(key, { item, search: "" });
-    else setExtras((current) => [...current, item]);
-  }
-  function resetForm() {
-    setLabel("");
-    setEatenChoice(null);
-    setSlots(emptySlots());
-    setExtras([]);
+  function addFood(food: BuilderFood) {
+    const item = newFormItem(nextKey.current++, food, lastGrams);
+    setItems((current) => [...current, item]);
+    setFocusKey(item.amount === "" ? item.key : undefined);
     setSearch("");
-    setShowExtraSearch(false);
-    setReloadCount((count) => count + 1);
+    setError(undefined);
+  }
+
+  function fail(text: string, openDetails = false) {
+    setSaving(false);
+    setError(text);
+    if (openDetails) setShowDetails(true);
   }
 
   async function submit() {
-    setMessage(undefined);
-    if (!label) return setMessage("Choose a meal label.");
-    if (hasUnusableItem) return setMessage("Enter a valid amount for each food, or remove it.");
-    if (taken.includes(label)) return setMessage(`${label} is already used on that date. Choose another label.`);
+    setError(undefined);
+    if (hasUnusableItem) return fail("Enter a valid amount for each food, or remove it.");
     setSaving(true);
+    let saveLabel = label;
+    if (!saveLabel) {
+      // Save was pressed before the day's meals loaded, or that read failed. Ask once more.
+      const now = await fetchDayTotals(date, initial.mealId).catch(() => ({ ok: false as const }));
+      if (!now.ok) return fail("Your meals for that day could not be loaded. Please try again.");
+      saveLabel = firstFreeMealLabel(now.usedLabels);
+      if (!saveLabel) return fail("All six meals are used on that day. Choose another date, or edit one of them on the Food page.", true);
+    }
+    // The meal is fixed from here and kept in the draft, so pressing Save again after a lost reply sends
+    // the same meal. The save then sees that it is already there.
+    setLabelChoice(saveLabel);
     const result = await saveMeal({
       mealId: initial.mealId,
       date,
-      label,
+      label: saveLabel,
       eaten,
-      items: checked.flatMap(({ item, grams }) => (grams.ok ? [{ foodId: item.food.id, grams: grams.grams }] : [])),
-    }).catch(() => ({ ok: false as const, error: "Your meal could not be saved. Please try again." }));
-    setSaving(false);
-    if (!result.ok) return setMessage(result.error);
-    await refreshAll();
-    if (initial.mealId === null) resetForm();
-    setMessage(result.warning ?? savedMessage);
+      items: checked.flatMap(({ item, grams }) => (grams.ok ? [{ foodId: item.food.id, grams: grams.data }] : [])),
+    }).catch(() => ({ ok: false as const, error: sendError }));
+    if (!result.ok) return fail(result.error, result.error.includes("Choose another label"));
+    try {
+      clearMealDraft(storage(), draftKey);
+    } catch {}
+    // Go back straight away; every screen reloads its data in the background.
+    void refreshAll();
+    const view = savedMealView(date, today);
+    router.dismissTo({ pathname: "/food", params: { saved: result.warning ? "meal-unticked" : view === "today" ? "meal" : `meal-${view}` } });
   }
 
   let remainingView: React.ReactNode;
   if (suggestionContext.status === "error") remainingView = <Alert tone="danger">Suggestions are not available right now. Please try again.</Alert>;
   else if (!target) remainingView = <Txt tone="muted" variant="small">Suggestions need a saved calorie target. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then save it to your account.</Txt>;
-  else if (!dayResult) remainingView = <Txt tone="muted" variant="small">{"Loading today's totals…"}</Txt>;
+  else if (!dayResult) remainingView = <Txt tone="muted" variant="small">{"Loading the day's totals…"}</Txt>;
   else if (!dayResult.ok) remainingView = <Alert tone="danger">Suggestions are not available right now. Please try again.</Alert>;
   else {
-    // Saved meals plus the foods currently in this unsaved meal.
-    const remaining = remainingTargets(target, addTotals(dayResult.totals, totals));
-    const suggestions = suggestFoodsByRole(foods, remaining, { allergyTags: suggestionContext.allergyTags, avoidedFoodIds: suggestionContext.avoidedFoodIds });
+    // Every saved meal on the date, eaten or still planned, plus the foods currently in this unsaved meal.
+    const remaining = remainingTargets(target, addTotals(addTotals(dayResult.totals, dayResult.planned), totals));
+    const suggestions = suggestFoodsByRole(foods.filter((food) => !inMeal.has(food.id)), remaining, { allergyTags: suggestionContext.allergyTags, avoidedFoodIds: suggestionContext.avoidedFoodIds });
     remainingView = (
       <Stack gap={12}>
         <Row align="flex-start" gap={10}>
@@ -218,7 +234,7 @@ export function MealBuilder({ foods, initial, recentFoodIds, suggestionContext }
         <Button onPress={() => setShowSuggestions((shown) => !shown)} size="sm" variant="secondary">{showSuggestions ? "Hide suggestions" : "Show suggestions"}</Button>
         {showSuggestions ? (
           <Stack gap={14}>
-            <Txt tone="muted" variant="small">These are foods to consider, not amounts. Choose grams or a measure above.</Txt>
+            <Txt tone="muted" variant="small">These are foods to consider, not amounts. Add one, then enter how much you eat.</Txt>
             {suggestions.map((group) => (
               <Stack gap={8} key={group.role}>
                 <Txt weight="bold">{roleHeadings[group.role].title}</Txt>
@@ -231,7 +247,10 @@ export function MealBuilder({ foods, initial, recentFoodIds, suggestionContext }
                       const measures = formatMeasures(food.measures);
                       return (
                         <Tile key={food.id} style={{ gap: 4 }}>
-                          <Txt weight="semibold">{food.name} <Txt tone="muted" variant="small">({stateLabels[food.preparation_state]})</Txt></Txt>
+                          <Row align="flex-start" style={{ justifyContent: "space-between" }}>
+                            <Txt style={{ flex: 1 }} weight="semibold">{food.name} <Txt tone="muted" variant="small">({stateLabels[food.preparation_state]})</Txt></Txt>
+                            <Button accessibilityLabel={`Add ${food.name}`} onPress={() => addFood(food)} size="sm" variant="secondary">Add</Button>
+                          </Row>
                           <Txt tone="muted" variant="small">{(macro_g_per_kcal * 100).toFixed(1)} g {roleHeadings[group.role].macro} per 100 kcal</Txt>
                           <Txt tone="muted" variant="small">Per 100 g: {describeNutrition(itemNutrition(food.nutrition, 100))}</Txt>
                           <Txt tone="muted" variant="small">{measures ? `Common measures: ${measures}` : "No common measures listed. Use grams."}</Txt>
@@ -252,110 +271,82 @@ export function MealBuilder({ foods, initial, recentFoodIds, suggestionContext }
 
   const footer = (
     <Stack gap={10}>
-      {message === savedMessage ? (
-        <Alert tone="success">
-          <Txt variant="small">
-            {savedMessage} It is on your Food page for that day. <TextLink onPress={() => router.navigate("/food")}>View my meals</TextLink> · <TextLink onPress={() => router.navigate("/today")}>Today</TextLink>
-          </Txt>
-        </Alert>
-      ) : message ? (
-        <Alert tone="danger">{message}</Alert>
-      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
       <Row gap={12}>
         <Stack gap={0} style={{ flex: 1 }}>
           <Txt variant="label">{formatKcal(totals.kcal)}</Txt>
           <Txt tone="muted" variant="xs">{formatGrams(totals.protein_g)} protein</Txt>
         </Stack>
-        <Button disabled={checked.length === 0} loading={saving} loadingText="Saving…" onPress={submit} style={{ flex: 2 }}>Save meal</Button>
+        <Button disabled={items.length === 0} loading={saving} loadingText="Saving…" onPress={submit} style={{ flex: 2 }}>Save meal</Button>
       </Row>
     </Stack>
   );
 
   return (
     <Screen footer={footer}>
-      <Stack gap={8}>
-        <Txt variant="label">Meal label</Txt>
-        <Row gap={8} wrap>
-          {labelOptions.map((option) => {
-            const isTaken = taken.includes(option);
-            return <Chip disabled={isTaken} key={option} label={isTaken ? `${option} (taken)` : option} onPress={() => { setLabel(option); setMessage(undefined); }} selected={label === option} />;
-          })}
-        </Row>
-      </Stack>
-      <DateStepper label="Date" onChange={setDate} today={today} value={date} />
-      <Stack gap={4}>
-        {futureDate ? (
-          <Txt tone="muted" variant="small">A future meal is saved as planned. Tick it on the Food page once you eat it.</Txt>
-        ) : (
-          <>
-            <Checkbox checked={eaten} label="I ate this" onChange={setEatenChoice} />
-            <Txt tone="muted" variant="xs">{"Only meals ticked as eaten count toward the day's totals."}</Txt>
-          </>
-        )}
-      </Stack>
+      {restored ? (
+        <Alert tone="warn">
+          <Row style={{ justifyContent: "space-between" }} wrap>
+            <Txt tone="warn" variant="small">Restored your unsaved meal.</Txt>
+            <Button onPress={discardDraft} size="sm" variant="secondary">Discard draft</Button>
+          </Row>
+        </Alert>
+      ) : null}
 
-      <Stack gap={12}>
-        <Txt variant="section">Foods</Txt>
-        <Txt tone="muted" variant="small">Fill any of these. Leave the rest empty. A meal needs at least one food.</Txt>
-        {recentFoods.length > 0 ? (
-          <Stack gap={8}>
-            <Txt variant="label">Recent foods</Txt>
-            <Row gap={8} wrap>
-              {recentFoods.map((food) => <Chip accessibilityHint={`Adds ${food.name}`} key={food.id} label={`+ ${food.name}`} onPress={() => addRecentFood(food)} />)}
-            </Row>
-          </Stack>
-        ) : null}
-        {mealSlots.map((slot) => {
-          const state = slots[slot.key];
-          const roles = slot.roles as readonly FoodRole[];
-          return state.item ? (
-            <Stack gap={6} key={slot.key}>
-              <Txt variant="label">{slot.label}</Txt>
-              <ItemCard grams={gramsByKey.get(state.item.key)!} item={state.item} onChange={(changes) => updateItem(state.item!.key, changes)} onRemove={() => updateSlot(slot.key, { item: null, search: "" })} />
+      <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 6, gap: 12 }}>
+        <Row style={{ justifyContent: "space-between" }}>
+          <Txt style={{ flex: 1 }} weight="semibold">{mealLine({ label, date, today, eaten })}</Txt>
+          <TextLink accessibilityLabel={showDetails ? "Close meal details" : "Change meal details"} onPress={() => setShowDetails((shown) => !shown)} tall>{showDetails ? "Close" : "Change"}</TextLink>
+        </Row>
+        {showDetails ? (
+          <Stack gap={14} style={{ paddingBottom: 8 }}>
+            <Stack gap={8}>
+              <Txt variant="label">Meal</Txt>
+              <Row gap={8} wrap>
+                {labelOptions.map((option) => {
+                  const isTaken = taken.includes(option);
+                  return <Chip disabled={isTaken} key={option} label={isTaken ? `${option} (taken)` : option} onPress={() => { setLabelChoice(option); setError(undefined); }} selected={label === option} />;
+                })}
+              </Row>
             </Stack>
-          ) : (
-            <FoodPicker
-              foods={foods.filter((food) => roles.includes(food.role))}
-              key={slot.key}
-              label={slot.label}
-              onSelect={(food) => updateSlot(slot.key, { item: newItem(food), search: "" })}
-              onSelectOther={(food) => {
-                setExtras((current) => [...current, newItem(food)]);
-                updateSlot(slot.key, { search: "" });
-              }}
-              onValueChange={(value) => updateSlot(slot.key, { search: value })}
-              otherFoods={foods.filter((food) => !roles.includes(food.role))}
-              otherNote={`Nothing under ${slot.label} matches. These are from all foods and go under Other foods.`}
-              placeholder="Start typing a food name (optional)"
-              value={state.search}
-            />
-          );
-        })}
-        {extras.length > 0 ? (
-          <Stack gap={8}>
-            <Txt variant="label">Other foods</Txt>
-            {extras.map((item) => (
-              <ItemCard grams={gramsByKey.get(item.key)!} item={item} key={item.key} onChange={(changes) => updateItem(item.key, changes)} onRemove={() => setExtras((current) => current.filter((existing) => existing.key !== item.key))} />
-            ))}
+            <DateStepper label="Date" onChange={(next) => { setDate(next); setError(undefined); }} today={today} value={date} />
+            {futureDate ? (
+              <Txt tone="muted" variant="small">A future meal is saved as planned. Tick it on the Food page once you eat it.</Txt>
+            ) : (
+              <Stack gap={4}>
+                <Checkbox checked={eaten} label="I ate this" onChange={setEatenChoice} />
+                <Txt tone="muted" variant="xs">{"Only meals ticked as eaten count toward the day's totals."}</Txt>
+              </Stack>
+            )}
           </Stack>
         ) : null}
-        {showExtraSearch ? (
-          <FoodPicker
-            foods={foods}
-            label="Add another food"
-            onSelect={(food) => {
-              setExtras((current) => [...current, newItem(food)]);
-              setSearch("");
-              setShowExtraSearch(false);
-            }}
-            onValueChange={setSearch}
-            placeholder="Start typing a food name"
-            value={search}
-          />
-        ) : (
-          <Button icon="plus" onPress={() => setShowExtraSearch(true)} size="sm" variant="secondary">Add another food</Button>
-        )}
-      </Stack>
+      </View>
+
+      <FoodPicker foods={foods} label="Add a food" onSelect={addFood} onValueChange={setSearch} placeholder="Start typing a food name" value={search} />
+
+      {recentFoods.length > 0 ? (
+        <Stack gap={8}>
+          <Txt variant="label">Recent foods</Txt>
+          <Row gap={8} wrap>
+            {recentFoods.map((food) => <Chip accessibilityHint={`Adds ${food.name}`} key={food.id} label={`+ ${food.name} · ${lastGrams[food.id]} g`} onPress={() => addFood(food)} />)}
+          </Row>
+        </Stack>
+      ) : null}
+
+      {items.length > 0 ? (
+        <Stack gap={8}>
+          <Txt variant="section">In this meal</Txt>
+          {items.map((item) => (
+            <ItemCard
+              focus={item.key === focusKey}
+              item={item}
+              key={item.key}
+              onChange={(changes) => setItems((current) => current.map((existing) => (existing.key === item.key ? { ...existing, ...changes } : existing)))}
+              onRemove={() => setItems((current) => current.filter((existing) => existing.key !== item.key))}
+            />
+          ))}
+        </Stack>
+      ) : null}
 
       <Card>
         <Stack gap={10}>
@@ -373,8 +364,8 @@ export function MealBuilder({ foods, initial, recentFoodIds, suggestionContext }
 
       <Card>
         <Stack gap={10}>
-          <Txt variant="section">Remaining today</Txt>
-          <Txt tone="muted" variant="small">Based on your saved target, meals saved on this date, and the foods in this meal.</Txt>
+          <Txt variant="section">{dayResult?.ok && dayResult.planned.kcal > 0 ? "Left after planned meals" : "Left for the day"}</Txt>
+          <Txt tone="muted" variant="small">Your target for this date, minus every meal saved for it (planned ones too) and the foods in this meal.</Txt>
           {remainingView}
         </Stack>
       </Card>

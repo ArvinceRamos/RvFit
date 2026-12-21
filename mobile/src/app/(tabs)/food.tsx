@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { targetForDate } from "@/lib/calc/day-targets";
 import { loadDayTotals, loadMealDays } from "@/lib/meal-days-data";
 import { dayPrepList, describeMealDay, mealDaysWindow, type MealDay, type MealDayMeal, type MealDayView } from "@/lib/meal-days";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
@@ -23,7 +22,7 @@ import { useTheme } from "~/theme/theme";
 
 const tabs: { value: MealDayView; label: string }[] = [
   { value: "today", label: "Today" },
-  { value: "upcoming", label: "Plan" },
+  { value: "upcoming", label: "Upcoming" },
   { value: "past", label: "History" },
 ];
 
@@ -34,22 +33,26 @@ const emptyText: Record<MealDayView, string> = {
 };
 
 async function loadFood(view: MealDayView, today: string) {
-  const [{ data: targetRows, error: targetError }, result, todayTotals, { data: preferences }] = await Promise.all([
+  const [{ data: targetRows, error: targetError }, result, todayTotals] = await Promise.all([
     supabase.from("calorie_targets").select("target_kcal, protein_g, carbs_g, fat_g, fiber_g").order("created_at", { ascending: false }).limit(1),
     loadMealDays(sharedClient, view, today),
     loadDayTotals(sharedClient, today, null),
-    // Training days decide today's rest-day or training-day target (web: /meals).
-    supabase.from("user_preferences").select("training_days").maybeSingle(),
   ]);
   if (targetError || !result.ok) return { ok: false as const, error: "Your meals could not be loaded. Please try again." };
   const row = targetRows?.[0];
   const target = row
-    ? targetForDate({ kcal: Number(row.target_kcal), protein_g: Number(row.protein_g), carbs_g: Number(row.carbs_g), fat_g: Number(row.fat_g), fiber_g: Number(row.fiber_g) }, today, preferences?.training_days ?? null)
+    ? { kcal: Number(row.target_kcal), protein_g: Number(row.protein_g), carbs_g: Number(row.carbs_g), fat_g: Number(row.fat_g), fiber_g: Number(row.fiber_g) }
     : null;
   return { ok: true as const, target, days: result.days, yesterdayToCopy: result.yesterdayToCopy, todayTotals };
 }
 
-// Food (web: /meals): today's totals, actions, and one card per day for Today, Plan and History.
+const savedText: Record<string, string> = {
+  meal: "Meal saved.",
+  "meal-upcoming": "Meal saved. It is under Upcoming.",
+  "meal-past": "Meal saved. It is under History.",
+};
+
+// Food (web: /meals): today's totals, one main button (Add food), and one card per day for Today, Upcoming and History.
 export default function Food() {
   const saved = useNoticeParam("saved");
   const [view, setView] = useState<MealDayView>("today");
@@ -63,6 +66,8 @@ export default function Food() {
   return (
     <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} topInset>
       <Txt variant="title">Food</Txt>
+      {saved && savedText[saved] ? <Alert tone="success">{savedText[saved]}</Alert> : null}
+      {saved === "meal-unticked" ? <Alert tone="warn">Meal saved, but it could not be ticked as eaten. Tick it below.</Alert> : null}
       {saved === "plan" ? <Alert tone="success">{"Your plan is saved. Tick each planned meal when you eat it; only ticked meals count toward the day's totals."}</Alert> : null}
 
       <Card>
@@ -80,33 +85,29 @@ export default function Food() {
         </Stack>
       </Card>
 
-      <Stack gap={10}>
-        <Row gap={10}>
-          <Button icon="plus" onPress={() => router.push("/meal/new")} style={{ flex: 1 }}>New meal</Button>
-          <Button onPress={() => router.push("/meal/plan")} style={{ flex: 1 }} variant="secondary">Plan meals</Button>
-        </Row>
-        <Row gap={10}>
-          <Button icon="foods" onPress={() => router.push("/foods")} style={{ flex: 1 }} variant="secondary">Browse foods</Button>
-          {/* Allergies and avoided foods live on Preferences, under Me. */}
-          <Button icon="preferences" onPress={() => router.push("/preferences")} style={{ flex: 1 }} variant="ghost">Food settings</Button>
-        </Row>
-      </Stack>
+      <Button full icon="plus" onPress={() => router.push("/meal/new")}>Add food</Button>
 
       {view === "today" && data ? <CopyYesterday count={data.yesterdayToCopy} today={today} /> : null}
 
       <Segmented label="Meal days" onChange={setView} options={tabs} value={view} />
+
+      {view === "upcoming" ? <Button onPress={() => router.push("/meal/plan")} variant="secondary">Plan meals</Button> : null}
 
       {screen.error ? (
         <Alert tone="danger">Your meals could not be loaded. Please try again.</Alert>
       ) : !data ? (
         <LoadingView label="Loading meals…" />
       ) : data.days.length === 0 ? (
-        <Txt tone="muted" variant="small">
-          {emptyText[view]} {view !== "past" ? <TextLink onPress={() => router.push("/meal/plan")}>Plan meals</TextLink> : null}
-        </Txt>
+        <Txt tone="muted" variant="small">{emptyText[view]}</Txt>
       ) : (
         data.days.map((day) => <DayCard day={day} key={day.date} today={today} />)
       )}
+
+      {/* Allergies and avoided foods live on Preferences, under Me. */}
+      <Row gap={8} style={{ marginLeft: -8 }} wrap>
+        <TextLink onPress={() => router.push("/foods")} tall tone="muted">Browse foods</TextLink>
+        <TextLink onPress={() => router.push("/preferences")} tall tone="muted">Food settings</TextLink>
+      </Row>
     </Screen>
   );
 }
@@ -192,12 +193,9 @@ function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today
   }
 
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, flexDirection: "row", gap: 12 }}>
-      <View style={{ paddingTop: 2 }}>
-        <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id} />
-      </View>
-      <Stack gap={4} style={{ flex: 1 }}>
-        <Row gap={6} wrap>
+    <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 }}>
+      <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id}>
+        <Row gap={6} style={{ flex: 1 }} wrap>
           <Txt weight="bold">{meal.label}</Txt>
           <Txt tone="muted" variant="small">· {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein</Txt>
           {status ? (
@@ -206,27 +204,31 @@ function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today
             </View>
           ) : null}
         </Row>
+      </MealEatenToggle>
+      {/* Lined up with the meal's name: the 26 px box and its 10 px gap. */}
+      <Stack gap={4} style={{ paddingLeft: 36 }}>
         <Txt variant="small">{meal.items.map((item) => `${item.name} ${item.grams} g`).join(" · ")}</Txt>
         <Txt tone="muted" variant="xs">
           Carbs {formatGrams(meal.totals.carbs_g)} · Fat {formatGrams(meal.totals.fat_g)} · Fiber {meal.totals.fiber_g === null ? "Incomplete" : formatGrams(meal.totals.fiber_g)}
         </Txt>
-        <Row gap={16} wrap>
+        <Row gap={4} style={{ marginLeft: -8 }} wrap>
           {date < today ? (
             copied ? (
-              <Txt tone="muted" variant="small">Logged as {copied} today.</Txt>
+              <Txt style={{ paddingHorizontal: 8 }} tone="muted" variant="small">Logged as {copied} today.</Txt>
             ) : (
               <TextLink
                 onPress={async () => {
                   const result = await copy.run(meal.id, clockNow().today);
                   if (result.ok && "label" in result) setCopied(result.label);
                 }}
+                tall
               >
                 {copy.pending ? "Logging…" : "Log again today"}
               </TextLink>
             )
           ) : null}
-          <TextLink onPress={() => router.push(`/meal/${meal.id}`)}>Edit</TextLink>
-          <TextLink onPress={removeMeal} tone="danger">{remove.pending ? "Deleting…" : "Delete"}</TextLink>
+          <TextLink accessibilityLabel={`Edit ${meal.label}`} onPress={() => router.push(`/meal/${meal.id}`)} tall>Edit</TextLink>
+          <TextLink onPress={removeMeal} tall tone="danger">{remove.pending ? "Deleting…" : "Delete"}</TextLink>
         </Row>
         {copy.error ? <Txt tone="danger" variant="small">{copy.error}</Txt> : null}
         {remove.error ? <Txt tone="danger" variant="small">{remove.error}</Txt> : null}

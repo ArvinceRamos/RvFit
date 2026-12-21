@@ -13,7 +13,6 @@ import type { MealTotals } from "@/lib/meal";
 import type { createClient } from "@/lib/supabase/server";
 import { weekDates } from "@/lib/week";
 import { weekSchedule } from "@/lib/workouts/schedule";
-import { targetForDate } from "@/lib/calc/day-targets";
 
 // totals: meals ticked as eaten. planned_kcal: meals saved but not eaten yet.
 export type WeekDay = {
@@ -25,7 +24,7 @@ export type WeekDay = {
   workouts: LoggedWorkout[];
   // The suggested week from Preferences: a plan day name, "rest", or null when Preferences are not saved.
   suggested: { kind: "training"; name: string } | { kind: "rest" } | null;
-  // The day's share of the saved target (rest days less, training days more); null without a saved target.
+  // The saved target, the same every day; null without one.
   target_kcal: number | null;
 };
 
@@ -69,7 +68,7 @@ export async function loadWeek(supabase: Awaited<ReturnType<typeof createClient>
         planned_kcal: split.planned.kcal,
         workouts: workouts.filter((workout) => workout.performed_on === date),
         suggested: !scheduled ? null : scheduled.day ? { kind: "training", name: scheduled.day.name } : { kind: "rest" },
-        target_kcal: target ? targetForDate(target, date, plan ? plan.days.length : null).kcal : null,
+        target_kcal: target?.kcal ?? null,
       };
     }),
     plan: plan

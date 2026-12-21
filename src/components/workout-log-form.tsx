@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/icon";
 import { loadLastSessionsAction, saveWorkoutLogAction, type LastSessionsResult } from "@/app/workouts/actions";
 import { isCalendarDate } from "@/lib/meal";
 import type { PreferredUnits } from "@/lib/weigh-in";
@@ -23,8 +24,11 @@ export type WorkoutLogInitial = {
 
 type EntryState = { exerciseKey: string; sets: SetFields[] };
 
-const fieldClass = "field w-full min-w-0";
+// The scroll margin keeps a focused field clear of the Save bar.
+const fieldClass = "field w-full min-w-0 scroll-mb-32";
 const blankSet: SetFields = { amount: "", weight: "" };
+// Set number, reps, weight, remove.
+const setRow = "grid grid-cols-[1.75rem_minmax(0,8rem)_minmax(0,8rem)_2.75rem] gap-x-3";
 
 function localToday(): string {
   const now = new Date();
@@ -168,6 +172,11 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
     }));
   }
 
+  // The last set stays: leaving it empty already skips the exercise.
+  function removeSet(slotKey: string, index: number) {
+    updateEntry(slotKey, (entry) => ({ ...entry, sets: entry.sets.filter((_, setIndex) => setIndex !== index) }));
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -213,19 +222,19 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
   }
 
   return (
-    <form className="mt-6 grid grid-cols-1 gap-6" onSubmit={submit}>
+    <form className="mt-6 grid grid-cols-1 gap-4" onSubmit={submit}>
       {restored && (
         <div className="alert-warn flex flex-wrap items-center justify-between gap-3" role="status">
           <span>Restored your unsaved workout.</span>
           <button className="btn-secondary btn-sm" onClick={discardDraft} type="button">Discard draft</button>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 items-end gap-4 sm:grid-cols-3">
         <label className="grid grid-cols-1 gap-1 text-sm font-semibold">
           Date
           <input className={fieldClass} onChange={(event) => setDate(event.target.value)} required suppressHydrationWarning type="date" value={date} />
         </label>
-        <div className="grid grid-cols-1 gap-1 text-sm font-semibold">
+        <div className="order-last col-span-2 flex items-center gap-3 text-sm font-semibold sm:col-span-1 sm:grid sm:gap-1">
           <span id="weight-units-label">Weight units</span>
           <div aria-labelledby="weight-units-label" className="segmented w-fit text-base" role="group">
             {(["metric", "imperial"] as const).map((option) => (
@@ -254,10 +263,11 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
         const entry = entries[slot.slotKey];
         const choice = slot.choices.find((item) => item.key === entry.exerciseKey) ?? slot.choices[0];
         const amountLabel = choice.measure === "seconds" ? "Seconds" : "Reps";
+        const weightLabel = `${choice.perDumbbell ? "Weight per dumbbell" : "Weight"} (${weightUnit(units)})`;
         return (
-          <section className="rounded-xl border border-line bg-card p-4" key={slot.slotKey}>
-            <label className="grid grid-cols-1 gap-1 text-sm font-semibold">
-              Exercise
+          <section aria-label={choice.label} className="rounded-xl border border-line bg-card p-4" key={slot.slotKey} tabIndex={-1}>
+            <label className="grid grid-cols-1 text-sm font-semibold">
+              <span className="sr-only">Exercise</span>
               <select className={fieldClass} onChange={(event) => chooseExercise(slot, event.target.value)} value={entry.exerciseKey}>
                 {slot.choices.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
               </select>
@@ -285,30 +295,44 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
               );
             })()}
 
-            <ol className="mt-3 grid gap-2">
+            {/* The column names show once. Each field keeps its full name for screen readers. */}
+            <div aria-hidden className={`mt-3 ${setRow} items-end text-sm`}>
+              <span>Set</span>
+              <span>{amountLabel}</span>
+              {choice.loaded && <span>{weightLabel}</span>}
+            </div>
+            <ol className="mt-1 grid gap-2">
               {entry.sets.map((set, index) => {
                 const plates = choice.loaded && isBarbellExercise(choice.key) ? plateText(set.weight, units) : null;
                 return (
-                  <li className="flex flex-wrap items-end gap-3" key={index}>
-                    <span className="w-12 pb-2 text-sm font-semibold">Set {index + 1}</span>
-                    <label className="grid w-24 grid-cols-1 gap-1 text-sm">
-                      {amountLabel}
-                      <input className={fieldClass} inputMode="numeric" onChange={(event) => updateSet(slot.slotKey, index, { amount: event.target.value })} type="text" value={set.amount} />
-                    </label>
+                  <li className={`${setRow} items-center`} key={index}>
+                    <span className="text-sm font-semibold"><span className="sr-only">Set </span>{index + 1}</span>
+                    <input aria-label={`Set ${index + 1} ${amountLabel.toLowerCase()}`} className={fieldClass} inputMode="numeric" onChange={(event) => updateSet(slot.slotKey, index, { amount: event.target.value })} type="text" value={set.amount} />
                     {choice.loaded && (
-                      <label className="grid w-28 grid-cols-1 gap-1 text-sm">
-                        {choice.perDumbbell ? `Weight per dumbbell (${weightUnit(units)})` : `Weight (${weightUnit(units)})`}
-                        <input className={fieldClass} inputMode="decimal" onChange={(event) => updateSet(slot.slotKey, index, { weight: event.target.value })} type="text" value={set.weight} />
-                      </label>
+                      <input aria-label={`Set ${index + 1} ${weightLabel.toLowerCase()}`} className={fieldClass} inputMode="decimal" onChange={(event) => updateSet(slot.slotKey, index, { weight: event.target.value })} type="text" value={set.weight} />
                     )}
-                    {plates && <p className="basis-full text-sm text-muted">{plates}</p>}
+                    {entry.sets.length > 1 && (
+                      <button
+                        aria-label={`Remove set ${index + 1}`}
+                        className="col-start-4 inline-flex size-11 items-center justify-center text-muted hover:text-ink"
+                        onClick={(event) => {
+                          // The button goes away, so the focus moves to its exercise.
+                          event.currentTarget.closest("section")?.focus({ preventScroll: true });
+                          removeSet(slot.slotKey, index);
+                        }}
+                        type="button"
+                      >
+                        <Icon className="size-4" name="close" />
+                      </button>
+                    )}
+                    {plates && <p className="col-span-full text-sm text-muted">{plates}</p>}
                   </li>
                 );
               })}
             </ol>
             {entry.sets.length < maxSetsPerExercise && (
               <button
-                className="mt-3 text-sm font-semibold underline"
+                className="mt-1 min-h-11 text-sm font-semibold underline"
                 onClick={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: [...current.sets, { ...blankSet }] }))}
                 type="button"
               >
@@ -319,10 +343,13 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
         );
       })}
 
-      {error && <p className="alert-danger" role="alert">{error}</p>}
-      <button className="btn-primary w-fit" disabled={saving} type="submit">
-        {saving ? "Saving…" : "Save workout"}
-      </button>
+      {/* Save stays at the bottom of the screen, edge to edge, so a workout can be saved from anywhere in the form. */}
+      <div className="sticky bottom-[var(--tab-bar-space)] z-10 -mx-4 grid gap-3 border-t border-line bg-page px-4 py-3 sm:-mx-5 sm:px-5 md:bottom-0">
+        {error && <p className="alert-danger" role="alert">{error}</p>}
+        <button className="btn-primary w-full md:w-fit" disabled={saving} type="submit">
+          {saving ? "Saving…" : "Save workout"}
+        </button>
+      </div>
     </form>
   );
 }

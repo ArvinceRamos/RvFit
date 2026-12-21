@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectedKgPerWeek, targetCheckIn, trendSlope, type CheckInInput } from "./check-in";
+import { adjustReason, expectedKgPerWeek, targetCheckIn, trendSlope, type CheckInInput } from "./check-in";
 
 const day = 24 * 60 * 60 * 1000;
 const now = 200 * day;
@@ -22,6 +22,7 @@ function input(overrides: Partial<CheckInInput> = {}): CheckInInput {
     floorApplied: false,
     branch: "male",
     weighIns: daily(90, -0.5),
+    loggedDays: 14,
     now,
     ...overrides,
   };
@@ -139,5 +140,63 @@ describe("underweight guard (Lose goal)", () => {
 
   it("does not apply to Maintain or Gain", () => {
     expect(targetCheckIn(input({ goal: "gain", pace: "gradual", heightCm: 180, weighIns: daily(55, 0) })).status).not.toBe("underweight");
+  });
+});
+
+describe("plateaus", () => {
+  const plans = [
+    { goal: "lose", pace: "gradual", sign: -1 },
+    { goal: "lose", pace: "steady", sign: -1 },
+    { goal: "gain", pace: "gradual", sign: 1 },
+    { goal: "gain", pace: "steady", sign: 1 },
+  ] as const;
+
+  it.each(plans)("notices three flat weeks on $goal, $pace pace", ({ goal, pace, sign }) => {
+    const result = targetCheckIn(input({ goal, pace, weighIns: daily(80, 0, (i) => (i % 2 ? 0.1 : -0.1)) }));
+    expect(result.status).toBe("adjust");
+    if (result.status !== "adjust") return;
+    expect(Math.sign(result.changeKcal)).toBe(sign);
+    expect(adjustReason(result)).toMatch(sign < 0 ? /not going down as planned/ : /not going up as planned/);
+  });
+
+  it("is on track while a slow gain is really moving", () => {
+    expect(targetCheckIn(input({ goal: "gain", pace: "gradual", weighIns: daily(80, 0.09) })).status).toBe("on_track");
+    expect(targetCheckIn(input({ goal: "gain", pace: "gradual", weighIns: daily(80, 0.2) })).status).toBe("on_track");
+  });
+
+  it("looks back up to six weeks when three are too noisy, and says how far it looked", () => {
+    const swing = (i: number) => (i % 2 ? 0.3 : -0.3);
+    const flat = (days: number) => Array.from({ length: days }, (_, i) => ({ time: now - i * day, kg: 80 + swing(i) }));
+    const gain = { goal: "gain", pace: "gradual", targetSetAt: now - 100 * day } as const;
+    expect(targetCheckIn(input({ ...gain, weighIns: flat(21) }))).toMatchObject({ status: "holding" });
+    expect(targetCheckIn(input({ ...gain, weighIns: flat(43) }))).toMatchObject({ status: "adjust", windowDays: 42 });
+    // A newer target shortens the look back: 7 settling days are skipped.
+    expect(targetCheckIn(input({ ...gain, targetSetAt: now - 35 * day, weighIns: flat(43) }))).toMatchObject({ windowDays: 28 });
+  });
+});
+
+describe("logging first", () => {
+  it("asks for logged meals before suggesting less food", () => {
+    const flat = daily(90, 0);
+    expect(targetCheckIn(input({ weighIns: flat, loggedDays: 9 }))).toMatchObject({ status: "log_first", loggedDays: 9 });
+    expect(targetCheckIn(input({ weighIns: flat, loggedDays: 10 }))).toMatchObject({ status: "adjust" });
+  });
+
+  it("never holds back advice to eat more", () => {
+    expect(targetCheckIn(input({ weighIns: daily(92, -1.5), loggedDays: 0 }))).toMatchObject({ status: "adjust", changeKcal: 200 });
+    expect(targetCheckIn(input({ goal: "gain", weighIns: daily(80, 0), loggedDays: 0 }))).toMatchObject({ status: "adjust", changeKcal: 200 });
+  });
+
+  it("still says so at the calorie floor", () => {
+    expect(targetCheckIn(input({ targetKcal: 1500, weighIns: daily(90, 0), loggedDays: 0 }))).toMatchObject({ status: "at_floor" });
+  });
+});
+
+describe("adjustReason", () => {
+  it("matches the goal and the direction", () => {
+    expect(adjustReason({ expectedKgPerWeek: -0.45, changeKcal: 200 })).toMatch(/faster than planned/);
+    expect(adjustReason({ expectedKgPerWeek: 0.18, changeKcal: -150 })).toMatch(/faster than planned/);
+    expect(adjustReason({ expectedKgPerWeek: 0, changeKcal: -200 })).toMatch(/going up/);
+    expect(adjustReason({ expectedKgPerWeek: 0, changeKcal: 200 })).toMatch(/going down/);
   });
 });

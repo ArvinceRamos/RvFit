@@ -29,13 +29,13 @@ For the person who reviews RvFit's health values and safety copy before any publ
 
 | # | Item | Current value | Where | Evidence notes (not a review) | Decision |
 |---|---|---|---|---|---|
-| 2.1 | Protein | 1.6 g per kg of body weight | `config.ts:129` | Morton 2018: gains level off around 1.62 g/kg, but weight-loss studies were excluded. | |
-| 2.2 | Protein above BMI 30 | Uses the weight at BMI 30 for the person's height instead of current weight (calculated targets only) | `config.ts:135` | No trials set protein needs for obesity. Example: 130 kg × 1.6 = 208 g vs about 142 g at the BMI-30 weight for 1.72 m (88.8 kg). | |
-| 2.3 | Protein cap | At most 35% of target calories | `config.ts:129` | | |
-| 2.4 | Fat minimum | At least 20% of target calories (also the default) | `config.ts:129` | The default lands exactly at 20%, which leaves a high carbohydrate share. Reviewers may prefer a 25–30% default. | |
-| 2.5 | Fiber | 14 g per 1,000 kcal | `config.ts:129` | Institute of Medicine value. | |
-| 2.6 | Energy per gram | Protein 4, carbohydrate 4, fat 9 kcal | `config.ts:129` | Standard Atwater values. | |
-| 2.7 | Mismatch warning | Warn when edited macros differ from the target by more than 5% | `config.ts:129` | | |
+| 2.1 | Protein | 1.6 g per kg of body weight | `config.ts:136` | Morton 2018: gains level off around 1.62 g/kg, but weight-loss studies were excluded. | |
+| 2.2 | Protein above BMI 30 | Uses the weight at BMI 30 for the person's height instead of current weight (calculated targets only) | `config.ts:142` | No trials set protein needs for obesity. Example: 130 kg × 1.6 = 208 g vs about 142 g at the BMI-30 weight for 1.72 m (88.8 kg). | |
+| 2.3 | Protein cap | At most 35% of target calories | `config.ts:136` | | |
+| 2.4 | Fat minimum | At least 20% of target calories (also the default) | `config.ts:136` | The default lands exactly at 20%, which leaves a high carbohydrate share. Reviewers may prefer a 25–30% default. | |
+| 2.5 | Fiber | 14 g per 1,000 kcal | `config.ts:136` | Institute of Medicine value. | |
+| 2.6 | Energy per gram | Protein 4, carbohydrate 4, fat 9 kcal | `config.ts:136` | Standard Atwater values. | |
+| 2.7 | Mismatch warning | Warn when edited macros differ from the target by more than 5% | `config.ts:136` | | |
 
 ## 3. Progress and the target check-in
 
@@ -43,22 +43,25 @@ The check-in only suggests a change; the user decides. It never changes a target
 
 | # | Item | Current value | Where | Evidence notes (not a review) | Decision |
 |---|---|---|---|---|---|
-| 3.1 | Weight trend shown | 7-day average, needs at least 3 weigh-ins | `config.ts:96` | Fine for display; not used for suggestions. | |
-| 3.2 | Check-in window | Straight-line trend over the last 21 days | `config.ts:85` | | |
-| 3.3 | Settle period | Weigh-ins in the first 7 days after a new target are skipped (water and glycogen shifts) | `config.ts:85` | | |
-| 3.4 | Data needed | At least 8 weigh-in days spanning 14 days | `config.ts:85` | | |
-| 3.5 | On track | Within 0.15 kg a week of the chosen pace | `config.ts:85` | | |
-| 3.6 | Clear trend | A change is only suggested when the gap is at least 2 standard errors of the trend | `config.ts:85` | | |
-| 3.7 | Energy per kg | 7,700 kcal per kg of body weight | `config.ts:85` | A rough rule of thumb; real change slows over time (Thomas 2013). | |
-| 3.8 | Size of a suggested change | 100–200 kcal, in steps of 50 | `config.ts:85` | | |
+| 3.1 | Weight trend shown | 7-day average, needs at least 3 weigh-ins | `config.ts:103` | Fine for display; not used for suggestions. | |
+| 3.2 | Check-in window | Straight-line trend over the last 21 days | `config.ts:88` | | |
+| 3.3 | Settle period | Weigh-ins in the first 7 days after a new target are skipped (water and glycogen shifts) | `config.ts:88` | | |
+| 3.4 | Data needed | At least 8 weigh-in days spanning 14 days | `config.ts:88` | | |
+| 3.5 | On track | Within 0.15 kg a week of the chosen pace | `config.ts:88` | | |
+| 3.6 | Clear trend | A change is only suggested when the gap is at least 2 standard errors of the trend | `config.ts:88` | | |
+| 3.7 | Energy per kg | 7,700 kcal per kg of body weight | `config.ts:88` | A rough rule of thumb; real change slows over time (Thomas 2013). | |
+| 3.8 | Size of a suggested change | 100–200 kcal, in steps of 50 | `config.ts:88` | | |
+| 3.9 | Longer look back | When 21 days are too noisy to tell, up to 42 days are read | `config.ts:90` | Added 2026-12-22. Slow gain (about 0.09 kg a week) is smaller than normal daily swings. | |
+| 3.10 | Plateau | Moving at less than 25% of the chosen pace is never "on track" | `config.ts:96` | Added 2026-12-22. Before, a flat weight on the slow gain pace passed as on track (row 3.5 is wider than that pace). | |
+| 3.11 | Log first | Less food is only suggested with an eaten meal on at least 10 of the last 14 days | `config.ts:97` | Added 2026-12-22. Advice to eat more is never held back. | |
 
 ## 4. Training
 
 | # | Item | Current value | Where | Evidence notes (not a review) | Decision |
 |---|---|---|---|---|---|
-| 4.1 | Beginner scheme | 2–3 sets of 8–12 reps, 60–90 s rest, holds 20–40 s | `config.ts:114` | Consistent with the 2026 ACSM resistance-training position stand. | |
-| 4.2 | Intermediate scheme | 3–4 sets of 6–12 reps, 60–120 s rest, holds 30–60 s | `config.ts:114` | | |
-| 4.3 | Progression steps | Upper body +2.5 kg, lower body +5 kg, light loads (under 20 kg) +1 kg; unloaded +2 reps; holds +5 s; past 20 reps or 60 s, suggest a harder variation | `config.ts:98` | Double progression, as the ACSM stand describes. | |
+| 4.1 | Beginner scheme | 2–3 sets of 8–12 reps, 60–90 s rest, holds 20–40 s | `config.ts:121` | Consistent with the 2026 ACSM resistance-training position stand. | |
+| 4.2 | Intermediate scheme | 3–4 sets of 6–12 reps, 60–120 s rest, holds 30–60 s | `config.ts:121` | | |
+| 4.3 | Progression steps | Upper body +2.5 kg, lower body +5 kg, light loads (under 20 kg) +1 kg; unloaded +2 reps; holds +5 s; past 20 reps or 60 s, suggest a harder variation | `config.ts:105` | Double progression, as the ACSM stand describes. | |
 | 4.4 | Effort cue | "End each set when you could do about 1–3 more good reps. Stop if form breaks down or anything hurts." | `src/components/workout-log-form.tsx:239` | People underestimate reps left by about 1 (Halperin 2022), so this lands near 2–3 in reserve. | |
 | 4.5 | Training days | 2–6 days a week for both levels | database migration `20261006070000_phase3_beginner_training_days` | `docs/PLAN.md` says 5–6 days are for intermediate users only; the database lets beginners choose them. Pick one. | |
 
@@ -79,33 +82,38 @@ Added 2026-10-28 (AC-2, `docs/ACTIVITY.md`). Burned calories are shown for infor
 | # | Item | Current value | Where | Evidence notes (not a review) | Decision |
 |---|---|---|---|---|---|
 | 6.1 | Resting burn | Mifflin–St Jeor BMR (row 1.1), no activity multiplier, spread over the day by local time | `src/lib/activity/burn.ts:59` | Same formula as row 1.1. | |
-| 6.2 | Strength workout MET | 3.5 | `config.ts:149` | Placeholder from `docs/ACTIVITY.md`. Strength estimates can be 30–50% off. | |
-| 6.3 | Minutes per set (no duration given) | 3 minutes per logged set | `config.ts:151` | Placeholder from `docs/ACTIVITY.md`. | |
-| 6.4 | Energy per step | 0.0004 kcal per step per kg, already net of resting | `config.ts:152` | Placeholder from `docs/ACTIVITY.md`. Example: 10,000 steps at 80 kg is about 320 kcal. | |
-| 6.5 | Cycling MET | 6.8 | `config.ts:155` | Placeholder from `docs/ACTIVITY.md`. | |
-| 6.6 | Running MET | 8.0 | `config.ts:156` | Placeholder from `docs/ACTIVITY.md`. | |
-| 6.7 | Swimming MET | 6.0 | `config.ts:157` | Placeholder from `docs/ACTIVITY.md`. | |
-| 6.8 | Team sports MET | 7.0 | `config.ts:158` | Placeholder from `docs/ACTIVITY.md`. | |
-| 6.9 | Dancing MET | 5.0 | `config.ts:159` | Placeholder from `docs/ACTIVITY.md`. | |
-| 6.10 | Other cardio MET | 5.0 | `config.ts:160` | Placeholder from `docs/ACTIVITY.md`. | |
-| 6.11 | No walking option | Walking is not in the list, because steps already count it | `config.ts:153` | Avoids counting walking twice. | |
-| 6.12 | Steps limit | 0–100,000 a day | `config.ts:165` | Technical limit; matches the database check. | |
-| 6.13 | Sleep limit | 0–1,440 minutes (0–24 hours) a night | `config.ts:166` | Technical limit; matches the database check. | |
-| 6.14 | Other activity limit | 1–600 minutes an entry | `config.ts:167` | Technical limit; matches the database check. | |
-| 6.15 | Workout duration limit | 1–600 minutes, optional | `config.ts:168` | Technical limit; matches the database check. | |
-| 6.16 | Steps and Sleep average window | The last 7 days (local dates), ending today | `config.ts:96` | Same window as the weight trend (row 3.1); shown on Progress for information only. | |
-| 6.17 | Steps and Sleep average needs | At least 3 days with a number, otherwise "Not enough data yet." | `config.ts:96` | Same rule as the weight trend (row 3.1). | |
+| 6.2 | Strength workout MET | 3.5 | `config.ts:156` | Placeholder from `docs/ACTIVITY.md`. Strength estimates can be 30–50% off. | |
+| 6.3 | Minutes per set (no duration given) | 3 minutes per logged set | `config.ts:158` | Placeholder from `docs/ACTIVITY.md`. | |
+| 6.4 | Energy per step | 0.0004 kcal per step per kg, already net of resting | `config.ts:159` | Placeholder from `docs/ACTIVITY.md`. Example: 10,000 steps at 80 kg is about 320 kcal. | |
+| 6.5 | Cycling MET | 6.8 | `config.ts:162` | Placeholder from `docs/ACTIVITY.md`. | |
+| 6.6 | Running MET | 8.0 | `config.ts:163` | Placeholder from `docs/ACTIVITY.md`. | |
+| 6.7 | Swimming MET | 6.0 | `config.ts:164` | Placeholder from `docs/ACTIVITY.md`. | |
+| 6.8 | Team sports MET | 7.0 | `config.ts:165` | Placeholder from `docs/ACTIVITY.md`. | |
+| 6.9 | Dancing MET | 5.0 | `config.ts:166` | Placeholder from `docs/ACTIVITY.md`. | |
+| 6.10 | Other cardio MET | 5.0 | `config.ts:167` | Placeholder from `docs/ACTIVITY.md`. | |
+| 6.11 | No walking option | Walking is not in the list, because steps already count it | `config.ts:160` | Avoids counting walking twice. | |
+| 6.12 | Steps limit | 0–100,000 a day | `config.ts:172` | Technical limit; matches the database check. | |
+| 6.13 | Sleep limit | 0–1,440 minutes (0–24 hours) a night | `config.ts:173` | Technical limit; matches the database check. | |
+| 6.14 | Other activity limit | 1–600 minutes an entry | `config.ts:174` | Technical limit; matches the database check. | |
+| 6.15 | Workout duration limit | 1–600 minutes, optional | `config.ts:175` | Technical limit; matches the database check. | |
+| 6.16 | Steps and Sleep average window | The last 7 days (local dates), ending today | `config.ts:103` | Same window as the weight trend (row 3.1); shown on Progress for information only. | |
+| 6.17 | Steps and Sleep average needs | At least 3 days with a number, otherwise "Not enough data yet." | `config.ts:103` | Same rule as the weight trend (row 3.1). | |
 
 ## 7. Suggested week and rest-day calories (added 2026-11-04, docs/SPLITS-AND-CALORIES.md)
 
 | # | Item | Placeholder | Where | Notes | Decision |
 |---|---|---|---|---|---|
-| 7.1 | Suggested training weekdays | 2: Mon, Thu · 3: Mon, Wed, Fri · 4: Mon, Tue, Thu, Fri · 5: Mon, Tue, Thu, Fri, Sat · 6: Mon–Sat | `config.ts:173` | At least 48 h between sessions for the same muscles; never more than 3 days in a row below 6 days. A suggestion only. | |
-| 7.2 | Rest-day cut | Rest days 10% under the saved target | `config.ts:179` | The weekly total always equals 7 × the saved target; only carbohydrate grams change. No trial shows cycling beats equal days; it is a preference. | |
-| 7.3 | Training-day raise cap | At most 15% over the saved target (2 days a week: +15% / −6%) | `config.ts:179` | When the cap binds, rest days take a smaller cut. | |
-| 7.4 | Rest-day floor | No day under 1,200 kcal (the lowest floor, row 1.6) | `src/lib/calc/day-targets.ts` | At or under the floor every day equals the target. | |
+| 7.1 | Suggested training weekdays | 2: Mon, Thu · 3: Mon, Wed, Fri · 4: Mon, Tue, Thu, Fri · 5: Mon, Tue, Thu, Fri, Sat · 6: Mon–Sat | `config.ts:180` | At least 48 h between sessions for the same muscles; never more than 3 days in a row below 6 days. A suggestion only. | |
+| 7.2–7.4 | Rest-day calories | Removed 2026-12-22: the target is the same every day | — | User decision after the UX audit. | |
 | 7.5 | Incline press | Every split presses flat and incline at least once a week; bodyweight users get feet-up (decline) push-ups | `src/lib/workouts/splits.ts` | About 1:1 incline to flat; 15–30° bench. | |
 | 7.6 | Beginner 5–6 days | Allowed, with the existing warning "Risk: a beginner on 5–6 days a week has little recovery time." | `src/components/preferences-form.tsx` | Resolves row 4.5: beginners may pick 5–6 days. | |
+
+## 8. Food catalog
+
+| # | Item | Current value | Where | Evidence notes (not a review) | Decision |
+|---|---|---|---|---|---|
+| 8.1 | Allergy tags of the 79 everyday foods | Set by hand from the usual ingredients of each food | `docs/phase2-usda-mapping.csv`, last 79 rows | Added 2026-12-22 (UX-8). Mixed foods (pizza, burgers, ramen, sauces) differ by brand, so tags cannot cover every recipe. | |
+| 8.2 | Sweets, drinks and fast food | Role "Other", so they are never suggested or planned | same file | Added 2026-12-22 (UX-8). | |
 
 ## Not for this review
 
@@ -121,3 +129,4 @@ Technical limits that are not health advice: meal and workout row limits (`docs/
 | 4. Training | | | | |
 | 5. Safety and legal copy | | | | |
 | 6. Activity estimates | | | | |
+| 8. Food catalog | | | | |

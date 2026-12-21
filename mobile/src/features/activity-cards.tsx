@@ -2,9 +2,8 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { burnedToday } from "@/lib/activity/burn";
 import { sleepFields } from "@/lib/activity/inputs";
-import type { TodayBurnBase } from "@/lib/activity/today";
+import type { ActivityEntry, TodayBurnBase } from "@/lib/activity/today";
 import { calculationConfig } from "@/lib/calc/config";
-import type { ActivityEntry } from "@/lib/dashboard-data";
 import { formatKcal } from "@/lib/remaining-format";
 import { Icon } from "~/components/icon";
 import { Alert, Button, Card, Chip, NumberField, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
@@ -41,8 +40,9 @@ function useMinutes(): number {
 export function BurnedTodayCard({ burn }: { burn: TodayBurnBase }) {
   const minutesSinceMidnight = useMinutes();
   const result = burnedToday({ ...burn, minutesSinceMidnight });
-  const weighInLink = <TextLink onPress={() => router.push("/progress")}>Log a weigh-in</TextLink>;
-  const restingMissing = burn.hasDetails ? weighInLink : <TextLink onPress={() => router.push("/me")}>Add your details in Profile</TextLink>;
+  // Plain text: this card is on Progress, where the weigh-in form is the first card.
+  const weighInLink = <Txt tone="muted" variant="small">Log a weigh-in above</Txt>;
+  const restingMissing = burn.hasDetails ? weighInLink : <TextLink onPress={() => router.push("/me")}>Add your details in Me</TextLink>;
   const parts = [
     { name: "Resting", value: result.resting, missing: restingMissing },
     { name: "Workouts", value: result.workouts, missing: weighInLink },

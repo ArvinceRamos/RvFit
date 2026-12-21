@@ -12,6 +12,7 @@ import { AccountCard, AppearanceCard, DeleteAccountSection, HelpLinks, LogoutBut
 import { CheckInCard } from "~/features/check-in-card";
 import { ProfileForm, type CurrentTarget, type SavedProfile } from "~/features/profile-form";
 import { useUser } from "~/lib/auth";
+import { clockNow } from "~/lib/clock";
 import { keys } from "~/lib/query";
 import { sharedClient, supabase } from "~/lib/supabase";
 import { useScreenData } from "~/lib/use-screen-data";
@@ -19,11 +20,12 @@ import { useTheme } from "~/theme/theme";
 
 // The same reads as the web Profile page.
 async function loadMe() {
+  const { now, today } = clockNow();
   const [{ data: profile, error: profileError }, { data: targets, error: targetError }, { data: weighIns, error: weightError }, checkInData] = await Promise.all([
     supabase.from("profiles").select("age_years, sex_formula_branch, height_cm, activity_level, preferred_units").maybeSingle(),
     supabase.from("calorie_targets").select("source, target_kcal, goal, pace, protein_g, carbs_g, fat_g, fiber_g, calculation_inputs, created_at").order("created_at", { ascending: false }).limit(1),
     supabase.from("body_logs").select("weight_kg").not("weight_kg", "is", null).order("logged_at", { ascending: false }).limit(1),
-    loadCheckInData(sharedClient, Date.now()),
+    loadCheckInData(sharedClient, now, today),
   ]);
   if (profileError || targetError || weightError || checkInData === "error") return { ok: false as const, error: "Your profile could not be loaded. Please try again." };
   const saved: SavedProfile | null = profile
@@ -63,7 +65,7 @@ export default function Me() {
 
   return (
     <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} scrollRef={scrollRef} topInset>
-      <Txt variant="title">Profile and targets</Txt>
+      <Txt variant="title">Me</Txt>
       <Card compact>
         <Row gap={12}>
           <Icon color={colors.accentText} name="preferences" size={22} />

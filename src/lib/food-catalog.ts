@@ -93,6 +93,41 @@ export function suggestFoods<T extends { name: string }>(foods: T[], query: stri
   return ranked.slice(0, limit).map((entry) => entry.food);
 }
 
+// Letters to change, add or remove to turn one word into the other.
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+const words = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 3);
+
+/**
+ * The closest foods when suggestFoods finds none: the words in another order ("white rice"), only some of
+ * them ("chicken adobo"), or a small typo ("chiken"). Foods matching more of the words come first.
+ */
+export function nearestFoods<T extends { name: string }>(foods: T[], query: string, limit = 5): T[] {
+  const wanted = words(query).map(searchStem);
+  const ranked = foods.flatMap((food) => {
+    const name = words(food.name);
+    let score = 0;
+    for (const word of wanted) {
+      if (name.some((part) => part.startsWith(word))) score += 1;
+      else if (word.length >= 4 && name.some((part) => editDistance(searchStem(part), word) <= (word.length >= 8 ? 2 : 1))) score += 0.5;
+    }
+    return score > 0 ? [{ food, score }] : [];
+  });
+  ranked.sort((a, b) => b.score - a.score || a.food.name.localeCompare(b.food.name));
+  // Foods that match fewer words than the best one are noise.
+  return ranked.filter((entry) => entry.score === ranked[0].score).slice(0, limit).map((entry) => entry.food);
+}
+
 // Escapes the characters that act as wildcards in a Postgres LIKE pattern.
 export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);

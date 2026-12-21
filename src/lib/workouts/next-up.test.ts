@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextWorkout } from "./next-up";
+import { nextWorkout, restUntil } from "./next-up";
 
 const abc = [
   { key: "a", name: "Full body A" },
@@ -29,5 +29,29 @@ describe("nextWorkout", () => {
 
   it("is null without a plan", () => {
     expect(nextWorkout([], 3, [])).toBeNull();
+  });
+});
+
+describe("restUntil", () => {
+  // 3 days a week are Monday, Wednesday and Friday. 2026-12-21 is a Monday.
+  const [monday, tuesday, wednesday, saturday] = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-26"];
+
+  it("names the next training day on a rest day", () => {
+    expect(restUntil(nextWorkout(abc, 3, ["a"]), tuesday)).toBe("Wednesday");
+  });
+
+  it("is null on a training day", () => {
+    expect(restUntil(nextWorkout(abc, 3, []), monday)).toBeNull();
+    expect(restUntil(nextWorkout(abc, 3, ["a"]), wednesday)).toBeNull();
+  });
+
+  it("does not tell someone who missed a workout to rest", () => {
+    expect(restUntil(nextWorkout(abc, 3, []), tuesday)).toBeNull();
+    expect(restUntil(nextWorkout(abc, 3, ["a", "b"]), saturday)).toBeNull();
+  });
+
+  it("is null when the week is done or there is no plan", () => {
+    expect(restUntil(nextWorkout(abc, 3, ["a", "b", "c"]), saturday)).toBeNull();
+    expect(restUntil(null, tuesday)).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deleteWorkoutLogAction } from "@/app/workouts/actions";
+import { notSent } from "@/lib/not-sent";
 
 export function DeleteWorkoutButton({ logId }: { logId: string }) {
   const [asking, setAsking] = useState(false);
@@ -12,7 +13,7 @@ export function DeleteWorkoutButton({ logId }: { logId: string }) {
     if (busy) return;
     setBusy(true);
     setError(undefined);
-    const result = await deleteWorkoutLogAction(logId);
+    const result = await deleteWorkoutLogAction(logId).catch(notSent);
     if (!result.ok) {
       setBusy(false);
       setError(result.error);

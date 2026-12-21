@@ -1,6 +1,7 @@
 // The suggested Monday-to-Sunday week (docs/SPLITS-AND-CALORIES.md). A suggestion only: users can train on any day.
 import { calculationConfig } from "@/lib/calc/config";
 
+export const weekdayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 export const weekdayShortNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 /** ISO weekdays (1 = Monday ... 7 = Sunday) that are training days. Empty for a count with no schedule. */

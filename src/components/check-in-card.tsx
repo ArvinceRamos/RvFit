@@ -5,11 +5,11 @@ import Link from "next/link";
 import { acceptCheckInAction } from "@/app/profile/actions";
 import { UNDERWEIGHT_LOSS_MESSAGE } from "@/lib/calc/calculate";
 import { calculationConfig } from "@/lib/calc/config";
-import type { CheckIn } from "@/lib/check-in";
+import { adjustReason, atFloorMessage, logFirstMessage, type CheckIn } from "@/lib/check-in";
 import { formatKcal, formatWeeklyRate } from "@/lib/remaining-format";
 import type { PreferredUnits } from "@/lib/weigh-in";
 
-// Target check-in on Profile, Progress and the Dashboard. It only suggests: a new target is saved
+// Target check-in on Profile and Progress. Today asks the same thing in one line (next-step-card.tsx). It only suggests: a new target is saved
 // only when the user presses "Use … kcal", and that save keeps the goal, pace and macro split.
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
@@ -78,7 +78,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
   } else {
     const trend = (
       <p className="mt-2 text-sm text-muted">
-        Over your last {window_days} days, your weight trend is about <span className="font-semibold text-ink">{formatWeeklyRate(checkIn.observedKgPerWeek, units)}</span>.
+        Over your last {checkIn.windowDays} days, your weight trend is about <span className="font-semibold text-ink">{formatWeeklyRate(checkIn.observedKgPerWeek, units)}</span>.
         Your {checkIn.expectedKgPerWeek === 0 ? "goal" : "pace"} aims for about <span className="font-semibold text-ink">{formatWeeklyRate(checkIn.expectedKgPerWeek, units)}</span>.
       </p>
     );
@@ -105,7 +105,17 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
           {trend}
           <p className="alert-warn mt-3">
             {UNDERWEIGHT_LOSS_MESSAGE}{" "}
-            <Link className="font-semibold underline" href="/profile#update-target">Change your goal in Profile</Link>
+            <Link className="font-semibold underline" href="/profile#update-target">Change your goal in Me</Link>
+          </p>
+        </>
+      );
+    } else if (checkIn.status === "log_first") {
+      body = (
+        <>
+          {trend}
+          <p className="alert-warn mt-3">
+            {logFirstMessage(checkIn.loggedDays)}{" "}
+            <Link className="font-semibold underline" href="/meals/new">Add a meal</Link>
           </p>
         </>
       );
@@ -114,27 +124,25 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
         <>
           {trend}
           <p className="alert-warn mt-3">
-            Your target is already at the minimum of {checkIn.floorKcal.toLocaleString("en-US")} kcal, so RvFit will not suggest eating less.
-            A little more daily activity can help, or talk to a doctor or dietitian.
+            {atFloorMessage(checkIn.floorKcal)}
           </p>
         </>
       );
     } else {
-      const sign = checkIn.changeKcal > 0 ? "+" : "−";
       body = (
         <>
           {trend}
           <div className="tile mt-3 p-4">
             <p className="font-semibold">
-              Suggestion: about {formatKcal(checkIn.suggestedKcal)} a day (about {sign}{Math.round(Math.abs(checkIn.changeKcal) / 10) * 10} kcal)
+              Suggestion: go from {formatKcal(checkIn.suggestedKcal - checkIn.changeKcal)} to {formatKcal(checkIn.suggestedKcal)} a day
             </p>
             <p className="mt-1 text-sm text-muted">
-              {checkIn.changeKcal < 0 ? "A little less food should move your trend toward your plan." : "A little more food should slow things to a steadier pace."}{" "}
+              {adjustReason(checkIn)}{" "}
               Daily weight swings with water and food, so give any change 2–3 weeks before judging it.
             </p>
             <AcceptSuggestion kcal={checkIn.suggestedKcal} onSaved={saved} />
             <p className="mt-3 text-xs text-muted">
-              Prefer another number? <Link className="font-semibold text-ink underline" href="/profile#update-target">Change your target in Profile</Link>.
+              Prefer another number? <Link className="font-semibold text-ink underline" href="/profile#update-target">Change your target in Me</Link>.
             </p>
           </div>
         </>

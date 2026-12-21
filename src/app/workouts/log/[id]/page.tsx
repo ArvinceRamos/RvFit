@@ -36,7 +36,7 @@ export default async function EditWorkoutLogPage({ params }: PageProps<"/workout
 
   return (
     <AuthFrame showNav>
-      <Link className="text-sm font-semibold underline" href="/workouts">Back to Workouts</Link>
+      <Link className="text-sm font-semibold underline" href="/workouts">Back to Train</Link>
       <h1 className="mt-3 page-title">Edit {templateDay?.name ?? "workout"}</h1>
       {!rules || !templateDay || !slots ? (
         <p className="alert-danger mt-6" role="alert">This workout could not be loaded. Please try again.</p>

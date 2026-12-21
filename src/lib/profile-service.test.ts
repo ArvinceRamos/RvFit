@@ -45,6 +45,23 @@ describe("profile service", () => {
     expect(db.callsTo("body_logs", "insert")[0].args[0]).toMatchObject({ user_id: "user-1", weight_kg: 81.4 });
   });
 
+  it("saveWeighIn takes the same weigh-in sent again after a lost reply as saved", async () => {
+    const fields = { weight: "81.4", waist: "", chest: "", hips: "" };
+    const saved = (minutesAgo: number, weight_kg: string) => ({
+      data: [{ logged_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(), weight_kg, waist_cm: null, chest_cm: null, hips_cm: null }],
+      error: null,
+    });
+    db.onTable("body_logs", saved(1, "81.40"));
+    expect(await saveWeighIn(db.context, fields, "metric")).toEqual({ ok: true });
+    expect(db.callsTo("body_logs", "insert")).toHaveLength(0);
+
+    // Another weight, or the same weight later, is a new weigh-in.
+    db.onTable("body_logs", saved(1, "82.00"), { error: null }, saved(60, "81.40"));
+    await saveWeighIn(db.context, fields, "metric");
+    await saveWeighIn(db.context, fields, "metric");
+    expect(db.callsTo("body_logs", "insert")).toHaveLength(2);
+  });
+
   it("saveDisplayName saves the trimmed name in the auth metadata", async () => {
     expect(await saveDisplayName(db.context, "  Sam  ")).toEqual({ ok: true });
     expect(db.client.auth.updateUser).toHaveBeenCalledWith({ data: { display_name: "Sam" } });

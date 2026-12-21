@@ -8,6 +8,7 @@ import { goalPaceLabel } from "@/lib/target-options";
 import { formatWeightKg } from "@/lib/weigh-in";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
 import { Stat, TextLink, Txt } from "~/components/ui";
+import { BurnedTodayCard, OtherActivityCard, StepsSleepCard } from "~/features/activity-cards";
 import { CheckInCard } from "~/features/check-in-card";
 import { ActivityListCard, KcalStrip, LatestWeightTile, WeighInForm, WeighInHistory, WeightChartCard, WorkoutBars, WorkoutsRingTile } from "~/features/progress-cards";
 import { clockNow } from "~/lib/clock";
@@ -16,7 +17,7 @@ import { sharedClient } from "~/lib/supabase";
 import { useScreenData } from "~/lib/use-screen-data";
 
 // Progress (web: /progress), in the web order: weigh in, latest weight and trend, chart and history,
-// calories for the last 7 days, the target check-in, steps and sleep, then workouts per week.
+// calories for the last 7 days, the target check-in, steps and sleep, workouts per week, then today's activity.
 export default function Progress() {
   const { today, now } = clockNow();
   const screen = useScreenData([...keys.progress, today], () => loadProgress(sharedClient, today, now));
@@ -24,7 +25,7 @@ export default function Progress() {
 
   if (screen.loading) return <LoadingView label="Loading progress…" />;
   if (!screen.data) return <ErrorView message={screen.error ?? "Your progress could not be loaded."} offline={screen.offline} onRetry={screen.retry} />;
-  const { units, trend, history, weeks, plannedDays, goal, pace, checkIn, chart, kcalDays, targetKcal, activity } = screen.data;
+  const { units, trend, history, weeks, plannedDays, goal, pace, checkIn, chart, kcalDays, targetKcal, activity, todayActivity } = screen.data;
   const goalLabel = goalPaceLabel(goal, pace);
 
   return (
@@ -50,6 +51,10 @@ export default function Progress() {
       <ActivityListCard block={activity.sleep} format={formatSleepMinutes} title="Sleep" />
       <WorkoutBars weeks={weeks} />
       <WorkoutsRingTile plannedDays={plannedDays} week={weeks[0]} />
+      {/* For information only: burned calories never change the target or what is left. */}
+      <BurnedTodayCard burn={todayActivity.burn} />
+      <StepsSleepCard sleepMinutes={todayActivity.sleep_minutes} steps={todayActivity.steps} />
+      <OtherActivityCard entries={todayActivity.entries} />
     </Screen>
   );
 }

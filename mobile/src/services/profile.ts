@@ -1,6 +1,7 @@
 import { acceptCheckIn as acceptSharedCheckIn, checkInChangedErrors, checkInSignInError, type AcceptCheckInResult } from "@/lib/check-in-service";
 import * as profile from "@/lib/profile-service";
 import { profileSignInErrors, type WeightChartResult } from "@/lib/profile-service";
+import { clockNow } from "~/lib/clock";
 import { currentContext, type ActionResult } from "./session";
 
 // The app's side of src/app/profile/actions.ts, src/app/preferences/actions.ts and
@@ -18,7 +19,7 @@ export async function saveProfileAndTarget(raw: unknown): Promise<ActionResult> 
 // data; the screen only says which number it showed, so a stale screen cannot save a changed number.
 export async function acceptCheckIn(shownKcal: number): Promise<AcceptCheckInResult> {
   const context = await currentContext();
-  return context ? acceptSharedCheckIn(context, shownKcal, checkInChangedErrors.app) : { ok: false, error: checkInSignInError };
+  return context ? acceptSharedCheckIn({ ...context, today: clockNow().today }, shownKcal, checkInChangedErrors.app) : { ok: false, error: checkInSignInError };
 }
 
 export async function savePreferences(rawPreferences: unknown): Promise<ActionResult> {

@@ -40,9 +40,9 @@ export type CheckInSaveInput = {
 
 // The row save_profile_and_target inserts. Built on the server from saved data only.
 export function buildCheckInTarget(input: CheckInSaveInput): Result<TargetRow & DefaultMacros> {
-  if (!input.branch) return { ok: false, error: "Set your details in Profile before using a check-in." };
+  if (!input.branch) return { ok: false, error: "Set your details in Me before using a check-in." };
   const pace = input.goal === "maintain" ? null : input.pace;
-  if (input.goal !== "maintain" && !pace) return { ok: false, error: "Choose a pace in Profile before using a check-in." };
+  if (input.goal !== "maintain" && !pace) return { ok: false, error: "Choose a pace in Me before using a check-in." };
   const macros = checkInMacros(input.macros, input.fromKcal, input.toKcal);
   if (!macros.ok) return macros;
   const floor = calculationConfig.formula_branch_floors_kcal[input.branch];

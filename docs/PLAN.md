@@ -133,6 +133,12 @@ Allow macro editing. Reject negative macro grams and protein above the 35% cap. 
 > - Training days: beginners may pick 5–6 days (as the code and database already allow; review-sheet row 4.5). They keep the existing Preferences warning "Risk: a beginner on 5–6 days a week has little recovery time."
 > - Splits gain an incline press (new movement pattern `incline_push`).
 
+> **Note, 2026-12-22 (user decisions after the UX audit; jobs UX-1 to UX-15 in docs/TASKS.md).**
+> - Same calorie target every day (“same everyday”). This replaces the rest-day calories line above.
+> - Target check-in: a plateau is noticed on every goal and pace, up to 42 days of weigh-ins are read when 21 are too noisy, and less food is only suggested when at least 10 of the last 14 days have an eaten meal. The numbers are placeholders (review-sheet rows 3.9–3.11). It still only suggests.
+> - New wording is allowed for the check-in lines above and for “Rest day”, “Next: … on …” and “Train today instead” on Today.
+> - Today has four blocks: calories left, meals with Add food, today’s workout or rest day, and one next step (UX-5). This replaces “quick actions” in Phase 4. Until a target and a training plan exist, Today shows only the setup steps, unless a meal is already logged. “Not now” hides a next step for 7 days on that device.
+
 
 
 ## Stage 0 — Prepare content and decisions

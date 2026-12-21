@@ -32,7 +32,7 @@ export async function saveMealAction(rawMeal: unknown): Promise<SaveMealResult> 
   if (!context) return { ok: false, error: mealSignInErrors.save };
   const result = await saveMeal(context, rawMeal);
   // An edited meal's page shows the saved meal again. A new meal's form is simply cleared.
-  const editing = ((rawMeal as { mealId?: unknown }).mealId ?? null) !== null;
+  const editing = ((rawMeal as { mealId?: unknown } | null)?.mealId ?? null) !== null;
   if (result.ok && !result.warning && editing) refresh();
   return result;
 }
@@ -41,7 +41,7 @@ export async function copyMealToDateAction(mealId: unknown, date: unknown): Prom
   const context = await getServiceContext();
   if (!context) return { ok: false, error: mealSignInErrors.copy };
   const result = await copyMealToDate(context, mealId, date);
-  // Today's totals on the Meals page count the new planned meal.
+  // Today's totals on Food count the new planned meal.
   if (result.ok) refresh();
   return result;
 }
@@ -64,7 +64,7 @@ export async function setMealEatenAction(mealId: unknown, eaten: unknown): Promi
   const context = await getServiceContext();
   if (!context) return { ok: false, error: mealSignInErrors.update };
   const result = await setMealEaten(context, mealId, eaten);
-  // The Dashboard and Meals totals count only ticked meals.
+  // The Today and Food totals count only ticked meals.
   if (result.ok) refresh();
   return result;
 }

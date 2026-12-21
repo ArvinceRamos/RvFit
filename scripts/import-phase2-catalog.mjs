@@ -179,11 +179,17 @@ const { data: dbFoods, error: verifyFoodsError } = await supabase
   .select('fdc_id, fiber_g_per_100g, portion_class, portion_unit_g')
   .in('fdc_id', fdcIds);
 if (verifyFoodsError) fail(`verify foods: ${verifyFoodsError.message}`);
-const { count: measureCount, error: verifyMeasuresError } = await supabase
-  .from('food_measures')
-  .select('id', { count: 'exact', head: true })
-  .in('food_id', [...idByFdc.values()]);
-if (verifyMeasuresError) fail(`verify measures: ${verifyMeasuresError.message}`);
+// In groups of 100 foods, because the IDs go in the address and a long address is refused.
+let measureCount = 0;
+const foodIds = [...idByFdc.values()];
+for (let start = 0; start < foodIds.length; start += 100) {
+  const { count, error: verifyMeasuresError } = await supabase
+    .from('food_measures')
+    .select('id', { count: 'exact', head: true })
+    .in('food_id', foodIds.slice(start, start + 100));
+  if (verifyMeasuresError) fail(`verify measures: ${verifyMeasuresError.message}`);
+  measureCount += count;
+}
 const { count: totalFoods } = await supabase.from('foods').select('id', { count: 'exact', head: true });
 
 const actual = {

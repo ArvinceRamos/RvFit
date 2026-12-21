@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { maxDisplayNameLength } from "@/lib/display-name";
 import { GUEST_DRAFT_STORAGE_KEY } from "@/lib/guest-draft";
+import { MEAL_DRAFTS_STORAGE_KEY } from "@/lib/meal-form";
 import { WORKOUT_DRAFTS_STORAGE_KEY } from "@/lib/workout-draft";
 import { Alert, Button, Card, Field, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
 import { useAction } from "~/lib/actions";
@@ -52,7 +53,7 @@ export function AppearanceCard() {
   );
 }
 
-/** Logs out, then clears any unsaved guest setup or workout drafts so they do not stay on a shared phone. */
+/** Logs out, then clears any unsaved guest setup, meal or workout drafts so they do not stay on a shared phone. */
 export function LogoutButton() {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -70,6 +71,7 @@ export function LogoutButton() {
     }
     try {
       globalThis.localStorage?.removeItem(GUEST_DRAFT_STORAGE_KEY);
+      globalThis.localStorage?.removeItem(MEAL_DRAFTS_STORAGE_KEY);
       globalThis.localStorage?.removeItem(WORKOUT_DRAFTS_STORAGE_KEY);
     } catch {}
     router.replace("/welcome");
@@ -102,6 +104,7 @@ export function DeleteAccountSection() {
     }
     try {
       globalThis.localStorage?.removeItem(GUEST_DRAFT_STORAGE_KEY);
+      globalThis.localStorage?.removeItem(MEAL_DRAFTS_STORAGE_KEY);
       globalThis.localStorage?.removeItem(WORKOUT_DRAFTS_STORAGE_KEY);
     } catch {}
     await refreshAll();

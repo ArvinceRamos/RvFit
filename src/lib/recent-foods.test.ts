@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickRecentFoodIds } from "./recent-foods";
+import { lastFoodGrams, pickRecentFoodIds } from "./recent-foods";
 
 describe("pickRecentFoodIds", () => {
   const meals = [{ food_ids: ["egg", "rice"] }, { food_ids: ["rice", "oil", "kale"] }, { food_ids: ["egg", "oats"] }];
@@ -18,5 +18,16 @@ describe("pickRecentFoodIds", () => {
 
   it("is empty with no meals", () => {
     expect(pickRecentFoodIds([], [], 8)).toEqual([]);
+  });
+});
+
+describe("lastFoodGrams", () => {
+  it("keeps the grams from the newest meal with each food", () => {
+    const meals = [
+      { meal_items: [{ food_id: "rice", grams: "200.00" }] },
+      { meal_items: [{ food_id: "rice", grams: 150 }, { food_id: "egg", grams: 100 }] },
+    ];
+    expect(lastFoodGrams(meals)).toEqual({ rice: 200, egg: 100 });
+    expect(lastFoodGrams([])).toEqual({});
   });
 });

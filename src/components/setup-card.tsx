@@ -1,48 +1,16 @@
-"use client";
-
 import { Icon } from "@/components/icon";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import { setupComplete, setupSteps, type SetupFlags } from "@/lib/setup-steps";
+import { setupSteps, type SetupFlags } from "@/lib/setup-steps";
 
-// Hiding is a per-browser convenience. The card also disappears for good once every step is done.
-const hiddenKey = "rvfit-setup-hidden";
-const hiddenEvent = "rvfit-setup-hidden-changed";
-
-function readHidden(): boolean {
-  try {
-    return window.localStorage.getItem(hiddenKey) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function subscribe(onChange: () => void) {
-  window.addEventListener(hiddenEvent, onChange);
-  return () => window.removeEventListener(hiddenEvent, onChange);
-}
-
-function setHidden(value: boolean) {
-  try {
-    if (value) window.localStorage.setItem(hiddenKey, "1");
-    else window.localStorage.removeItem(hiddenKey);
-  } catch {
-    // Storage can be blocked; the card simply stays visible.
-  }
-  window.dispatchEvent(new Event(hiddenEvent));
-}
-
+// The whole of Today on a first visit (isFirstVisit). Only the next step has a button. Later, Today shows
+// one open step at a time in its next-step slot.
 export function SetupCard({ flags }: { flags: SetupFlags }) {
-  // Server render and first paint treat the card as hidden, so it never flashes before storage is read.
-  const hidden = useSyncExternalStore(subscribe, readHidden, () => true);
-  if (setupComplete(flags) || hidden) return null;
-
   const steps = setupSteps(flags);
   const doneCount = steps.filter((step) => step.done).length;
   const next = steps.find((step) => !step.done);
 
   return (
-    <section aria-labelledby="setup-title" className="card md:col-span-2 lg:col-span-3">
+    <section aria-labelledby="setup-title" className="card mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="section-title" id="setup-title">Get set up</h2>
         <p className="text-sm text-muted">{doneCount} of {steps.length} done</p>
@@ -66,18 +34,11 @@ export function SetupCard({ flags }: { flags: SetupFlags }) {
               <span className={step.done ? "text-muted line-through" : ""}>{step.title}</span>
               <span className="sr-only">{step.done ? "(done)" : "(not done yet)"}</span>
             </p>
-            {!step.done && (
-              <>
-                <p className="mt-1 text-sm text-muted">{step.detail}</p>
-                <Link className={`mt-3 ${step === next ? "btn-primary" : "btn-secondary"}`} href={step.href}>{step.action}</Link>
-              </>
-            )}
+            {!step.done && <p className="mt-1 text-sm text-muted">{step.detail}</p>}
+            {step === next && <Link className="btn-primary mt-3" href={step.href}>{step.action}</Link>}
           </li>
         ))}
       </ol>
-      <button className="mt-3 text-sm font-semibold text-muted underline hover:text-ink" onClick={() => setHidden(true)} type="button">
-        Hide these steps
-      </button>
     </section>
   );
 }

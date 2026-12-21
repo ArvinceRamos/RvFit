@@ -47,7 +47,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     question: "Can I delete my data?",
     lead: "Yes.",
     sentences: [
-      "Use Delete my account and data on your profile page. This removes your account and the data linked to it from the live database straight away.",
+      "Use Delete my account and data on the Me page. This removes your account and the data linked to it from the live database straight away.",
       "Our providers may keep backups for a limited time, so deleted data can stay in a backup until that backup expires.",
     ],
     link: { label: "Read the privacy policy", href: "/privacy" },

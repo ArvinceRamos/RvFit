@@ -15,3 +15,10 @@ export function pickRecentFoodIds(
   }
   return picked;
 }
+
+/** The grams of each food in the latest meal that has it, by food ID, the latest food first. meals must be sorted newest first. */
+export function lastFoodGrams(meals: readonly { meal_items: readonly { food_id: string; grams: number | string }[] }[]): Record<string, number> {
+  const grams: Record<string, number> = {};
+  for (const meal of meals) for (const item of meal.meal_items) grams[item.food_id] ??= Number(item.grams);
+  return grams;
+}

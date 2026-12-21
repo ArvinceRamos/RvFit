@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { isCalendarDate } from "@/lib/meal";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { clearWorkoutDraft, readWorkoutDraft, workoutDraftKey, writeWorkoutDraft, type WorkoutDraft } from "@/lib/workout-draft";
@@ -9,6 +9,7 @@ import { convertWeightText, maxSetsPerExercise, weightUnit, type LogSlot, type S
 import { isBarbellExercise, plateText } from "@/lib/workouts/plates";
 import { lastSessionSets, lastTimeText, progressionPrompt } from "@/lib/workouts/progression";
 import { DateStepper } from "~/components/date-stepper";
+import { Icon } from "~/components/icon";
 import { Screen } from "~/components/screen";
 import { Alert, Button, Chip, Field, Row, Segmented, Stack, TextLink, Tile, Txt } from "~/components/ui";
 import { clockNow } from "~/lib/clock";
@@ -116,6 +117,11 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
   }
   function updateSet(slotKey: string, index: number, changes: Partial<SetFields>) {
     updateEntry(slotKey, (entry) => ({ ...entry, sets: entry.sets.map((set, setIndex) => (setIndex === index ? { ...set, ...changes } : set)) }));
+  }
+
+  // The last set stays: leaving it empty already skips the exercise.
+  function removeSet(slotKey: string, index: number) {
+    updateEntry(slotKey, (entry) => ({ ...entry, sets: entry.sets.filter((_, setIndex) => setIndex !== index) }));
   }
 
   async function submit() {
@@ -228,6 +234,11 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
                     <Txt style={{ width: 48, paddingBottom: 12 }} variant="label">Set {index + 1}</Txt>
                     <Field accessibilityLabel={`Set ${index + 1} ${amountLabel.toLowerCase()}`} keyboardType="number-pad" label={amountLabel} labelHidden={index > 0} onChangeText={(amount) => updateSet(slot.slotKey, index, { amount })} style={{ flex: 1 }} value={set.amount} />
                     {choice.loaded ? <Field accessibilityLabel={`Set ${index + 1} weight${choice.perDumbbell ? " per dumbbell" : ""} (${weightUnit(units)})`} keyboardType="decimal-pad" label={`${choice.perDumbbell ? "Weight per dumbbell" : "Weight"} (${weightUnit(units)})`} labelHidden={index > 0} onChangeText={(weight) => updateSet(slot.slotKey, index, { weight })} style={{ flex: 1 }} value={set.weight} /> : null}
+                    {entry.sets.length > 1 ? (
+                      <Pressable accessibilityLabel={`Remove set ${index + 1}`} accessibilityRole="button" onPress={() => removeSet(slot.slotKey, index)} style={{ width: 44, height: 46, alignItems: "center", justifyContent: "center" }}>
+                        <Icon color={colors.muted} name="close" size={16} />
+                      </Pressable>
+                    ) : null}
                   </Row>
                   {plates ? <Txt tone="muted" variant="small">{plates}</Txt> : null}
                 </Stack>

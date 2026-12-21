@@ -40,6 +40,11 @@ export function workoutsPerWeek(
 
 export type KcalDay = { date: string; kcal: number; logged: boolean };
 
+/** The first of the 7 days, so callers load just enough. */
+export function sevenDayStart(today: string): string {
+  return addDays(today, -6);
+}
+
 // Eaten calories for each of the 7 days ending today, oldest first, for the Progress strip. Only meals ticked
 // as eaten count, like every other total. A day with no eaten meal is not logged (shown as a gap, not as 0 eaten).
 export function sevenDayKcal(meals: readonly { meal_date: string; eaten: boolean; kcal: number }[], today: string): KcalDay[] {

@@ -398,10 +398,10 @@ function SaveTargets({ state }: { state: AccountState }) {
     return (
       <section className="tile mt-8 p-5">
         <h2 className="text-lg font-bold">You already have saved targets</h2>
-        <p className="mt-2 text-sm text-muted">These new numbers are not saved. To change your target, recalculate it in Profile and targets.</p>
+        <p className="mt-2 text-sm text-muted">These new numbers are not saved. To change your target, recalculate it in Me.</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Link className="btn-primary" href="/profile">Go to Profile and targets</Link>
-          <Link className="btn-secondary" href="/dashboard">Back to Dashboard</Link>
+          <Link className="btn-primary" href="/profile">Go to Me</Link>
+          <Link className="btn-secondary" href="/dashboard">Back to Today</Link>
         </div>
       </section>
     );
@@ -453,7 +453,7 @@ function Results() {
         <h1 className="text-3xl font-bold">No target yet</h1>
         <p className="mt-3 text-muted">
           {account === "has-target" || account === "no-target"
-            ? "Nothing is waiting to be saved here. If you already saved your targets, find them on your Dashboard."
+            ? "Nothing is waiting to be saved here. If you already saved your targets, find them on Today."
             : "Start by choosing a target method."}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">

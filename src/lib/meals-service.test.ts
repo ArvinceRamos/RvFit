@@ -24,6 +24,25 @@ describe("meals service", () => {
     expect(db.callsTo("meals", "update")[0].args).toEqual([{ eaten: true }]);
   });
 
+  it("saveMeal takes the same meal sent again after a lost reply as saved, but not another meal", async () => {
+    const meal = { mealId: null, date: "2026-11-04", label: "Meal 1", eaten: true, items: [{ foodId, grams: 150 }] };
+    const taken = { ok: false, error: "Meal 1 is already used on that date. Choose another label." };
+    const saved = (minutesAgo: number, grams: string) => ({
+      data: { id: mealId, created_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(), meal_items: [{ food_id: foodId, grams }] },
+      error: null,
+    });
+    const clash = { data: null, error: { code: "23505", message: "duplicate" } };
+    db.onRpc("save_meal", clash, clash, clash);
+
+    db.onTable("meals", saved(1, "150.00"));
+    expect(await saveMeal(db.context, meal)).toEqual({ ok: true, mealId });
+    // The tick is set on it, in case only the first half got through.
+    expect(db.callsTo("meals", "update")).toHaveLength(1);
+
+    db.onTable("meals", { data: null, error: null }, saved(1, "90.00"));
+    expect(await saveMeal(db.context, meal)).toEqual(taken);
+  });
+
   it("copyMealToDate logs the meal again under the first free label", async () => {
     db.onTable("meals", { data: { meal_items: [{ food_id: foodId, grams: "120" }] }, error: null }, { data: [{ label: "Meal 1" }], error: null });
     db.onRpc("save_meal", { data: mealId, error: null });

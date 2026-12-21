@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { UNDERWEIGHT_LOSS_MESSAGE } from "@/lib/calc/calculate";
 import { calculationConfig } from "@/lib/calc/config";
-import type { CheckIn } from "@/lib/check-in";
+import { adjustReason, atFloorMessage, logFirstMessage, type CheckIn } from "@/lib/check-in";
 import { formatKcal, formatWeeklyRate } from "@/lib/remaining-format";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { Alert, Button, Card, FormError, Stack, TextLink, Tile, Txt } from "~/components/ui";
@@ -11,7 +11,7 @@ import { acceptCheckIn } from "~/services/profile";
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
-// Target check-in on Today, Progress and Me (web: src/components/check-in-card.tsx). It only suggests:
+// Target check-in on Progress and Me (web: src/components/check-in-card.tsx). It only suggests:
 // a new target is saved only when the user presses "Use … kcal", keeping the goal, pace and macro split.
 export function CheckInCard({ checkIn, units, onSaved }: { checkIn: CheckIn; units: PreferredUnits; onSaved?: () => void }) {
   const [savedKcal, setSavedKcal] = useState<number>();
@@ -50,7 +50,7 @@ export function CheckInCard({ checkIn, units, onSaved }: { checkIn: CheckIn; uni
   } else if (checkIn.status !== "no_goal") {
     const trend = (
       <Txt tone="muted" variant="small">
-        {`Over your last ${window_days} days, your weight trend is about `}
+        {`Over your last ${checkIn.windowDays} days, your weight trend is about `}
         <Txt variant="small" weight="semibold">{formatWeeklyRate(checkIn.observedKgPerWeek, units)}</Txt>
         {`. Your ${checkIn.expectedKgPerWeek === 0 ? "goal" : "pace"} aims for about `}
         <Txt variant="small" weight="semibold">{formatWeeklyRate(checkIn.expectedKgPerWeek, units)}</Txt>.
@@ -70,32 +70,39 @@ export function CheckInCard({ checkIn, units, onSaved }: { checkIn: CheckIn; uni
         <>
           {trend}
           <Alert tone="warn">{UNDERWEIGHT_LOSS_MESSAGE}</Alert>
-          <Txt tone="muted" variant="xs"><TextLink onPress={() => router.push("/me")}>Change your goal in Profile</TextLink></Txt>
+          <Txt tone="muted" variant="xs"><TextLink onPress={() => router.push("/me")}>Change your goal in Me</TextLink></Txt>
+        </>
+      );
+    } else if (checkIn.status === "log_first") {
+      body = (
+        <>
+          {trend}
+          <Alert tone="warn">{logFirstMessage(checkIn.loggedDays)}</Alert>
+          <Txt tone="muted" variant="xs"><TextLink onPress={() => router.push("/meal/new")}>Add a meal</TextLink></Txt>
         </>
       );
     } else if (checkIn.status === "at_floor") {
       body = (
         <>
           {trend}
-          <Alert tone="warn">{`Your target is already at the minimum of ${checkIn.floorKcal.toLocaleString("en-US")} kcal, so RvFit will not suggest eating less. A little more daily activity can help, or talk to a doctor or dietitian.`}</Alert>
+          <Alert tone="warn">{atFloorMessage(checkIn.floorKcal)}</Alert>
         </>
       );
     } else {
-      const sign = checkIn.changeKcal > 0 ? "+" : "−";
       const suggested = checkIn.suggestedKcal;
       body = (
         <>
           {trend}
           <Tile style={{ gap: 8, padding: 14 }}>
-            <Txt weight="semibold">{`Suggestion: about ${formatKcal(suggested)} a day (about ${sign}${Math.round(Math.abs(checkIn.changeKcal) / 10) * 10} kcal)`}</Txt>
+            <Txt weight="semibold">{`Suggestion: go from ${formatKcal(suggested - checkIn.changeKcal)} to ${formatKcal(suggested)} a day`}</Txt>
             <Txt tone="muted" variant="small">
-              {checkIn.changeKcal < 0 ? "A little less food should move your trend toward your plan." : "A little more food should slow things to a steadier pace."} Daily weight swings with water and food, so give any change 2–3 weeks before judging it.
+              {adjustReason(checkIn)} Daily weight swings with water and food, so give any change 2–3 weeks before judging it.
             </Txt>
             <Button loading={accept.pending} loadingText="Saving…" onPress={() => use(suggested)} size="sm">{`Use ${formatKcal(suggested)}`}</Button>
             <Txt tone="muted" variant="xs">Saves a new target. Your goal, pace and macro split stay the same.</Txt>
             <FormError message={accept.error} />
             <Txt tone="muted" variant="xs">
-              Prefer another number? <TextLink onPress={() => router.push("/me")}>Change your target in Profile</TextLink>.
+              Prefer another number? <TextLink onPress={() => router.push("/me")}>Change your target in Me</TextLink>.
             </Txt>
           </Tile>
         </>

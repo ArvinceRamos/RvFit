@@ -75,6 +75,8 @@ How the app uses the schedule:
 
 ## Rest-day calories (meal planner)
 
+> **Removed on 2026-12-22 (user decision, job UX-3).** The calorie target is now the same every day on every page, and `src/lib/calc/day-targets.ts` is gone. New users saw their number change after saving training days, and the rest-day number clashed with the check-in. The target changes only when the user edits it or accepts a check-in. The section below is kept as history. The suggested week (training and rest days) stays.
+
 - The saved target row never changes. The app never changes targets automatically (PLAN.md:361).
 - The planner spreads that target over the week:
 

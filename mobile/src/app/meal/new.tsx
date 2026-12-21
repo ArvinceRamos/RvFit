@@ -10,7 +10,7 @@ async function load() {
   return { ok: true as const, ...context };
 }
 
-// New meal (web: /meals/new).
+// Add food (web: /meals/new).
 export default function NewMeal() {
   const screen = useScreenData(["meals", "context"], load);
   if (screen.loading) return <LoadingView label="Loading foods…" />;
@@ -19,6 +19,7 @@ export default function NewMeal() {
     <MealBuilder
       foods={screen.data.foods}
       initial={{ mealId: null, date: "", label: "", eaten: null, items: [] }}
+      lastGrams={screen.data.lastGrams}
       recentFoodIds={screen.data.recentFoodIds}
       suggestionContext={screen.data.suggestionContext}
     />

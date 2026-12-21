@@ -37,7 +37,7 @@ export function AccountDraftSave() {
       } else if (result.status === "saved_target_exists") {
         // Shown once: the draft is cleared so this does not repeat on every visit.
         setMessage({
-          text: "Your account already had saved targets, so the numbers from this browser were not saved. To change your target, use",
+          text: "Your account already had saved targets, so the numbers from this browser were not saved. To change your target, go to",
           tone: "info",
           profileLink: true,
         });
@@ -54,7 +54,7 @@ export function AccountDraftSave() {
   return (
     <p className={`mt-5 rounded-lg p-3 text-sm ${style}`} role={message.tone === "error" ? "alert" : "status"}>
       {message.text}
-      {message.profileLink && <> <Link className="font-semibold underline" href="/profile">Profile and targets</Link>.</>}
+      {message.profileLink && <> <Link className="font-semibold underline" href="/profile">Me</Link>.</>}
     </p>
   );
 }

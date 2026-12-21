@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { acceptCheckIn, checkInChangedErrors, checkInSignInError, type AcceptCheckInResult } from "@/lib/check-in-service";
 import { profileSignInErrors, saveProfileAndTarget } from "@/lib/profile-service";
+import { requestClock } from "@/lib/request-clock";
 import type { ServiceResult } from "@/lib/service-context";
 import { getServiceContext } from "@/lib/supabase/auth";
 
@@ -22,7 +23,8 @@ export async function saveProfileAndTargetAction(raw: unknown): Promise<SaveProf
 export async function acceptCheckInAction(shownKcal: unknown): Promise<AcceptCheckInResult> {
   const context = await getServiceContext();
   if (!context) return { ok: false, error: checkInSignInError };
-  const result = await acceptCheckIn(context, shownKcal, checkInChangedErrors.web);
+  const { today } = await requestClock();
+  const result = await acceptCheckIn({ ...context, today }, shownKcal, checkInChangedErrors.web);
   if (result.ok) refresh();
   return result;
 }

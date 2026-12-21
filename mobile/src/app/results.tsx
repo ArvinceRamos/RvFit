@@ -163,8 +163,8 @@ function SaveTargets({ state }: { state: AccountState }) {
       <Card>
         <Stack gap={10}>
           <Txt variant="h2">You already have saved targets</Txt>
-          <Txt tone="muted" variant="small">These new numbers are not saved. To change your target, recalculate it in Me (Profile and targets).</Txt>
-          <Button full onPress={() => router.replace("/me")}>Go to Profile and targets</Button>
+          <Txt tone="muted" variant="small">These new numbers are not saved. To change your target, recalculate it in Me.</Txt>
+          <Button full onPress={() => router.replace("/me")}>Go to Me</Button>
           <Button full onPress={() => router.replace("/today")} variant="secondary">Back to Today</Button>
         </Stack>
       </Card>

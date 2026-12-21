@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Icon } from "~/components/icon";
 import { Txt } from "~/components/ui";
@@ -8,8 +8,8 @@ import { setMealEaten } from "~/services/meals";
 import { useTheme } from "~/theme/theme";
 
 // "I ate this" for a saved meal (web: MealEatenToggle). Future days cannot be ticked. The tick shows
-// at once and is undone with a message if the save fails.
-export function MealEatenToggle({ mealId, label, eaten, future }: { mealId: string; label: string; eaten: boolean; future: boolean }) {
+// at once and is undone with a message if the save fails. The whole row, with the children, is the tap target.
+export function MealEatenToggle({ mealId, label, eaten, future, children }: { mealId: string; label: string; eaten: boolean; future: boolean; children: ReactNode }) {
   const { colors } = useTheme();
   const [checked, setChecked] = useState(eaten);
   const [busy, setBusy] = useState(false);
@@ -39,16 +39,17 @@ export function MealEatenToggle({ mealId, label, eaten, future }: { mealId: stri
   }
 
   return (
-    <View style={{ gap: 2 }}>
+    <View style={{ gap: 2, flex: 1 }}>
       <Pressable
         accessibilityHint={future ? "You can tick this on the day." : undefined}
         accessibilityLabel={`Ate ${label}`}
         accessibilityRole="checkbox"
         accessibilityState={{ checked, disabled: busy || future }}
         disabled={busy || future}
-        hitSlop={10}
         onPress={toggle}
-        style={{
+        style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}
+      >
+        <View style={{
           width: 26,
           height: 26,
           borderRadius: 7,
@@ -58,9 +59,10 @@ export function MealEatenToggle({ mealId, label, eaten, future }: { mealId: stri
           alignItems: "center",
           justifyContent: "center",
           opacity: busy || future ? 0.5 : 1,
-        }}
-      >
-        {checked ? <Icon color={colors.onAccent} name="check" size={16} strokeWidth={3} /> : null}
+        }}>
+          {checked ? <Icon color={colors.onAccent} name="check" size={16} strokeWidth={3} /> : null}
+        </View>
+        {children}
       </Pressable>
       {error ? <Txt tone="danger" variant="xs">{error}</Txt> : null}
     </View>

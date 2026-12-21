@@ -1,7 +1,8 @@
 import type { DefaultMacros } from "@/lib/calc/calculate";
-import type { FormulaBranch } from "@/lib/calc/config";
+import { calculationConfig, type FormulaBranch } from "@/lib/calc/config";
 import { checkInHistoryDays, targetCheckIn, type CheckIn, type CheckInGoal, type CheckInPace } from "@/lib/check-in";
 import type { createClient } from "@/lib/supabase/server";
+import { addDays } from "@/lib/week";
 import type { PreferredUnits } from "@/lib/weigh-in";
 
 // Loads the target check-in for Profile, Progress, the Dashboard and the accept action, so all four
@@ -21,9 +22,10 @@ export type CheckInData = {
 };
 
 // Null when there is no saved target yet. "error" when something could not be read.
-export async function loadCheckInData(supabase: Client, now: number): Promise<CheckInData | null | "error"> {
+// today is the user's calendar date: only finished days count as logged.
+export async function loadCheckInData(supabase: Client, now: number, today: string): Promise<CheckInData | null | "error"> {
   const since = new Date(now - checkInHistoryDays * 24 * 60 * 60 * 1000).toISOString();
-  const [profile, targets, weighIns] = await Promise.all([
+  const [profile, targets, weighIns, eatenMeals] = await Promise.all([
     supabase.from("profiles").select("sex_formula_branch, preferred_units, height_cm").maybeSingle(),
     supabase
       .from("calorie_targets")
@@ -31,8 +33,14 @@ export async function loadCheckInData(supabase: Client, now: number): Promise<Ch
       .order("created_at", { ascending: false })
       .limit(recentTargets),
     supabase.from("body_logs").select("weight_kg, logged_at").not("weight_kg", "is", null).gte("logged_at", since),
+    supabase
+      .from("meals")
+      .select("meal_date")
+      .eq("eaten", true)
+      .gte("meal_date", addDays(today, -calculationConfig.check_in.log_window_days))
+      .lt("meal_date", today),
   ]);
-  if (profile.error || targets.error || weighIns.error) return "error";
+  if (profile.error || targets.error || weighIns.error || eatenMeals.error) return "error";
   const row = targets.data?.[0];
   if (!row) return null;
 
@@ -51,6 +59,7 @@ export async function loadCheckInData(supabase: Client, now: number): Promise<Ch
       branch,
       heightCm: profile.data?.height_cm == null ? null : Number(profile.data.height_cm),
       weighIns: (weighIns.data ?? []).map((item) => ({ time: new Date(item.logged_at as string).getTime(), kg: Number(item.weight_kg) })),
+      loggedDays: new Set((eatenMeals.data ?? []).map((meal) => meal.meal_date)).size,
       now,
     }),
     units: profile.data?.preferred_units === "imperial" ? "imperial" : "metric",

@@ -30,6 +30,27 @@ async function fillDuration(page: Page, value: string): Promise<void> {
   }).toPass();
 }
 
+// Meal details open only once the form is running in the browser, so the date is filled in a live form.
+async function fillMealDate(page: Page, date: string): Promise<void> {
+  await expect(async () => {
+    await page.getByRole("button", { name: "Change meal details" }).click({ timeout: 1000 });
+    await expect(page.getByLabel("Date")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.getByLabel("Date").fill(date);
+}
+
+// The shared user's current target, as the pages show it ("2,000"). Other tests may have saved a new one.
+async function savedTarget(): Promise<string> {
+  const { data } = await adminClient()
+    .from("calorie_targets")
+    .select("target_kcal")
+    .eq("user_id", readTestUser().id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .single();
+  return Number(data!.target_kcal).toLocaleString("en-US");
+}
+
 const publicPages = ["/", "/login", "/signup", "/forgot-password", "/start", "/calculate", "/manual", "/privacy", "/terms", "/glossary"];
 const signedInPages = ["/dashboard", "/week", "/meals", "/meals/new", "/foods", "/workouts", "/progress", "/profile", "/preferences", "/account"];
 
@@ -279,7 +300,7 @@ test.describe("signed in", () => {
     const savedDay = async () =>
       (await admin.from("daily_activity").select("steps, sleep_minutes").eq("user_id", user.id).eq("on_date", today)).data;
 
-    await open(page, "/dashboard");
+    await open(page, "/progress");
     const stepsForm = page.getByRole("form", { name: "Steps today" });
     const sleepForm = page.getByRole("form", { name: "Sleep last night" });
     await stepsForm.getByLabel("Steps today").fill("8500");
@@ -323,8 +344,8 @@ test.describe("signed in", () => {
     const part = (name: string) => card.locator("div.tile", { has: page.getByText(name, { exact: true }) }).locator("dd");
 
     // The e2e user has a manual target and no height, age or sex.
-    await open(page, "/dashboard");
-    await expect(part("Resting").getByRole("link", { name: "Add your details in Profile" })).toHaveAttribute("href", "/profile");
+    await open(page, "/progress");
+    await expect(part("Resting").getByRole("link", { name: "Add your details in Me" })).toHaveAttribute("href", "/profile");
     await expect(part("Steps")).toHaveText(`${stepsKcal} kcal`);
     await expect(card.getByText(/by end of day/)).toHaveCount(0);
     await expect(card.getByText("Burned calories are rough estimates. They do not change your calorie target.")).toBeVisible();
@@ -395,7 +416,7 @@ test.describe("signed in", () => {
     }
   });
 
-  test("Other activity is added on Today, counts in Burned today, and is deleted after a Yes", async ({ page }) => {
+  test("Other activity is added on Progress, counts in Burned today, and is deleted after a Yes", async ({ page }) => {
     const user = readTestUser();
     const admin = adminClient();
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
@@ -415,7 +436,7 @@ test.describe("signed in", () => {
     const list = card.getByRole("list");
 
     try {
-      await open(page, "/dashboard");
+      await open(page, "/progress");
       await expect(tile).toHaveText("0 kcal");
       await expect(card.getByText("No activity added today.")).toBeVisible();
       // Walking is not an option: steps count it.
@@ -478,8 +499,7 @@ test.describe("signed in", () => {
       await expect(dayLine(stepsCard, 0)).toContainText("—");
       await expect(dayLine(stepsCard, 6)).toContainText("—");
 
-      // Today's numbers come from the Today form.
-      await open(page, "/dashboard");
+      // Today's numbers come from the Steps and sleep form further down.
       const stepsForm = page.getByRole("form", { name: "Steps today" });
       const sleepForm = page.getByRole("form", { name: "Sleep last night" });
       await stepsForm.getByLabel("Steps today").fill("9000");
@@ -517,6 +537,403 @@ test.describe("signed in", () => {
       await expectNoAxeViolations(page);
     } finally {
       await clean();
+    }
+  });
+
+  test("a meal whose reply was lost is saved once, and planned meals come off what is left", async ({ page }) => {
+    const user = readTestUser();
+    const admin = adminClient();
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(Date.now() + 3 * 86_400_000));
+    const saved = async () => (await admin.from("meals").select("label").eq("user_id", user.id).eq("meal_date", date)).data;
+    await admin.from("meals").delete().eq("user_id", user.id).eq("meal_date", date);
+    const target = await savedTarget();
+    try {
+      await open(page, "/meals/new");
+      await fillMealDate(page, date);
+      await expect(page.getByRole("heading", { name: "Left for the day" })).toBeVisible();
+      await expect(page.getByText(`${target} kcal left`)).toBeVisible();
+
+      await page.getByLabel("Add a food").fill("Rice, white, long-grain, cooked");
+      await page.getByRole("option", { name: /^Rice, white, long-grain, cooked/ }).click();
+      await page.getByLabel("Amount").fill("200");
+      await page.getByRole("combobox", { name: "Meal", exact: true }).selectOption("Meal 2");
+
+      // The first save reaches the server, but its reply is dropped.
+      let dropped = false;
+      await page.route("**/meals/new**", async (route) => {
+        if (route.request().method() !== "POST" || dropped || !route.request().postData()?.includes("foodId")) return route.continue();
+        dropped = true;
+        await route.fetch();
+        await route.abort("internetdisconnected");
+      });
+      await page.getByRole("button", { name: "Save meal" }).click();
+      await expect(page.getByText("Could not reach RvFit")).toBeVisible();
+      await expect(page.getByLabel("Amount")).toHaveValue("200");
+      expect(await saved()).toEqual([{ label: "Meal 2" }]);
+
+      // The meal is still there after a reload, and saving it again does not add a second one.
+      await page.reload();
+      await expect(page.getByText("Restored your unsaved meal.")).toBeVisible();
+      await expect(page.getByLabel("Amount")).toHaveValue("200");
+      await page.getByRole("button", { name: "Save meal" }).click();
+      await expect(page.getByText("Meal saved.")).toBeVisible();
+      await expect(page).toHaveURL(/\/meals\?saved=meal&view=upcoming/);
+      expect(await saved()).toEqual([{ label: "Meal 2" }]);
+
+      // The planned meal (260 kcal) is taken off for the next one, and its label is not offered.
+      await open(page, "/meals/new");
+      await expect(page.getByText("Restored your unsaved meal.")).toHaveCount(0);
+      await fillMealDate(page, date);
+      await expect(page.getByText(/^Meal 1 · .+ · Planned$/)).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Left after planned meals" })).toBeVisible();
+      await expect(page.getByText(`${target} kcal left`)).toHaveCount(0);
+    } finally {
+      await admin.from("meals").delete().eq("user_id", user.id).eq("meal_date", date);
+    }
+  });
+
+  test("a food eaten before is logged in three taps, and a suggestion adds itself", async ({ page }) => {
+    // Its own account, so the recent foods and the free meal are known.
+    const admin = adminClient();
+    const { email, password } = newTestUser();
+    const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    expect(error).toBeNull();
+    const userId = created.user!.id;
+    const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(Date.now() + offset * 86_400_000));
+    try {
+      const { data: rice } = await admin.from("foods").select("id").eq("name", "Rice, white, long-grain, cooked").single();
+      expect((await admin.from("calorie_targets").insert({
+        user_id: userId, guest_draft_id: randomUUID(), source: "manual", target_kcal: 2000, protein_g: 120, carbs_g: 230, fat_g: 67, fiber_g: 28,
+        floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 75 },
+      })).error).toBeNull();
+      const { data: meals, error: mealsError } = await admin.from("meals").insert([
+        { user_id: userId, meal_date: day(-1), label: "Meal 1", eaten: true },
+        { user_id: userId, meal_date: day(0), label: "Meal 1", eaten: true },
+      ]).select("id, meal_date");
+      expect(mealsError).toBeNull();
+      expect((await admin.from("meal_items").insert(meals!.map((meal) => ({ meal_id: meal.id, food_id: rice!.id, grams: 180 })))).error).toBeNull();
+
+      await page.context().clearCookies();
+      await open(page, "/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      // 1: Add food. 2: the recent food, with its last amount. 3: Save. Meal 1 is used, so it is Meal 2.
+      await open(page, "/meals");
+      await page.getByRole("link", { name: "Add food" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Add food" })).toBeVisible();
+      await expect(page.locator("main .btn-primary")).toHaveCount(1);
+      await expect(page.getByText("Meal 2 · Today · Eaten")).toBeVisible();
+      await page.getByRole("button", { name: "Add Rice, white, long-grain, cooked, 180 g" }).click();
+      await expect(page.getByLabel("Amount")).toHaveValue("180");
+      await expectNoAxeViolations(page);
+      await page.getByRole("button", { name: "Save meal" }).click();
+      await expect(page.getByText("Meal saved.")).toBeVisible();
+      const { data: saved } = await admin.from("meals").select("eaten, meal_items(food_id, grams)").eq("user_id", userId).eq("meal_date", day(0)).eq("label", "Meal 2").single();
+      expect(saved).toEqual({ eaten: true, meal_items: [{ food_id: rice!.id, grams: 180 }] });
+
+      // A suggestion adds itself with a blank amount, ready to type.
+      await page.getByRole("link", { name: "Add food" }).click();
+      const show = page.getByRole("button", { name: "Show suggestions" });
+      await expect(page.getByRole("heading", { name: "Suggested foods" })).toBeVisible();
+      if (await show.isVisible()) await show.click();
+      const suggestion = page.locator("aside").getByRole("button", { name: /^Add / }).first();
+      const name = (await suggestion.getAttribute("aria-label"))!;
+      await suggestion.click();
+      await expect(page.getByLabel("Amount")).toBeFocused();
+      await expect(page.getByLabel("Amount")).toHaveValue("");
+      await expect(page.locator("aside").getByRole("button", { name, exact: true })).toHaveCount(0);
+
+      // Logging out clears the unsaved meal from the browser.
+      await expect.poll(() => page.evaluate(() => window.localStorage.getItem("rvfit-meal-drafts"))).not.toBeNull();
+      await open(page, "/profile");
+      // A click before the page is live does nothing, so it is tried again.
+      await expect(async () => {
+        await page.getByRole("button", { name: "Log out" }).first().click({ timeout: 1000 });
+        await expect(page).toHaveURL(/\/login/, { timeout: 3000 });
+      }).toPass();
+      expect(await page.evaluate(() => window.localStorage.getItem("rvfit-meal-drafts"))).toBeNull();
+    } finally {
+      await admin.auth.admin.deleteUser(userId);
+    }
+  });
+
+  test("Train opens only the next workout, and the log keeps Save on screen and lets a set be removed", async ({ page }) => {
+    const user = readTestUser();
+    const admin = adminClient();
+    // Other tests log workouts for this user too, so only this test's own one is deleted.
+    const logs = async () => (await admin.from("workout_logs").select("id").eq("user_id", user.id)).data ?? [];
+    const before = new Set((await logs()).map((row) => row.id));
+    try {
+      await open(page, "/workouts");
+      // One main button at most: none on a rest day, when the workout can wait.
+      expect(await page.locator("main .btn-primary").count()).toBeLessThanOrEqual(1);
+      const links = page.locator('a[href^="/workouts/log/new?day="]');
+      await expect(links.filter({ visible: true })).toHaveCount(1);
+      const folded = page.locator("main details", { has: page.locator('a[href^="/workouts/log/new?day="]') });
+      expect(await folded.count()).toBeGreaterThan(0);
+      await folded.first().locator("summary").first().click();
+      await expect(links.filter({ visible: true })).toHaveCount(2);
+      await expectNoAxeViolations(page);
+
+      await links.first().click();
+      const save = page.getByRole("button", { name: "Save workout" });
+      await expect(save).toBeInViewport({ ratio: 1 });
+      await fillDuration(page, "30");
+      const exercise = page.locator("form section").first();
+      const reps = exercise.getByRole("textbox", { name: /^Set \d+ (reps|seconds)$/ });
+      const planned = await reps.count();
+      for (let index = 0; index < planned; index++) await reps.nth(index).fill(String(10 + index));
+      const weights = exercise.getByRole("textbox", { name: /^Set \d+ weight/ });
+      for (let index = 0; index < (await weights.count()); index++) await weights.nth(index).fill("20");
+
+      // Removing the first set keeps the others in order.
+      await exercise.getByRole("button", { name: "Remove set 1", exact: true }).click();
+      await expect(reps).toHaveCount(planned - 1);
+      await expect(reps.first()).toHaveValue("11");
+      await expectNoAxeViolations(page);
+
+      // Down to one set, there is nothing left to remove.
+      for (let left = planned - 1; left > 1; left--) await exercise.getByRole("button", { name: "Remove set 2", exact: true }).click();
+      await expect(exercise.getByRole("button", { name: /^Remove set/ })).toHaveCount(0);
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+      await expect(save).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await save.click();
+      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      const created = (await logs()).find((row) => !before.has(row.id));
+      const { data: sets } = await admin.from("workout_log_sets").select("reps, seconds").eq("workout_log_id", created!.id);
+      expect(sets).toHaveLength(1);
+      expect(sets![0].reps ?? sets![0].seconds).toBe(11);
+    } finally {
+      for (const row of await logs()) if (!before.has(row.id)) await admin.from("workout_logs").delete().eq("id", row.id);
+    }
+  });
+
+  test("everyday foods are found, a near miss shows the closest foods, and the planner offers staples", async ({ page }) => {
+    await open(page, "/meals/new");
+    const search = page.getByLabel("Add a food");
+    const options = page.getByRole("option");
+    for (const [text, food] of [["milk", "Milk, whole"], ["sugar", "Sugar, white"], ["cheese", "Cheese, cheddar"], ["bread", "Bread, white"], ["white rice", "Rice, white, long-grain, cooked"], ["chiken", "Chicken breast, roasted"]]) {
+      // Typing before the form is live is lost, so it is tried again.
+      await expect(async () => {
+        await search.fill("");
+        await search.fill(text);
+        await expect(options.filter({ hasText: food })).toHaveCount(1, { timeout: 1000 });
+      }).toPass();
+    }
+    await expect(page.getByText("Closest foods")).toBeVisible();
+    await options.first().click();
+    await expect(page.getByRole("heading", { name: "In this meal" })).toBeVisible();
+
+    await open(page, "/meals/plan");
+    await expect(page.getByText("Quick picks:")).toHaveCount(3);
+    await page.getByRole("button", { name: "+ Olive oil" }).click();
+    await expect(page.getByRole("button", { name: "Remove Olive oil" })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test("no form stays on Saving when the connection drops", async ({ page }) => {
+    const message = page.getByText("Could not reach RvFit");
+    // Every save is stopped before it leaves the browser.
+    const offline = () => page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort("internetdisconnected") : route.continue()));
+    const press = async (name: string) => {
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(message).toBeVisible();
+      await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
+    };
+
+    await open(page, "/progress");
+    await offline();
+    await page.getByLabel(/^Weight \(kg\)/).fill("76");
+    await press("Save weigh-in");
+    await expect(page.getByLabel(/^Weight \(kg\)/)).toHaveValue("76");
+
+    await open(page, "/preferences");
+    await press("Save preferences");
+
+    await open(page, "/profile");
+    await page.getByLabel("Name (optional)").fill("Sam");
+    await press("Save name");
+    await open(page, "/profile");
+    await page.getByRole("button", { name: "Recalculate" }).click();
+    await press("Save new target");
+    await open(page, "/profile");
+    await page.getByRole("button", { name: "Delete my account and data" }).click();
+    await press("Delete everything");
+
+    await open(page, "/workouts");
+    await page.getByText("Swap", { exact: true }).first().click();
+    const choice = page.locator("details[open] li button").first();
+    await choice.click();
+    await expect(message).toBeVisible();
+    await expect(choice).toBeEnabled();
+  });
+
+  test("the calorie target is the same on every page and every day", async ({ page }) => {
+    // The test user trains 3 days a week, which used to change the target by weekday.
+    const target = await savedTarget();
+    await open(page, "/dashboard");
+    await expect(page.getByText(`of ${target} kcal`, { exact: true })).toBeVisible();
+    await open(page, "/meals");
+    await expect(page.getByText(`of ${target} kcal`, { exact: true })).toBeVisible();
+    await open(page, "/progress");
+    await expect(page.getByText(`${target} kcal`, { exact: true })).toBeVisible();
+    await open(page, "/profile");
+    await expect(page.getByText(`${target} kcal`, { exact: true })).toBeVisible();
+  });
+
+  test("Today is short, has one main button, and a tap on the row ticks a meal", async ({ page }) => {
+    const user = readTestUser();
+    const admin = adminClient();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const { data: food } = await admin.from("foods").select("id").limit(1).single();
+    // A normal day: three meals, one eaten. Labels are free text, so these never clash with other tests.
+    const { data: meals, error } = await admin.from("meals").insert([
+      { user_id: user.id, meal_date: today, label: "Today test 1", eaten: true },
+      { user_id: user.id, meal_date: today, label: "Today test 2", eaten: false },
+      { user_id: user.id, meal_date: today, label: "Today test 3", eaten: false },
+    ]).select("id, label");
+    expect(error).toBeNull();
+    try {
+      const { error: itemsError } = await admin.from("meal_items").insert(meals!.map((meal) => ({ meal_id: meal.id, food_id: food!.id, grams: 100 })));
+      expect(itemsError).toBeNull();
+      const phone = (page.viewportSize()?.width ?? 0) < 768;
+      if (phone) await page.setViewportSize({ width: 390, height: 844 });
+      await open(page, "/dashboard");
+      await expect(page.locator("main .btn-primary")).toHaveCount(1);
+      await expect(page.getByRole("link", { name: "Add food" })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("link", { name: "This week" })).toHaveAttribute("href", "/week");
+      if (phone) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(844 * 1.5);
+
+      // The meal's name is part of the tap target, not only the box.
+      const box = page.getByRole("checkbox", { name: "Ate Today test 2" });
+      await page.getByText("Today test 2", { exact: true }).click();
+      await expect(box).toBeChecked();
+      const id = meals!.find((meal) => meal.label === "Today test 2")!.id;
+      await expect.poll(async () => (await admin.from("meals").select("eaten").eq("id", id).single()).data?.eaten).toBe(true);
+    } finally {
+      await admin.from("meals").delete().in("id", (meals ?? []).map((meal) => meal.id));
+    }
+  });
+
+  test("Food has one main button, Plan meals sits under Upcoming, and meal rows are easy to tap", async ({ page }) => {
+    const user = readTestUser();
+    const admin = adminClient();
+    const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(Date.now() + offset * 86_400_000));
+    const { data: food } = await admin.from("foods").select("id").limit(1).single();
+    const { data: meals, error } = await admin.from("meals").insert([
+      { user_id: user.id, meal_date: day(0), label: "Food test today", eaten: false },
+      { user_id: user.id, meal_date: day(1), label: "Food test tomorrow", eaten: false },
+      { user_id: user.id, meal_date: day(-1), label: "Food test yesterday", eaten: true },
+    ]).select("id, label");
+    expect(error).toBeNull();
+    const row = (label: string) => page.locator("details li", { has: page.getByRole("checkbox", { name: `Ate ${label}` }) });
+    try {
+      expect((await admin.from("meal_items").insert(meals!.map((meal) => ({ meal_id: meal.id, food_id: food!.id, grams: 100 })))).error).toBeNull();
+
+      await open(page, "/meals");
+      await expect(page.locator("main .btn-primary")).toHaveCount(1);
+      await expect(page.getByRole("link", { name: "Add food" })).toHaveAttribute("href", "/meals/new");
+      await expect(page.getByRole("link", { name: "Plan meals" })).toHaveCount(0);
+      const today = row("Food test today");
+      for (const target of [today.locator("label"), today.getByRole("link", { name: "Edit Food test today" }), today.getByRole("button", { name: "Delete" })]) {
+        const box = await target.boundingBox();
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+      }
+      await today.getByText("Food test today", { exact: true }).click();
+      await expect(today.getByRole("checkbox")).toBeChecked();
+      const id = meals!.find((meal) => meal.label === "Food test today")!.id;
+      await expect.poll(async () => (await admin.from("meals").select("eaten").eq("id", id).single()).data?.eaten).toBe(true);
+
+      await page.getByRole("link", { name: "Upcoming" }).click();
+      await expect(page.getByRole("link", { name: "Plan meals" })).toHaveAttribute("href", "/meals/plan");
+      await expect(page.locator("main .btn-primary")).toHaveCount(1);
+      await page.locator("summary").first().click();
+      await expect(row("Food test tomorrow").getByRole("checkbox")).toBeDisabled();
+      await expectNoAxeViolations(page);
+
+      await page.getByRole("link", { name: "History" }).click();
+      await expect(page.getByRole("link", { name: "History" })).toHaveAttribute("aria-current", "page");
+      await page.locator("summary").first().click();
+      const copy = row("Food test yesterday").getByRole("button", { name: "Log again today" });
+      expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally {
+      await admin.from("meals").delete().in("id", (meals ?? []).map((meal) => meal.id));
+    }
+  });
+
+  test("a plateau is one question on Today: Not now hides it, Yes saves the target", async ({ page }) => {
+    // Its own account, because it needs a goal, an older target and three flat weeks.
+    const admin = adminClient();
+    const { email, password } = newTestUser();
+    const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    const user_id = created.user!.id;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const targets = async () => (await admin.from("calorie_targets").select("target_kcal").eq("user_id", user_id).order("created_at", { ascending: false })).data ?? [];
+    try {
+      await page.context().clearCookies();
+      await open(page, "/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      // A first visit shows only the setup steps, with one button.
+      await expect(page.getByRole("heading", { name: "Get set up" })).toBeVisible();
+      await expect(page.locator("main section")).toHaveCount(1);
+      await expect(page.locator("main .btn-primary")).toHaveCount(1);
+      await expect(page.getByRole("link", { name: "Add food" })).toHaveCount(0);
+
+      const saves = await Promise.all([
+        admin.from("profiles").upsert({ user_id, preferred_units: "metric", height_cm: 175, age_years: 30, sex_formula_branch: "male", adult_confirmed_at: daysAgo(60) }, { onConflict: "user_id" }),
+        admin.from("user_preferences").insert({ user_id, experience: "beginner", equipment: "gym", training_days: 3 }),
+        admin.from("calorie_targets").insert({
+          user_id, guest_draft_id: randomUUID(), source: "calculated", target_kcal: 2100, goal: "lose", pace: "steady", protein_g: 140, carbs_g: 220, fat_g: 70, fiber_g: 29,
+          formula_branch: "male", floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 80 },
+        }),
+        admin.from("body_logs").insert(Array.from({ length: 21 }, (_, day) => ({ user_id, logged_at: daysAgo(day + 0.5), weight_kg: 80 + (day % 2) * 0.1 }))),
+        admin.from("meals").insert(Array.from({ length: 12 }, (_, day) => ({
+          user_id, label: "Lunch", eaten: true, meal_date: new Date(Date.parse(`${today}T00:00:00Z`) - (day + 1) * 86_400_000).toISOString().slice(0, 10),
+        }))),
+      ]);
+      expect(saves.map((save) => save.error)).toEqual(saves.map(() => null));
+      // The database stamps a new target with the current time, so it is made older afterwards.
+      expect((await admin.from("calorie_targets").update({ created_at: daysAgo(50) }).eq("user_id", user_id)).error).toBeNull();
+
+      await open(page, "/dashboard");
+      const card = page.getByRole("region", { name: "Next step" });
+      await expect(card.getByText("Your weight has been steady for 3 weeks. Want to try 1,900 kcal?", { exact: true })).toBeVisible();
+      await expect(page.locator("main .btn-primary")).toHaveCount(1);
+      await expectNoAxeViolations(page);
+      await card.getByRole("button", { name: "Not now" }).click();
+      await expect(card).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Meals" })).toBeVisible();
+      await expect(card).toHaveCount(0);
+      expect(await targets()).toHaveLength(1);
+
+      // It comes back once the choice on this device is gone. Offline, Yes says so and changes nothing.
+      await page.evaluate(() => window.localStorage.removeItem("rvfit-not-now"));
+      await page.reload();
+      await page.context().setOffline(true);
+      await card.getByRole("button", { name: "Yes" }).click();
+      await expect(card.getByRole("alert")).toBeVisible();
+      await page.context().setOffline(false);
+      expect(await targets()).toHaveLength(1);
+      await card.getByRole("button", { name: "Yes" }).click();
+      await expect(card.getByText("New target saved: 1,900 kcal a day.")).toBeVisible();
+      await expect(page.getByText("of 1,900 kcal", { exact: true })).toBeVisible();
+      expect((await targets()).map((row) => Number(row.target_kcal))).toEqual([1900, 2100]);
+    } finally {
+      await page.context().setOffline(false);
+      await admin.auth.admin.deleteUser(user_id);
     }
   });
 

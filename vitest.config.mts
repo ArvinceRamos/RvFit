@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     // The Expo app runs its own tests (mobile/vitest.config.mts).
-    exclude: ["**/node_modules/**", "mobile/**"],
+    // .claude can hold copies of the repo (git worktrees) with their own tests.
+    exclude: ["**/node_modules/**", "mobile/**", ".claude/**"],
   },
 });

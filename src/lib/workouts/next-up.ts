@@ -1,4 +1,6 @@
-// "Next up" on the Dashboard: the first plan day not yet logged this week.
+import { isoWeekday, trainingWeekdays, weekdayNames } from "@/lib/workouts/schedule";
+
+// "Next up" on Today: the first plan day not yet logged this week.
 // The plan's days repeat to fill the week (for example A, B, A, B for four days on a two-day split),
 // and each log this week uses up one matching day in that order.
 
@@ -27,4 +29,19 @@ export function nextWorkout(
   if (nextIndex === -1) return { status: "done", done, planned: trainingDays };
   const next = sequence[nextIndex];
   return { status: "next", dayKey: next.key, dayName: next.name, done, planned: trainingDays };
+}
+
+/**
+ * When today is a rest day in the suggested week, the weekday of the next training day ("Wednesday").
+ * Null on a training day, and when a workout was missed earlier this week: then today is a fine day to catch up,
+ * so the page keeps offering the workout. Also null when nothing is left to do this week.
+ */
+export function restUntil(nextUp: NextUp | null, today: string): string | null {
+  if (nextUp?.status !== "next") return null;
+  const weekday = isoWeekday(today);
+  const training = trainingWeekdays(nextUp.planned);
+  if (training.includes(weekday)) return null;
+  const nextDay = training.find((day) => day > weekday);
+  const missed = training.filter((day) => day < weekday).length > nextUp.done;
+  return nextDay && !missed ? weekdayNames[nextDay - 1] : null;
 }

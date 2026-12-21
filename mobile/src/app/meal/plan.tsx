@@ -2,13 +2,13 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { calculationConfig, type PortionClass } from "@/lib/calc/config";
-import { dayTypeLabel, restDayNote } from "@/lib/calc/day-targets";
 import { isCalendarDate, type MealTotals } from "@/lib/meal";
 import { loadMealContext } from "@/lib/meal-context";
 import type { BuilderFood } from "@/lib/meal-foods";
 import { buildMealPlan, plannerGroups, type LoggedDay, type PlannedDay, type PlannedItem, type PlannerGroup, type Rotation } from "@/lib/meal-planner";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
-import { isExcluded, suggestFoodsByRole, type DailyTargets, type Exclusions } from "@/lib/suggestions";
+import { plannerQuickPicks } from "@/lib/planner-picks";
+import { isExcluded, type DailyTargets, type Exclusions } from "@/lib/suggestions";
 import { DateStepper } from "~/components/date-stepper";
 import { FoodPicker } from "~/components/food-picker";
 import { Icon } from "~/components/icon";
@@ -53,8 +53,8 @@ function describeTotals(totals: MealTotals): string {
 }
 
 async function load() {
-  const { foods, suggestionContext } = await loadMealContext(sharedClient);
-  return { ok: true as const, foods, context: suggestionContext };
+  const { foods, suggestionContext, lastGrams } = await loadMealContext(sharedClient, { recentFoods: true });
+  return { ok: true as const, foods, context: suggestionContext, recentFoodIds: Object.keys(lastGrams) };
 }
 
 // Plan meals (web: /meals/plan).
@@ -62,7 +62,7 @@ export default function MealPlan() {
   const screen = useScreenData(["meals", "planner"], load);
   if (screen.loading) return <LoadingView label="Loading foods…" />;
   if (!screen.data) return <ErrorView message={screen.error ?? "Your foods could not be loaded."} offline={screen.offline} onRetry={screen.retry} />;
-  const { foods, context } = screen.data;
+  const { foods, context, recentFoodIds } = screen.data;
 
   const intro = <Txt tone="muted" variant="small">Pick the foods you have. The plan fits your saved target as closely as these foods allow. It is a starting estimate, not a promise.</Txt>;
   if (context.status === "error") {
@@ -80,10 +80,10 @@ export default function MealPlan() {
   const exclusions = { allergyTags: context.allergyTags, avoidedFoodIds: context.avoidedFoodIds };
   // Excluded foods are never offered, so they cannot be picked.
   const plannerFoods = foods.filter((food) => (plannerGroups as readonly string[]).includes(food.role) && !isExcluded(food, exclusions));
-  return <PlannerForm exclusions={exclusions} foods={plannerFoods} intro={intro} target={context.target} trainingDays={context.trainingDays} />;
+  return <PlannerForm exclusions={exclusions} foods={plannerFoods} intro={intro} recentFoodIds={recentFoodIds} target={context.target} />;
 }
 
-function PlannerForm({ foods, target, trainingDays, exclusions, intro }: { foods: BuilderFood[]; target: DailyTargets; trainingDays: number | null; exclusions: Exclusions; intro: React.ReactNode }) {
+function PlannerForm({ foods, recentFoodIds, target, exclusions, intro }: { foods: BuilderFood[]; recentFoodIds: string[]; target: DailyTargets; exclusions: Exclusions; intro: React.ReactNode }) {
   const { colors } = useTheme();
   const today = clockNow().today;
   const [length, setLength] = useState<"day" | "week">("day");
@@ -97,8 +97,6 @@ function PlannerForm({ foods, target, trainingDays, exclusions, intro }: { foods
   const [saveError, setSaveError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  // Common foods for one-tap picks: the top of the suggestion ranking for the full day target.
-  const common = new Map(suggestFoodsByRole(foods, target, exclusions).map((entry) => [entry.role, entry.foods.map((ranked) => ranked.food)]));
   const days = length === "day" ? 1 : limits.max_days;
   const pickedCount = plannerGroups.reduce((sum, group) => sum + picks[group].length, 0);
   const plannedMeals = preview?.days.flatMap((day) => day.meals.map((meal) => ({ day, meal }))) ?? [];
@@ -127,7 +125,7 @@ function PlannerForm({ foods, target, trainingDays, exclusions, intro }: { foods
     const loaded = await fetchPlanDays(startDate, days).catch(() => ({ ok: false }) as const);
     setBusy(false);
     if (!loaded.ok) return setMessage("Your logged meals could not be loaded. Please try again.");
-    const result = buildMealPlan({ startDate, days, mealsPerDay, targets: target, trainingDays, foods: picks, rotations, exclusions, logged: loaded.logged });
+    const result = buildMealPlan({ startDate, days, mealsPerDay, targets: target, foods: picks, rotations, exclusions, logged: loaded.logged });
     if (!result.ok) return setMessage(result.error);
     setPreview({ days: result.data, logged: loaded.logged });
   }
@@ -178,7 +176,6 @@ function PlannerForm({ foods, target, trainingDays, exclusions, intro }: { foods
           <Txt tone="muted" variant="small">
             {plannerGroups.flatMap((group) => picks[group].map((food) => food.name)).join(" · ")}
           </Txt>
-          {preview.days.some((day) => day.target.day_type === "rest") ? <Txt tone="muted" variant="small">{restDayNote}</Txt> : null}
           {preview.days.map((day) => <PlanDayCard day={day} key={day.date} logged={preview.logged[day.date]} />)}
         </Stack>
       ) : (
@@ -229,7 +226,7 @@ function PlannerForm({ foods, target, trainingDays, exclusions, intro }: { foods
                 const picked = picks[group];
                 const pickedIds = new Set(picked.map((food) => food.id));
                 const full = picked.length >= limits.max_foods_per_group;
-                const quick = (common.get(group) ?? []).filter((food) => !pickedIds.has(food.id));
+                const quick = plannerQuickPicks(foods.filter((food) => !pickedIds.has(food.id)), recentFoodIds, group);
                 return (
                   <Stack gap={8} key={group}>
                     {full ? (
@@ -259,7 +256,7 @@ function PlannerForm({ foods, target, trainingDays, exclusions, intro }: { foods
                     {picked.some((food) => food.portion_class === "powder") ? <Txt tone="muted" variant="xs">Whey is planned as a separate shake, in whole scoops, only when meals leave protein short.</Txt> : null}
                     {!full && quick.length > 0 ? (
                       <Row gap={6} wrap>
-                        <Txt tone="muted" variant="xs">Common:</Txt>
+                        <Txt tone="muted" variant="xs">Quick picks:</Txt>
                         {quick.map((food) => <Chip key={food.id} label={`+ ${food.name}`} onPress={() => addPick(group, food)} />)}
                       </Row>
                     ) : null}
@@ -285,7 +282,6 @@ function PlanDayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Lo
       <Stack gap={12}>
         <Stack gap={2}>
           <Txt variant="h2">{formatDay(day.date)}</Txt>
-          {day.target.day_type ? <Txt tone="muted" variant="small"><Txt variant="small" weight="semibold">{dayTypeLabel[day.target.day_type]}</Txt> · {formatKcal(day.target.kcal)}</Txt> : null}
           {logged && day.status === "planned" ? <Txt tone="muted" variant="small">Planned for what is left after {logged.labels.length} logged {logged.labels.length === 1 ? "meal" : "meals"}.</Txt> : null}
         </Stack>
         {day.status === "met" ? <Txt variant="small" weight="semibold">Already met. No meals planned.</Txt> : null}

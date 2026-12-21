@@ -86,7 +86,7 @@ function nextWeight(baseKg: number, lowerBody: boolean, units: PreferredUnits, d
   return Math.round(target * 10) / 10;
 }
 
-const harderOption = "Optional: try a harder exercise with Swap on the Workouts page.";
+const harderOption = "Optional: try a harder exercise with Swap on the Train page.";
 
 /**
  * An optional suggestion, or null. It never changes a plan or a log.

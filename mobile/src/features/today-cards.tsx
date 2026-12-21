@@ -1,21 +1,20 @@
 import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
-import { calculationConfig } from "@/lib/calc/config";
-import { checkInReady, type CheckIn } from "@/lib/check-in";
-import { formatKcal, formatWeeklyRate } from "@/lib/remaining-format";
-import { setupComplete, setupSteps, type SetupFlags } from "@/lib/setup-steps";
-import type { PreferredUnits } from "@/lib/weigh-in";
-import { REVIEW_DAYS, type WeeklyReview } from "@/lib/weekly-review";
+import type { CheckIn } from "@/lib/check-in";
+import { nextSteps, shownStep } from "@/lib/next-step";
+import { notNow, notNowSnapshot, subscribeNotNow } from "@/lib/not-now";
+import { formatKcal } from "@/lib/remaining-format";
+import { setupSteps, type SetupFlags } from "@/lib/setup-steps";
 import { Icon } from "~/components/icon";
-import { Alert, Button, Card, ProgressBar, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
+import { Alert, Button, Card, FormError, ProgressBar, Row, Stack, TextLink, Txt } from "~/components/ui";
+import { useAction } from "~/lib/actions";
 import { clearDraft, storedDraft } from "~/lib/guest-draft-store";
 import { refreshAll } from "~/lib/query";
 import { toAppRoute } from "~/lib/routes";
 import { saveGuestDraft } from "~/services/account";
+import { acceptCheckIn } from "~/services/profile";
 import { useTheme } from "~/theme/theme";
-
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 // Saves a finished guest target from this phone after sign-in, once (web: AccountDraftSave).
 // It says nothing when there is nothing to save.
@@ -39,7 +38,7 @@ export function DraftSaver() {
           setMessage({ text: "Your targets are saved to your account.", tone: "success" });
           await refreshAll();
         } else if (result.status === "saved_target_exists") {
-          setMessage({ text: "Your account already had saved targets, so the numbers from this phone were not saved. To change your target, use", tone: "info", profileLink: true });
+          setMessage({ text: "Your account already had saved targets, so the numbers from this phone were not saved. To change your target, go to", tone: "info", profileLink: true });
         }
       })
       .catch(() => setMessage({ text: "Your targets could not be saved right now. They are still on this phone, so pull down to refresh and try again.", tone: "danger" }));
@@ -50,39 +49,15 @@ export function DraftSaver() {
     <Alert tone={message.tone === "info" ? "warn" : message.tone}>
       <Txt tone={message.tone === "danger" ? "danger" : message.tone === "info" ? "warn" : "ink"} variant="small">
         {message.text}
-        {message.profileLink ? <> <TextLink onPress={() => router.push("/me")}>Profile and targets</TextLink>.</> : null}
+        {message.profileLink ? <> <TextLink onPress={() => router.push("/me")}>Me</TextLink>.</> : null}
       </Txt>
     </Alert>
   );
 }
 
-// Hiding is a per-phone convenience. The card also disappears for good once every step is done.
-const hiddenKey = "rvfit-setup-hidden";
-const hiddenListeners = new Set<() => void>();
-function readHidden(): boolean {
-  try {
-    return globalThis.localStorage?.getItem(hiddenKey) === "1";
-  } catch {
-    return false;
-  }
-}
-function hideSetup() {
-  try {
-    globalThis.localStorage?.setItem(hiddenKey, "1");
-  } catch {}
-  hiddenListeners.forEach((listener) => listener());
-}
-function subscribeHidden(listener: () => void) {
-  hiddenListeners.add(listener);
-  return () => {
-    hiddenListeners.delete(listener);
-  };
-}
-
+// The whole of Today on a first visit (web: src/components/setup-card.tsx). Only the next step has a button.
 export function SetupCard({ flags }: { flags: SetupFlags }) {
   const { colors } = useTheme();
-  const hidden = useSyncExternalStore(subscribeHidden, readHidden, readHidden);
-  if (setupComplete(flags) || hidden) return null;
   const steps = setupSteps(flags);
   const doneCount = steps.filter((step) => step.done).length;
   const next = steps.find((step) => !step.done);
@@ -108,66 +83,59 @@ export function SetupCard({ flags }: { flags: SetupFlags }) {
                 {step.title}
               </Txt>
             </Row>
-            {!step.done ? (
-              <>
-                <Txt tone="muted" variant="small">{step.detail}</Txt>
-                <Button onPress={() => router.push(toAppRoute(step.href))} size="sm" variant={step === next ? "primary" : "secondary"}>{step.action}</Button>
-              </>
-            ) : null}
+            {!step.done ? <Txt tone="muted" variant="small">{step.detail}</Txt> : null}
+            {step === next ? <Button onPress={() => router.push(toAppRoute(step.href))}>{step.action}</Button> : null}
           </View>
         ))}
-        <TextLink onPress={hideSetup} tone="muted">Hide these steps</TextLink>
       </Stack>
     </Card>
   );
 }
 
-// The last 7 days in plain numbers. No streaks and no scores.
-export function WeeklyReviewCard({ review, targetKcal, units, checkIn }: { review: WeeklyReview; targetKcal: number | null; units: PreferredUnits; checkIn: CheckIn | null }) {
-  const { colors } = useTheme();
-  const rate = review.weightChangeKg === null ? null : formatWeeklyRate(review.weightChangeKg, units);
-  const tiles: { label: string; value: string; note: React.ReactNode }[] = [
-    { label: "Days logged", value: `${review.daysLogged} of ${REVIEW_DAYS}`, note: "Days with a meal ticked as eaten" },
-    {
-      label: "Workouts",
-      value: review.plannedWorkouts !== null ? `${review.workouts} of ${review.plannedWorkouts}` : String(review.workouts),
-      note: review.plannedWorkouts !== null ? "Against your training days a week" : <TextLink onPress={() => router.push("/preferences")}>Set training days</TextLink>,
-    },
-    { label: "Average intake", value: review.averageKcal !== null ? formatKcal(review.averageKcal) : "—", note: targetKcal !== null ? `On logged days before today · target ${formatKcal(targetKcal)}` : "On logged days before today" },
-    {
-      label: "Weekly average weight",
-      value: rate === null ? "—" : /^[+−]/.test(rate) ? rate : "No change",
-      note: rate !== null ? "Change from the week before" : `Needs ${calculationConfig.progress.trend_min_weigh_ins} weigh-ins in each of the last two weeks`,
-    },
-  ];
+// Today's next-step slot: one setup step or one check-in message, or nothing (web: src/components/next-step-card.tsx).
+// A target changes only on Yes.
+export function NextStepCard({ setup, checkIn }: { setup: SetupFlags; checkIn: CheckIn | null }) {
+  const hidden = useSyncExternalStore(subscribeNotNow, notNowSnapshot, notNowSnapshot);
+  // Kept after the save, so the confirmation stays while Today loads the new target.
+  const [savedKcal, setSavedKcal] = useState<number>();
+  const accept = useAction(acceptCheckIn, "Your target could not be saved. Please try again.", (result) => {
+    if ("kcal" in result) setSavedKcal(result.kcal);
+  });
+  const next = shownStep(nextSteps(setup, checkIn), hidden.split(" "));
+  if (!next && savedKcal === undefined) return null;
+
+  let body: React.ReactNode = null;
+  if (savedKcal !== undefined) {
+    body = <Alert tone="success">{`New target saved: ${formatKcal(savedKcal)} a day.`}</Alert>;
+  } else if (next) {
+    body = (
+      <>
+        {next.kind === "setup" ? (
+          <Stack gap={4}>
+            <Txt weight="semibold">{next.step.title}</Txt>
+            <Txt tone="muted" variant="small">{next.step.detail}</Txt>
+          </Stack>
+        ) : (
+          <Txt>{next.message}</Txt>
+        )}
+        <Row gap={8} wrap>
+          {next.kind === "setup" ? <Button onPress={() => router.push(toAppRoute(next.step.href))} variant="secondary">{next.step.action}</Button> : null}
+          {next.kind === "try" ? (
+            <Button loading={accept.pending} loadingText="Saving…" onPress={() => void accept.run(next.suggestedKcal)} variant="secondary">Yes</Button>
+          ) : null}
+          <Button disabled={accept.pending} onPress={() => notNow(next.key)} variant="ghost">Not now</Button>
+          {next.kind !== "setup" ? <TextLink onPress={() => router.push("/progress")}>See why</TextLink> : null}
+        </Row>
+        <FormError message={accept.error} />
+      </>
+    );
+  }
+
   return (
     <Card>
       <Stack gap={12}>
-        <Row gap={8}>
-          <Icon color={colors.accentText} name="week" size={20} />
-          <Txt variant="section">Last {REVIEW_DAYS} days</Txt>
-        </Row>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          {tiles.map((tile) => (
-            <Tile key={tile.label} style={{ flexBasis: "46%", flexGrow: 1, gap: 2 }}>
-              <Txt tone="muted" variant="small">{tile.label}</Txt>
-              <Txt variant="h2">{tile.value}</Txt>
-              {typeof tile.note === "string" ? <Txt tone="muted" variant="xs">{tile.note}</Txt> : tile.note}
-            </Tile>
-          ))}
-        </View>
-        {checkIn && checkIn.status !== "no_goal" ? (
-          <Txt tone="muted" variant="small">
-            Target check-in:{" "}
-            {checkInReady(checkIn) ? (
-              <Txt variant="small" weight="semibold">ready, see it below.</Txt>
-            ) : checkIn.status === "not_enough_data" && checkIn.availableFrom ? (
-              `not ready yet. The earliest is ${dateFormat.format(new Date(checkIn.availableFrom))}.`
-            ) : (
-              <>not ready yet. It needs more weigh-ins. <TextLink onPress={() => router.push("/progress")}>Log a weigh-in</TextLink></>
-            )}
-          </Txt>
-        ) : null}
+        <Txt variant="section">Next step</Txt>
+        {body}
       </Stack>
     </Card>
   );

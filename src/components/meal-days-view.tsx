@@ -5,7 +5,6 @@ import { CopyMealButton } from "@/components/copy-meal-button";
 import { CopyYesterdayButton } from "@/components/copy-yesterday-button";
 import { DeleteMealButton } from "@/components/delete-meal-button";
 import { MealEatenToggle } from "@/components/meal-eaten-toggle";
-import { Icon } from "@/components/icon";
 import { TodaySummary } from "@/components/today-summary";
 import { dayPrepList, describeMealDay, mealDaysWindow, type MealDay, type MealDayMeal, type MealDayView } from "@/lib/meal-days";
 import type { DayTotalsResult, MealDaysResult } from "@/lib/meal-days-data";
@@ -14,7 +13,7 @@ import type { DailyTargets } from "@/lib/suggestions";
 
 const tabs: { view: MealDayView; label: string }[] = [
   { view: "today", label: "Today" },
-  { view: "upcoming", label: "Plan" },
+  { view: "upcoming", label: "Upcoming" },
   { view: "past", label: "History" },
 ];
 
@@ -30,31 +29,34 @@ function formatDay(value: string): string {
   return new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" }).format(new Date(year, month - 1, day));
 }
 
+const quietLink = "inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 hover:text-ink";
+const rowAction = "inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-sm font-semibold underline";
+
 function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today: string }) {
   const status = meal.eaten ? null : date < today ? "Not eaten" : "Planned";
   return (
-    <li className="flex gap-3 border-t border-line pt-3">
-      <div className="w-5 shrink-0 pt-0.5">
-        <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <p>
+    <li className="border-t border-line pt-2 sm:flex sm:items-start sm:justify-between sm:gap-4">
+      <div className="min-w-0">
+        <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id}>
+          <span className="min-w-0 break-words">
             <span className="font-bold">{meal.label}</span>
             <span className="text-muted"> · {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein</span>
             {status && <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs text-muted">{status}</span>}
+          </span>
+        </MealEatenToggle>
+        <div className="pl-8">
+          <p className="text-sm">{meal.items.map((item) => `${item.name} ${item.grams} g`).join(" · ")}</p>
+          <p className="mt-1 text-xs text-muted">
+            Carbs {formatGrams(meal.totals.carbs_g)} · Fat {formatGrams(meal.totals.fat_g)} · Fiber{" "}
+            {meal.totals.fiber_g === null ? "Incomplete" : formatGrams(meal.totals.fiber_g)}
           </p>
-          <div className="flex flex-wrap items-start gap-4">
-            {date < today && <CopyMealButton mealId={meal.id} />}
-            <Link className="text-sm font-semibold underline" href={`/meals/${meal.id}`}>Edit</Link>
-            <DeleteMealButton mealId={meal.id} />
-          </div>
         </div>
-        <p className="mt-1 text-sm">{meal.items.map((item) => `${item.name} ${item.grams} g`).join(" · ")}</p>
-        <p className="mt-1 text-xs text-muted">
-          Carbs {formatGrams(meal.totals.carbs_g)} · Fat {formatGrams(meal.totals.fat_g)} · Fiber{" "}
-          {meal.totals.fiber_g === null ? "Incomplete" : formatGrams(meal.totals.fiber_g)}
-        </p>
+      </div>
+      {/* pl-6 plus the links' own padding lines them up with the meal's name on a phone. */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-1 pl-6 sm:pl-0">
+        {date < today && <CopyMealButton mealId={meal.id} />}
+        <Link aria-label={`Edit ${meal.label}`} className={rowAction} href={`/meals/${meal.id}`}>Edit</Link>
+        <DeleteMealButton mealId={meal.id} />
       </div>
     </li>
   );
@@ -98,7 +100,7 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
   );
 }
 
-// The Meals page body: today's totals, the tabs, and one card per day, rendered on the server for the user's
+// The Food page body: today's totals, one main button (Add food), the tabs, and one card per day, rendered on the server for the user's
 // today (see requestClock). Ticks, copies and deletes re-render the page from their server actions.
 export function MealDaysView({ target, view, today, result, todayTotals }: {
   target: DailyTargets | null;
@@ -113,16 +115,7 @@ export function MealDaysView({ target, view, today, result, todayTotals }: {
   return (
     <>
       <TodaySummary target={target} totals={todayTotals} />
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link className="btn-primary" href="/meals/new">New meal</Link>
-        <Link className="btn-secondary text-base" href="/meals/plan">Plan meals</Link>
-        <Link className="btn-secondary text-base" href="/foods">Browse foods</Link>
-        {/* Allergies and avoided foods live on Preferences, under Me. A gear and an underline so it reads as a link. */}
-        <Link className="inline-flex min-h-11 items-center gap-2 px-1 text-sm font-semibold underline underline-offset-4 hover:text-accent-text" href="/preferences">
-          <Icon name="settings" />
-          Food settings
-        </Link>
-      </div>
+      <div className="mt-6"><Link className="btn-primary" href="/meals/new">Add food</Link></div>
 
       {showCopy && <CopyYesterdayButton count={result.yesterdayToCopy} today={today} />}
 
@@ -139,18 +132,23 @@ export function MealDaysView({ target, view, today, result, todayTotals }: {
         ))}
       </nav>
 
+      {view === "upcoming" && <div className="mt-6"><Link className="btn-secondary" href="/meals/plan">Plan meals</Link></div>}
+
       {!result.ok ? (
         <p className="alert-danger mt-6" role="alert">Your meals could not be loaded. Please try again.</p>
       ) : result.days.length === 0 ? (
-        <p className="mt-6 text-sm text-muted">
-          {emptyText[view]}{" "}
-          {view !== "past" && <Link className="font-semibold text-ink underline" href="/meals/plan">Plan meals</Link>}
-        </p>
+        <p className="mt-6 text-sm text-muted">{emptyText[view]}</p>
       ) : (
         <ul className="mt-6 grid gap-4">
           {result.days.map((day) => <DayCard day={day} key={day.date} today={today} />)}
         </ul>
       )}
+
+      {/* Allergies and avoided foods live on Preferences, under Me. */}
+      <div className="mt-6 flex flex-wrap gap-x-4 text-muted">
+        <Link className={quietLink} href="/foods">Browse foods</Link>
+        <Link className={quietLink} href="/preferences">Food settings</Link>
+      </div>
     </>
   );
 }

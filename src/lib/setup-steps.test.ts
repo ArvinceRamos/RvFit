@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupComplete, setupSteps } from "./setup-steps";
+import { isFirstVisit, setupSteps } from "./setup-steps";
 
 const none = { hasTarget: false, hasPreferences: false, hasMeal: false, hasWeighIn: false };
 
@@ -14,8 +14,11 @@ describe("setupSteps", () => {
     expect(steps.filter((step) => step.done).map((step) => step.key)).toEqual(["hasTarget", "hasWeighIn"]);
   });
 
-  it("is complete only when every step is done", () => {
-    expect(setupComplete({ hasTarget: true, hasPreferences: true, hasMeal: true, hasWeighIn: false })).toBe(false);
-    expect(setupComplete({ hasTarget: true, hasPreferences: true, hasMeal: true, hasWeighIn: true })).toBe(true);
+  it("is a first visit until a target and a training plan exist, unless meals are already logged", () => {
+    expect(isFirstVisit(none)).toBe(true);
+    expect(isFirstVisit({ ...none, hasTarget: true, hasWeighIn: true })).toBe(true);
+    expect(isFirstVisit({ ...none, hasPreferences: true })).toBe(true);
+    expect(isFirstVisit({ ...none, hasTarget: true, hasPreferences: true })).toBe(false);
+    expect(isFirstVisit({ ...none, hasMeal: true })).toBe(false);
   });
 });

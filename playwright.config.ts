@@ -4,7 +4,8 @@ import { loadEnvConfig } from "@next/env";
 // Same variables as the app (.env.local). The setup refuses anything but local Supabase.
 loadEnvConfig(process.cwd());
 
-const port = 3100;
+// E2E_PORT lets two runs go side by side, each with its own server and test user.
+const port = Number(process.env.E2E_PORT ?? 3100);
 
 // Smoke test of a production build against local Supabase: `npm run test:e2e`.
 // File names end in .e2e.ts so Vitest does not pick them up.
@@ -17,6 +18,8 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   timeout: 60_000,
+  // 5 seconds was too short for a log-in while two runs share the computer.
+  expect: { timeout: 10_000 },
   reporter: "list",
   use: {
     baseURL: `http://localhost:${port}`,

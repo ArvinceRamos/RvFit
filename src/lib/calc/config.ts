@@ -82,13 +82,20 @@ export const calculationConfig = {
   // weigh-ins in the first settle_days after a new target are skipped, and a change is only suggested when
   // the gap from the pace is at least clear_trend_std_errors standard errors of the fitted trend; otherwise
   // the check-in holds.
+  // Plateaus (2026-12-22, also placeholders): when window_days is too noisy to tell, up to long_window_days is read.
+  // Moving at less than min_pace_fraction of the chosen pace is never "on track", so a flat weight on the slow gain pace
+  // is noticed. Less food is only suggested when at least log_min_days of the last log_window_days have an eaten meal.
   check_in: {
     window_days: 21,
+    long_window_days: 42,
     settle_days: 7,
     min_weigh_in_days: 8,
     min_span_days: 14,
     on_track_tolerance_kg_per_week: 0.15,
     clear_trend_std_errors: 2,
+    min_pace_fraction: 0.25,
+    log_window_days: 14,
+    log_min_days: 10,
     kcal_per_kg: 7700,
     change_kcal: { min: 100, max: 200, step: 50 },
   },
@@ -173,10 +180,6 @@ export const calculationConfig = {
   schedule: {
     training_weekdays: { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 4, 5, 6], 6: [1, 2, 3, 4, 5, 6] },
   },
-  // Placeholder rest-day calories (docs/SPLITS-AND-CALORIES.md, src/lib/calc/day-targets.ts). The saved target never
-  // changes: rest days get rest_day_cut_fraction less, training days share the difference (raised by at most
-  // max_training_day_raise_fraction), and the week adds up to 7 × the target. Only carbohydrate grams change.
-  rest_day_calories: { rest_day_cut_fraction: 0.1, max_training_day_raise_fraction: 0.15 },
 } as const;
 
 export type CalculationConfig = typeof calculationConfig;

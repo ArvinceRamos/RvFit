@@ -6,10 +6,6 @@ import type { MealTotals } from "@/lib/meal";
 import type { DayTotalsResult } from "@/lib/meal-days-data";
 import { describeRemaining, formatGrams, progressPercent } from "@/lib/remaining-format";
 import { remainingTargets, type DailyTargets } from "@/lib/suggestions";
-import { dayTypeLabel, type DayType } from "@/lib/calc/day-targets";
-
-// A target may carry the day's type (training or rest) from src/lib/calc/day-targets.ts.
-type ShownTarget = DailyTargets & { day_type?: DayType | null };
 
 export function localToday(): string {
   const now = new Date();
@@ -35,7 +31,7 @@ export function Bar({ percent, over }: { percent: number; over: boolean }) {
 
 // Eaten, target, and left for one day. With no saved target it links to set one.
 // plannedKcal: meals saved for the day but not ticked as eaten yet. They are not in the totals.
-export function DayTotals({ target, totals, plannedKcal = 0 }: { target: ShownTarget | null; totals: MealTotals; plannedKcal?: number }) {
+export function DayTotals({ target, totals, plannedKcal = 0 }: { target: DailyTargets | null; totals: MealTotals; plannedKcal?: number }) {
   if (!target) {
     return (
       <p className="mt-3 text-sm text-muted">
@@ -48,7 +44,7 @@ export function DayTotals({ target, totals, plannedKcal = 0 }: { target: ShownTa
 
 // The numbers count to their new value when a meal is ticked (useAnimatedNumber). The bars slide by CSS.
 // "Over" is decided from the real totals, so a colour never flickers while a number is counting.
-function DayTotalsBody({ target, totals, plannedKcal }: { target: ShownTarget; totals: MealTotals; plannedKcal: number }) {
+function DayTotalsBody({ target, totals, plannedKcal }: { target: DailyTargets; totals: MealTotals; plannedKcal: number }) {
   const left = remainingTargets(target, totals);
   const kcalShown = useAnimatedNumber(totals.kcal);
   const kcalLeftShown = target.kcal - kcalShown;
@@ -69,7 +65,7 @@ function DayTotalsBody({ target, totals, plannedKcal }: { target: ShownTarget; t
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <p>
             <span className="metric">{number(kcalShown)}</span>
-            <span className="ml-2 text-base text-muted">of {number(target.kcal)} kcal{target.day_type ? ` · ${dayTypeLabel[target.day_type]}` : ""}</span>
+            <span className="ml-2 text-base text-muted">of {number(target.kcal)} kcal</span>
           </p>
           <p className={`text-base font-semibold ${caloriesOver ? "text-warn" : "text-ink"}`}>
             {describeRemaining(kcalLeftShown, "kcal")}
@@ -110,10 +106,44 @@ function MacroTile({ name, eaten, goal, left, primary = false }: { name: string;
   );
 }
 
+// Today's calories left, with the macros in one line. Food has the full tiles, with fiber.
+export function CaloriesLeft({ target, totals, plannedKcal }: { target: DailyTargets | null; totals: MealTotals; plannedKcal: number }) {
+  if (!target) return <DayTotals target={null} totals={totals} />;
+  return <CaloriesLeftBody plannedKcal={plannedKcal} target={target} totals={totals} />;
+}
+
+function CaloriesLeftBody({ target, totals, plannedKcal }: { target: DailyTargets; totals: MealTotals; plannedKcal: number }) {
+  const kcalShown = useAnimatedNumber(totals.kcal);
+  const over = Math.round(target.kcal - totals.kcal) < 0;
+  const macros = [
+    { name: "Protein", eaten: totals.protein_g, goal: target.protein_g },
+    { name: "Carbs", eaten: totals.carbs_g, goal: target.carbs_g },
+    { name: "Fat", eaten: totals.fat_g, goal: target.fat_g },
+  ];
+  return (
+    <>
+      <p className={`metric ${over ? "text-warn" : ""}`}>{describeRemaining(target.kcal - kcalShown, "kcal")}</p>
+      <Bar over={over} percent={progressPercent(totals.kcal, target.kcal)} />
+      <p className="mt-2 text-sm text-muted">
+        {number(kcalShown)} eaten <span>of {number(target.kcal)} kcal</span>
+        {plannedKcal > 0 && <span> · +{number(plannedKcal)} planned</span>}
+      </p>
+      <dl className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm md:justify-start md:gap-x-8">
+        {macros.map((macro) => (
+          <div className="flex gap-1.5" key={macro.name}>
+            <dt className="text-muted">{macro.name}</dt>
+            <dd className="font-semibold tabular-nums">{number(macro.eaten)}/{formatGrams(macro.goal)}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
 const emptyTotals: MealTotals = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, fiber_incomplete: false };
 
 // Today's eaten, target, and left, read on the server for the user's today (see requestClock).
-export function TodaySummary({ target, totals }: { target: ShownTarget | null; totals: DayTotalsResult }) {
+export function TodaySummary({ target, totals }: { target: DailyTargets | null; totals: DayTotalsResult }) {
   return (
     <section className="card mt-6">
       <h2 className="section-title">Today</h2>

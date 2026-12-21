@@ -3,16 +3,39 @@ import { View } from "react-native";
 import type { MealTotals } from "@/lib/meal";
 import { remainingTargets } from "@/lib/suggestions";
 import type { DailyTargets } from "@/lib/suggestions";
-import { dayTypeLabel, type DayType } from "@/lib/calc/day-targets";
 import { describeRemaining, formatGrams, progressPercent } from "@/lib/remaining-format";
 import { ProgressBar, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
 import { useTheme } from "~/theme/theme";
 
 const number = (value: number) => (Math.round(value) || 0).toLocaleString("en-US");
 
+// Today's calories left, with the macros in one line (web: CaloriesLeft in src/components/today-summary.tsx).
+export function CaloriesLeft({ target, totals, plannedKcal }: { target: DailyTargets | null; totals: MealTotals; plannedKcal: number }) {
+  const { colors } = useTheme();
+  if (!target) return <DayTotals target={null} totals={totals} />;
+  const over = Math.round(target.kcal - totals.kcal) < 0;
+  const macros = [
+    { name: "Protein", eaten: totals.protein_g, goal: target.protein_g },
+    { name: "Carbs", eaten: totals.carbs_g, goal: target.carbs_g },
+    { name: "Fat", eaten: totals.fat_g, goal: target.fat_g },
+  ];
+  return (
+    <Stack gap={8}>
+      <Txt accessibilityRole="summary" tone={over ? "warn" : "ink"} variant="metric">{describeRemaining(target.kcal - totals.kcal, "kcal")}</Txt>
+      <ProgressBar color={over ? colors.warn : colors.accent} label="Calories eaten" value={progressPercent(totals.kcal, target.kcal) / 100} />
+      <Txt tone="muted" variant="small">{number(totals.kcal)} eaten of {number(target.kcal)} kcal{plannedKcal > 0 ? ` · +${number(plannedKcal)} planned` : ""}</Txt>
+      <Row gap={12} style={{ justifyContent: "space-between" }} wrap>
+        {macros.map((macro) => (
+          <Txt key={macro.name} tone="muted" variant="small">{macro.name} <Txt variant="small" weight="semibold">{number(macro.eaten)}/{formatGrams(macro.goal)}</Txt></Txt>
+        ))}
+      </Row>
+    </Stack>
+  );
+}
+
 // Eaten, target, and left for one day (web: DayTotals in src/components/today-summary.tsx).
 // plannedKcal: meals saved for the day but not ticked as eaten yet. They are not in the totals.
-export function DayTotals({ target, totals, plannedKcal = 0 }: { target: (DailyTargets & { day_type?: DayType | null }) | null; totals: MealTotals; plannedKcal?: number }) {
+export function DayTotals({ target, totals, plannedKcal = 0 }: { target: DailyTargets | null; totals: MealTotals; plannedKcal?: number }) {
   const { colors } = useTheme();
   if (!target) {
     return (
@@ -38,7 +61,7 @@ export function DayTotals({ target, totals, plannedKcal = 0 }: { target: (DailyT
         <Row style={{ justifyContent: "space-between", alignItems: "baseline" }} wrap>
           <Txt accessibilityRole="summary">
             <Txt variant="metric">{number(totals.kcal)}</Txt>
-            <Txt tone="muted">  of {number(target.kcal)} kcal{target.day_type ? ` · ${dayTypeLabel[target.day_type]}` : ""}</Txt>
+            <Txt tone="muted">  of {number(target.kcal)} kcal</Txt>
           </Txt>
           <Txt tone={caloriesOver ? "warn" : "ink"} weight="semibold">{describeRemaining(target.kcal - totals.kcal, "kcal")}</Txt>
         </Row>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { saveWeighInAction } from "@/app/account/actions";
+import { notSent } from "@/lib/not-sent";
 import type { PreferredUnits, WeighInFields } from "@/lib/weigh-in";
 
 const emptyFields: WeighInFields = { weight: "", waist: "", chest: "", hips: "" };
@@ -21,7 +22,7 @@ export function WeighInForm({ preferredUnits, onSaved }: { preferredUnits: Prefe
     event.preventDefault();
     setSaving(true);
     setMessage(undefined);
-    const result = await saveWeighInAction(fields, preferredUnits);
+    const result = await saveWeighInAction(fields, preferredUnits).catch(notSent);
     setSaving(false);
     if (!result.ok) {
       setMessage(result.error);

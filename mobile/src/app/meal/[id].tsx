@@ -36,6 +36,7 @@ export default function EditMeal() {
         items: (meal.meal_items as { food_id: string; grams: number | string }[]).map((item) => ({ foodId: item.food_id, grams: Number(item.grams) })),
       }}
       key={meal.id}
+      lastGrams={screen.data.lastGrams}
       recentFoodIds={screen.data.recentFoodIds}
       suggestionContext={screen.data.suggestionContext}
     />

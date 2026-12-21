@@ -163,14 +163,23 @@ export function Button({
 }
 
 /** A pressable line of underlined text, like the web's text links. */
-export function TextLink({ children, onPress, tone = "ink", accessibilityHint }: { children: ReactNode; onPress: () => void; tone?: Tone; accessibilityHint?: string }) {
+export function TextLink({ children, onPress, tone = "ink", accessibilityHint, accessibilityLabel, tall }: {
+  children: ReactNode;
+  onPress: () => void;
+  tone?: Tone;
+  accessibilityHint?: string;
+  accessibilityLabel?: string;
+  /** A 44 px tap area, for a link that stands on its own instead of inside a sentence. */
+  tall?: boolean;
+}) {
   const { colors } = useTheme();
   return (
     <Text
       accessibilityHint={accessibilityHint}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="link"
       onPress={onPress}
-      style={{ color: tone === "muted" ? colors.muted : tone === "accent" ? colors.accentText : tone === "danger" ? colors.danger : colors.ink, fontFamily: fonts.semibold, fontSize: 14, textDecorationLine: "underline", paddingVertical: 6 }}
+      style={[{ color: tone === "muted" ? colors.muted : tone === "accent" ? colors.accentText : tone === "danger" ? colors.danger : colors.ink, fontFamily: fonts.semibold, fontSize: 14, textDecorationLine: "underline", paddingVertical: 6 }, tall ? { lineHeight: 20, paddingVertical: 12, paddingHorizontal: 8, minWidth: 44, textAlign: "center" } : null]}
       suppressHighlighting
     >
       {children}

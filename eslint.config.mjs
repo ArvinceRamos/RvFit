@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The Expo app has its own lint, typecheck and tests (mobile/package.json).
     "mobile/**",
+    // Agent skills and copies of the repo (git worktrees).
+    ".claude/**",
   ]),
 ]);
 

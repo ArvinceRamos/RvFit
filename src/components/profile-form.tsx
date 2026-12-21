@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveProfileAndTargetAction } from "@/app/profile/actions";
 import { checkMacroMismatch, UNDERWEIGHT_LOSS_MESSAGE, validateMacroEdit, type DefaultMacros } from "@/lib/calc/calculate";
 import { calculationConfig, type ActivityLevel, type FormulaBranch } from "@/lib/calc/config";
+import { notSent } from "@/lib/not-sent";
 import { computeProfileTarget, heightFields, profileLossBlocked, weightField, type ComputedTarget, type ProfileFormInput } from "@/lib/profile-save";
 import { activityOptions, goalOptions, goalPaceLabel, paceOptions } from "@/lib/target-options";
 import type { PreferredUnits } from "@/lib/weigh-in";
@@ -157,7 +158,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
     if (!showPreview || !parsedMacros || macroError || saving) return;
     setSaving(true);
     setError(undefined);
-    const result = await saveProfileAndTargetAction({ details, macros: parsedMacros });
+    const result = await saveProfileAndTargetAction({ details, macros: parsedMacros }).catch(notSent);
     setSaving(false);
     if (!result.ok) {
       setError(result.error);

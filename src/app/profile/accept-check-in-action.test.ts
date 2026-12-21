@@ -17,6 +17,8 @@ function query(table: string) {
     limit: () => builder,
     not: () => builder,
     gte: () => builder,
+    lt: () => builder,
+    eq: () => builder,
     maybeSingle: () => Promise.resolve(responses[table]),
     then: (resolve: (value: Response) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(responses[table]).then(resolve, reject),
   };
@@ -29,6 +31,8 @@ vi.mock("@/lib/supabase/server", () => ({
 
 // The real refresh only works inside a running Server Action.
 vi.mock("next/cache", () => ({ refresh: () => refresh() }));
+
+vi.mock("@/lib/request-clock", () => ({ requestClock: async () => ({ timeZone: "UTC", today: new Date().toISOString().slice(0, 10), now: Date.now() }) }));
 
 const { acceptCheckInAction } = await import("./actions");
 
@@ -54,6 +58,8 @@ beforeEach(() => {
       error: null,
     },
     body_logs: { data: flatWeighIns(), error: null },
+    // Ten of the last 14 days have an eaten meal, the fewest that allow a "less food" suggestion.
+    meals: { data: Array.from({ length: 10 }, (_, i) => ({ meal_date: `2026-12-${String(i + 1).padStart(2, "0")}` })), error: null },
   };
 });
 
@@ -76,6 +82,8 @@ describe("acceptCheckInAction", () => {
 
   it("refuses a number the check-in no longer suggests", async () => {
     await expect(acceptCheckInAction(1800)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("Reload") });
+    responses.meals = { data: [], error: null };
+    await expect(acceptCheckInAction(2050)).resolves.toMatchObject({ ok: false });
     responses.body_logs = { data: flatWeighIns().slice(0, 5), error: null };
     await expect(acceptCheckInAction(2050)).resolves.toMatchObject({ ok: false });
     expect(rpc).not.toHaveBeenCalled();
