@@ -10,6 +10,7 @@ import {
   loadLatestWeighIns,
   loadMeals,
   loadSavedTarget,
+  loadStrengthLogs,
   loadUnits,
   loadWeighInsSince,
   loadWorkouts,
@@ -21,6 +22,7 @@ import type { createClient } from "@/lib/supabase/server";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { addDays, recentWeekStarts } from "@/lib/week";
 import { DEFAULT_CHART_RANGE, rangeStart } from "@/lib/weight-chart";
+import { strengthEntries, type StrengthEntry } from "@/lib/workouts/strength";
 
 export type ChartPoint = { logged_at: string; weight_kg: number };
 
@@ -34,6 +36,8 @@ export type ProgressResult =
       history: WeighInRow[] | "error";
       weeks: WeekCount[] | "error";
       plannedDays: number | null | "error";
+      // Each logged exercise with its first and latest best set. limited: older workouts than the limit were not read.
+      strength: { entries: StrengthEntry[]; limited: boolean } | "error";
       // The current goal and pace, shown as context next to the trend. Null for a manual target, or when it could not be read.
       goal: SavedTarget["goal"];
       pace: SavedTarget["pace"];
@@ -65,7 +69,7 @@ export async function loadProgress(supabase: Awaited<ReturnType<typeof createCli
   const now = new Date(nowMs);
   const since = new Date(now.getTime() - trend_window_days * 24 * 60 * 60 * 1000);
   const oldestWeek = recentWeekStarts(today, workout_weeks)[workout_weeks - 1];
-  const [units, history, recent, workouts, preferences, target, checkInData, chart, meals, daily, details, latestWeight, activities] = await Promise.all([
+  const [units, history, recent, workouts, preferences, target, checkInData, chart, meals, daily, details, latestWeight, activities, strengthLogs] = await Promise.all([
     loadUnits(supabase),
     loadLatestWeighIns(supabase, history_weigh_ins),
     loadWeighInsSince(supabase, since),
@@ -81,6 +85,7 @@ export async function loadProgress(supabase: Awaited<ReturnType<typeof createCli
     supabase.from("profiles").select("age_years, height_cm, sex_formula_branch").maybeSingle(),
     loadChartWeighIns(supabase, null, 1),
     supabase.from("activity_logs").select("id, activity_key, minutes").eq("performed_on", today).order("created_at"),
+    loadStrengthLogs(supabase, calculationConfig.workouts.strength.max_workouts),
   ]);
   const reads = {
     units: !units,
@@ -96,6 +101,7 @@ export async function loadProgress(supabase: Awaited<ReturnType<typeof createCli
     details: details.error,
     latestWeight: !latestWeight,
     activities: activities.error,
+    strength: !strengthLogs,
   };
   const failed = failedReads(reads);
   if (failed.length > 0) logError(`progress.load:${failed.join(",")}`, preferences.error, daily.error, details.error, activities.error);
@@ -110,6 +116,9 @@ export async function loadProgress(supabase: Awaited<ReturnType<typeof createCli
     history: history ?? "error",
     weeks: workouts ? workoutsPerWeek(workouts.map((workout) => workout.performed_on), today) : "error",
     plannedDays: preferences.error ? "error" : preferences.data?.training_days ?? null,
+    strength: strengthLogs
+      ? { entries: strengthEntries(strengthLogs), limited: strengthLogs.length >= calculationConfig.workouts.strength.max_workouts }
+      : "error",
     goal: target === "error" ? null : target?.goal ?? null,
     pace: target === "error" ? null : target?.pace ?? null,
     checkIn: checkInData === "error" ? "error" : checkInData?.checkIn ?? null,

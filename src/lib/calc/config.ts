@@ -118,6 +118,12 @@ export const calculationConfig = {
     // Above these, more reps or seconds add little; suggest a harder variation instead.
     max_prompt_reps_unloaded: 20,
     max_prompt_seconds_hold: 60,
+    // Placeholder rules for the strength list and the stuck-lift tip (src/lib/workouts/strength.ts).
+    // max_workouts is the most logs read for the list, newest first. It must not pass Supabase's 1,000 rows per read.
+    // Weights closer than same_weight_kg are the same weight (kg and lb rounding). The tip shows after stuck_sessions
+    // sessions in a row with no gain. More than break_days between two sessions, or a total of at most easier_fraction
+    // of the last session's reps, starts the count again.
+    strength: { max_workouts: 1000, same_weight_kg: 0.1, stuck_sessions: 3, break_days: 21, easier_fraction: 0.8 },
     schemes: {
       beginner: {
         sets: { min: 2, max: 3 },

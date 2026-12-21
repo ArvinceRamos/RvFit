@@ -5,6 +5,7 @@ import { getExercise } from "@/lib/workouts/exercises";
 import { resolveUnits, validateWorkoutLog } from "@/lib/workouts/log";
 import { loadLogRules, loadSavedLog, savedExercisesBySlot } from "@/lib/workouts/log-context";
 import { pickLastSessions, type EarlierLog, type LastSession } from "@/lib/workouts/progression";
+import { isStuck, sessionsByExercise } from "@/lib/workouts/strength";
 import { orderSwaps, validateResetRequest, validateSwapRequest } from "@/lib/workouts/swaps";
 import { templateKey } from "@/lib/workouts/templates";
 import { logError } from "@/lib/log";
@@ -156,19 +157,20 @@ export async function saveWorkoutLog({ supabase, today }: DatedServiceContext, r
   return { ok: true, logId: savedId };
 }
 
-export type LastSessionsResult = { ok: true; sessions: Record<string, LastSession> } | { ok: false };
+/** stuck: the exercises with no gain in their last few sessions (src/lib/workouts/strength.ts). */
+export type LastSessionsResult = { ok: true; sessions: Record<string, LastSession>; stuck: string[] } | { ok: false };
 
 // Placeholder bounds: at most this many exercises asked about, and this many earlier workouts looked at.
 const maxExerciseKeys = 100;
 const earlierWorkoutLimit = 100;
 
-// For each exercise, the most recent workout before the given date that contains it.
+// For each exercise, the most recent workout before the given date that contains it, and whether it is stuck.
 export async function loadLastSessions({ supabase }: ServiceContext, date: unknown, exerciseKeys: unknown): Promise<LastSessionsResult> {
   if (typeof date !== "string" || !isCalendarDate(date)) return { ok: false };
   if (!Array.isArray(exerciseKeys) || exerciseKeys.length > maxExerciseKeys) return { ok: false };
   const keys = [...new Set(exerciseKeys)];
   if (keys.some((key) => typeof key !== "string" || !getExercise(key))) return { ok: false };
-  if (keys.length === 0) return { ok: true, sessions: {} };
+  if (keys.length === 0) return { ok: true, sessions: {}, stuck: [] };
 
   // The inner join keeps only workouts that contain one of these exercises, with only those sets.
   const { data, error } = await supabase
@@ -180,5 +182,7 @@ export async function loadLastSessions({ supabase }: ServiceContext, date: unkno
     .order("created_at", { ascending: false })
     .limit(earlierWorkoutLimit);
   if (error || !data) return { ok: false };
-  return { ok: true, sessions: pickLastSessions(data as unknown as EarlierLog[], keys as string[]) };
+  const logs = data as unknown as EarlierLog[];
+  const stuck = [...sessionsByExercise(logs)].filter(([key, sessions]) => isStuck(sessions, getExercise(key)?.loaded ?? false, date)).map(([key]) => key);
+  return { ok: true, sessions: pickLastSessions(logs, keys as string[]), stuck };
 }

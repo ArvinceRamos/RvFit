@@ -17,6 +17,11 @@ export function addDays(date: string, days: number): string {
   return fromUtc(new Date(toUtc(date).getTime() + days * msPerDay));
 }
 
+// Whole days from one date to a later one.
+export function daysBetween(from: string, to: string): number {
+  return Math.round((toUtc(to).getTime() - toUtc(from).getTime()) / msPerDay);
+}
+
 // The Monday of the week that contains the date.
 export function weekStart(date: string): string {
   const dayOfWeek = toUtc(date).getUTCDay();

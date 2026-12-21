@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addDays, recentWeekStarts, weekDates, weekStart } from "./week";
+import { addDays, daysBetween, recentWeekStarts, weekDates, weekStart } from "./week";
+
+describe("daysBetween", () => {
+  it("counts whole days across months and leap days", () => {
+    expect(daysBetween("2026-12-22", "2026-12-22")).toBe(0);
+    expect(daysBetween("2026-10-31", "2026-11-01")).toBe(1);
+    expect(daysBetween("2028-02-28", "2028-03-01")).toBe(2);
+  });
+});
 
 describe("addDays", () => {
   it("crosses month, year, and leap-day boundaries", () => {

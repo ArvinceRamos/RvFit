@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { deleteWeighInAction, loadWeightChartAction, type WeightChartResult } from "@/app/progress/actions";
 import { formatSleepMinutes, type ActivityBlock } from "@/lib/activity/progress";
@@ -22,6 +22,7 @@ import { minutesSinceMidnightIn } from "@/lib/time-zone";
 import { chartLayout, chartRanges, DEFAULT_CHART_RANGE, filterByRange, weightChange, type ChartRangeKey } from "@/lib/weight-chart";
 import { formatLengthCm, formatWeightKg, type PreferredUnits } from "@/lib/weigh-in";
 import { formatCalendarDate } from "@/lib/workouts/format";
+import { strengthChangeText, strengthLimitNote, strengthListNote, strengthListShown, strengthSetText, type StrengthEntry } from "@/lib/workouts/strength";
 
 // Weigh-in times are moments, so they are shown in the user's time zone. The server renders with the same
 // zone (requestClock), so the page hydrates without a mismatch.
@@ -334,6 +335,52 @@ function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
   );
 }
 
+function StrengthRows({ entries, units }: { entries: StrengthEntry[]; units: PreferredUnits }) {
+  return (
+    <ul className="divide-y divide-line">
+      {entries.map((entry) => (
+        <li className="py-3 text-sm" key={entry.key}>
+          <div className="flex items-baseline justify-between gap-4">
+            <h4 className="min-w-0 font-semibold">{entry.name}</h4>
+            <span className={entry.first ? "shrink-0 text-right font-semibold" : "shrink-0 text-right text-muted"}>{strengthChangeText(entry, units)}</span>
+          </div>
+          <dl className="mt-1 grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-muted">
+            {([["First", entry.first], ["Latest", entry.latest]] as const).map(([label, best]) => best && (
+              <Fragment key={label}>
+                <dt>{label}</dt>
+                <dd><span className="text-ink">{strengthSetText(entry, best.set, units)}</span> · <time dateTime={best.performedOn}>{formatCalendarDate(best.performedOn)}</time></dd>
+              </Fragment>
+            ))}
+          </dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Each logged exercise, first and latest best set. Plain numbers: no scores, no good or bad colours. Hidden until a workout is logged.
+function StrengthCard({ strength, units }: { strength: { entries: StrengthEntry[]; limited: boolean }; units: PreferredUnits }) {
+  const { entries, limited } = strength;
+  if (entries.length === 0) return null;
+  const rest = entries.slice(strengthListShown);
+  return (
+    <section className="card">
+      <h3 className="section-title">Strength</h3>
+      <p className="mt-1 text-sm text-muted">{strengthListNote}{limited && ` ${strengthLimitNote}`}</p>
+      <div className="mt-2"><StrengthRows entries={entries.slice(0, strengthListShown)} units={units} /></div>
+      {rest.length > 0 && (
+        <details className="group border-t border-line">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            {rest.length} more {rest.length === 1 ? "exercise" : "exercises"}
+            <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
+          </summary>
+          <StrengthRows entries={rest} units={units} />
+        </details>
+      )}
+    </section>
+  );
+}
+
 // Asks once inline before deleting. There is no undo. The action re-renders the page without the weigh-in.
 function DeleteWeighInButton({ weighInId }: { weighInId: string }) {
   const [asking, setAsking] = useState(false);
@@ -442,7 +489,7 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
 
   if (!result.ok) return <p className="alert-danger mt-6" role="alert">{result.error}</p>;
 
-  const { trend, history, weeks, plannedDays, goal, pace, checkIn, chart, kcalDays, targetKcal, activity, todayActivity } = result;
+  const { trend, history, weeks, plannedDays, strength, goal, pace, checkIn, chart, kcalDays, targetKcal, activity, todayActivity } = result;
   // Every weight carries its unit, so kg is still true when the saved units could not be read.
   const units = result.units === "error" ? "metric" : result.units;
   const shownCheckIn = checkIn && checkIn !== "error" && (keepCheckIn || checkInReady(checkIn)) ? checkIn : null;
@@ -489,7 +536,7 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
             </>
           )}
         </div>
-        {/* UX-13: the strength list goes here. */}
+        {strength === "error" ? <FailedBlock title="Strength" what="Your strength list" /> : <StrengthCard strength={strength} units={units} />}
       </Group>
 
       <Group title="Activity">

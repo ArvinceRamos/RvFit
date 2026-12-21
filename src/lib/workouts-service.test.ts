@@ -71,5 +71,14 @@ describe("workouts service", () => {
     const result = await loadLastSessions(db.context, "2026-11-04", [key, key]);
     expect(result.ok && Object.keys(result.sessions)).toEqual([key]);
     expect(db.callsTo("workout_logs", "lt")[0].args).toEqual(["performed_on", "2026-11-04"]);
+    expect(result.ok && result.stuck).toEqual([]);
+  });
+
+  it("loadLastSessions names an exercise with no gain in three sessions, and drops it after a gain", async () => {
+    const session = (performed_on: string, reps: number) => ({ performed_on, workout_log_sets: [{ exercise_key: "leg-press", set_number: 1, reps, seconds: null, weight_kg: "50.00" }] });
+    const four = ["2026-11-10", "2026-11-07", "2026-11-04", "2026-11-01"].map((date) => session(date, 8));
+    db.onTable("workout_logs", { data: four, error: null }, { data: [session("2026-11-12", 9), ...four], error: null });
+    expect(await loadLastSessions(db.context, "2026-11-13", ["leg-press"])).toMatchObject({ ok: true, stuck: ["leg-press"] });
+    expect(await loadLastSessions(db.context, "2026-11-13", ["leg-press"])).toMatchObject({ ok: true, stuck: [] });
   });
 });

@@ -64,6 +64,9 @@ The check-in only suggests a change; the user decides. It never changes a target
 | 4.3 | Progression steps | Upper body +2.5 kg, lower body +5 kg, light loads (under 20 kg) +1 kg; unloaded +2 reps; holds +5 s; past 20 reps or 60 s, suggest a harder variation | `config.ts:105` | Double progression, as the ACSM stand describes. | |
 | 4.4 | Effort cue | "End each set when you could do about 1–3 more good reps. Stop if form breaks down or anything hurts." | `src/components/workout-log-form.tsx:239` | People underestimate reps left by about 1 (Halperin 2022), so this lands near 2–3 in reserve. | |
 | 4.5 | Training days | 2–6 days a week for both levels | database migration `20261006070000_phase3_beginner_training_days` | `docs/PLAN.md` says 5–6 days are for intermediate users only; the database lets beginners choose them. Pick one. | |
+| 4.6 | Stuck lift | A tip after 3 sessions in a row with no gain on an exercise. No gain: no set beats the best earlier set in the same place (heavier, or more reps at the same weight). The first session is only the starting point. | `config.ts` (`workouts.strength`), `src/lib/workouts/strength.ts` | Added 2026-12-22. A suggestion only. | |
+| 4.7 | When the stuck count starts again | A lighter set, fewer sets, total reps at 80% or less of the last session, or more than 21 days between sessions. No tip more than 21 days after the last session, or without a saved weight. | `config.ts` (`workouts.strength`) | Added 2026-12-22. So easier sessions and breaks do not look like failure. | |
+| 4.8 | Stuck tip wording | "No gain in your last 3 sessions. That is normal. Optional: rest longer between sets, drop the weight a little and build back up, or pick another exercise." Unloaded: "stop each set a few reps sooner". Holds: "hold for a shorter time". | `src/lib/workouts/strength.ts` (`stuckTip`) | Added 2026-12-22. | |
 
 ## 5. Safety and legal copy
 

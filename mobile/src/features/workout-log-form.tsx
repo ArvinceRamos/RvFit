@@ -8,6 +8,7 @@ import { clearWorkoutDraft, readWorkoutDraft, workoutDraftKey, writeWorkoutDraft
 import { convertWeightText, maxSetsPerExercise, weightUnit, type LogSlot, type SetFields } from "@/lib/workouts/log";
 import { isBarbellExercise, plateText } from "@/lib/workouts/plates";
 import { lastSessionSets, lastTimeText, progressionPrompt } from "@/lib/workouts/progression";
+import { stuckTip } from "@/lib/workouts/strength";
 import { DateStepper } from "~/components/date-stepper";
 import { Icon } from "~/components/icon";
 import { Screen } from "~/components/screen";
@@ -97,7 +98,8 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
     queryFn: () => fetchLastSessions(date, exerciseKeys),
     enabled: showHistory && isCalendarDate(date),
   });
-  const sessions = history.data?.ok ? history.data.sessions : undefined;
+  const earlier = history.data?.ok ? history.data : undefined;
+  const sessions = earlier?.sessions;
 
   function updateEntry(slotKey: string, change: (entry: EntryState) => EntryState) {
     setEntries((current) => ({ ...current, [slotKey]: change(current[slotKey]) }));
@@ -200,7 +202,8 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
         const choice = slot.choices.find((item) => item.key === entry.exerciseKey) ?? slot.choices[0];
         const amountLabel = choice.measure === "seconds" ? "Seconds" : "Reps";
         const last = sessions?.[entry.exerciseKey];
-        const prompt = last ? progressionPrompt(last, choice, slot.plannedSets, units) : null;
+        // One suggestion at most: reaching the top of the range comes before the stuck tip.
+        const prompt = last ? progressionPrompt(last, choice, slot.plannedSets, units) ?? (earlier?.stuck.includes(entry.exerciseKey) ? stuckTip(choice) : null) : null;
         return (
           <View key={slot.slotKey} style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, padding: 14, gap: 10 }}>
             <Stack gap={6}>

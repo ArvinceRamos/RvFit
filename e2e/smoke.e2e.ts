@@ -881,6 +881,80 @@ test.describe("signed in", () => {
     }
   });
 
+  test("Progress lists strength after two logs, and a stuck lift gets one tip until it gains", async ({ page }) => {
+    const user = readTestUser();
+    const admin = adminClient();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const day = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+    // An exercise no other test logs. Other tests log workouts for this user too, so only this test's own are deleted.
+    const squat = "barbell-back-squat";
+    const logs = async () => (await admin.from("workout_logs").select("id").eq("user_id", user.id)).data ?? [];
+    const before = new Set((await logs()).map((row) => row.id));
+    const logSquat = async (offset: number) => {
+      const { data, error } = await admin
+        .from("workout_logs")
+        .insert({ user_id: user.id, template_key: "full-body-abc.beginner.gym", day_key: "a", performed_on: day(offset) })
+        .select("id")
+        .single();
+      expect(error).toBeNull();
+      const sets = [1, 2, 3].map((set_number) => ({ workout_log_id: data!.id, slot_key: "a-squat-1", exercise_key: squat, set_number, reps: 8, weight_kg: 40 }));
+      expect((await admin.from("workout_log_sets").insert(sets)).error).toBeNull();
+    };
+    const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Barbell back squat" }) });
+    const form = page.locator("form section").filter({ has: page.locator(`option[value="${squat}"]`) });
+    const tip = form.getByText("No gain in your last 3 sessions.");
+    const openSquat = async () => {
+      await open(page, "/workouts/log/new?day=a");
+      // The form starts again once it is live, so the choice is made until it stays.
+      await expect(async () => {
+        await form.getByRole("combobox").selectOption(squat);
+        await expect(form.getByText(/^Last time: \w+ \d+, \d+: /)).toBeVisible({ timeout: 2000 });
+      }).toPass();
+    };
+    try {
+      await logSquat(-12);
+      await open(page, "/progress");
+      await expect(row).toContainText("Nothing to compare yet");
+      await logSquat(-9);
+      await open(page, "/progress");
+      await expect(row).toContainText("No change");
+      await expect(row).toContainText("8 × 40 kg");
+
+      // Two sessions after the first bring no gain yet: too early for a tip.
+      await logSquat(-6);
+      await openSquat();
+      await expect(tip).toHaveCount(0);
+
+      // The third one brings the tip, once, and never next to the other suggestion.
+      await logSquat(-3);
+      await openSquat();
+      await expect(tip).toHaveCount(1);
+      await expect(form.getByText("You reached the top of the range")).toHaveCount(0);
+      await expectNoAxeViolations(page);
+
+      // One more rep on the first set is a gain.
+      for (const [index, reps] of [9, 8, 8].entries()) {
+        await form.getByRole("textbox", { name: `Set ${index + 1} reps` }).fill(String(reps));
+        await form.getByRole("textbox", { name: `Set ${index + 1} weight (kg)` }).fill("40");
+      }
+      await page.getByRole("button", { name: "Save workout" }).click();
+      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      await open(page, "/progress");
+      await expect(row).toContainText("+1 rep");
+      await expect(row).toContainText("9 × 40 kg");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await expectNoAxeViolations(page);
+
+      // The next workout no longer shows the tip.
+      await openSquat();
+      await page.getByLabel("Date").fill(day(1));
+      await expect(form.getByText(/^Last time: .*9 × 40 kg/)).toBeVisible();
+      await expect(tip).toHaveCount(0);
+    } finally {
+      for (const saved of await logs()) if (!before.has(saved.id)) await admin.from("workout_logs").delete().eq("id", saved.id);
+    }
+  });
+
   test("everyday foods are found, a near miss shows the closest foods, and the planner offers staples", async ({ page }) => {
     await open(page, "/meals/new");
     const search = page.getByLabel("Add a food");

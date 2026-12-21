@@ -3,6 +3,7 @@ import { nutritionColumns, nutritionFromRow, type NutritionRow } from "@/lib/mea
 import type { DailyTargets } from "@/lib/suggestions";
 import type { createClient } from "@/lib/supabase/server";
 import type { PreferredUnits } from "@/lib/weigh-in";
+import type { EarlierLog } from "@/lib/workouts/progression";
 import { resolveTemplate, resolveTemplateByKey } from "@/lib/workouts/templates";
 
 // Loaders for the Dashboard, Weekly plan, and Progress. They read as the signed-in user,
@@ -92,6 +93,18 @@ export async function loadWorkouts(supabase: Client, from: string, to: string): 
     set_count: (log.workout_log_sets as unknown as { count: number }[])[0]?.count ?? 0,
     duration_min: log.duration_min === null || log.duration_min === undefined ? null : Number(log.duration_min),
   }));
+}
+
+// Every logged set by workout, newest first, for the strength list. One row per workout with its sets inside, so the
+// row limit counts workouts and never cuts a workout's sets. The list says so when the limit is reached.
+export async function loadStrengthLogs(supabase: Client, limit: number): Promise<EarlierLog[] | null> {
+  const { data, error } = await supabase
+    .from("workout_logs")
+    .select("performed_on, workout_log_sets(exercise_key, set_number, reps, seconds, weight_kg)")
+    .order("performed_on", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return error || !data ? null : (data as unknown as EarlierLog[]);
 }
 
 // goal and pace are null for a manual target.

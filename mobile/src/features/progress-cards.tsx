@@ -13,6 +13,7 @@ import { formatKcal } from "@/lib/remaining-format";
 import { chartLayout, chartRanges, DEFAULT_CHART_RANGE, filterByRange, weightChange, type ChartRangeKey } from "@/lib/weight-chart";
 import { formatLengthCm, formatWeightKg, type PreferredUnits, type WeighInFields } from "@/lib/weigh-in";
 import { formatCalendarDate } from "@/lib/workouts/format";
+import { strengthChangeText, strengthLimitNote, strengthListNote, strengthListShown, strengthSetText, type StrengthEntry } from "@/lib/workouts/strength";
 import { Icon } from "~/components/icon";
 import { Alert, Button, Card, NumberField, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
 import { confirmAction, useAction } from "~/lib/actions";
@@ -333,6 +334,49 @@ export function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
             );
           })}
         </View>
+      </Stack>
+    </Card>
+  );
+}
+
+function StrengthRows({ entries, units }: { entries: StrengthEntry[]; units: PreferredUnits }) {
+  const { colors } = useTheme();
+  return (
+    <View>
+      {entries.map((entry, index) => (
+        <View key={entry.key} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 10, gap: 4 }}>
+          <Row align="flex-start" gap={12} style={{ justifyContent: "space-between" }}>
+            <Txt style={{ flex: 1 }} variant="small" weight="semibold">{entry.name}</Txt>
+            <Txt tone={entry.first ? "ink" : "muted"} variant="small" weight={entry.first ? "semibold" : "regular"}>{strengthChangeText(entry, units)}</Txt>
+          </Row>
+          {([["First", entry.first], ["Latest", entry.latest]] as const).map(([label, best]) => best ? (
+            <Row align="flex-start" gap={8} key={label}>
+              <Txt style={{ width: 48 }} tone="muted" variant="small">{label}</Txt>
+              <Txt style={{ flex: 1 }} tone="muted" variant="small"><Txt variant="small">{strengthSetText(entry, best.set, units)}</Txt> · {formatCalendarDate(best.performedOn)}</Txt>
+            </Row>
+          ) : null)}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// Each logged exercise, first and latest best set. Plain numbers: no scores, no good or bad colours. Hidden until a workout is logged.
+export function StrengthCard({ strength, units }: { strength: { entries: StrengthEntry[]; limited: boolean }; units: PreferredUnits }) {
+  const { entries, limited } = strength;
+  if (entries.length === 0) return null;
+  const rest = entries.slice(strengthListShown);
+  return (
+    <Card>
+      <Stack gap={8}>
+        <Txt variant="section">Strength</Txt>
+        <Txt tone="muted" variant="small">{strengthListNote}{limited ? ` ${strengthLimitNote}` : ""}</Txt>
+        <StrengthRows entries={entries.slice(0, strengthListShown)} units={units} />
+        {rest.length > 0 ? (
+          <Fold title={<Txt variant="label">{rest.length} more {rest.length === 1 ? "exercise" : "exercises"}</Txt>}>
+            <StrengthRows entries={rest} units={units} />
+          </Fold>
+        ) : null}
       </Stack>
     </Card>
   );

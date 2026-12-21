@@ -12,7 +12,7 @@ import { Stat, Txt } from "~/components/ui";
 import { BurnedTodayCard, OtherActivityCard, StepsSleepCard } from "~/features/activity-cards";
 import { CheckInCard } from "~/features/check-in-card";
 import { FailedBlock } from "~/features/failed-block";
-import { ActivityListCard, AnswerCard, KcalStrip, LatestWeightTile, WeighInForm, WeighInHistory, WeightChartCard, WorkoutBars, WorkoutsRingTile } from "~/features/progress-cards";
+import { ActivityListCard, AnswerCard, KcalStrip, LatestWeightTile, StrengthCard, WeighInForm, WeighInHistory, WeightChartCard, WorkoutBars, WorkoutsRingTile } from "~/features/progress-cards";
 import { clockNow } from "~/lib/clock";
 import { keys } from "~/lib/query";
 import { sharedClient } from "~/lib/supabase";
@@ -31,7 +31,7 @@ export default function Progress() {
 
   if (screen.loading) return <LoadingView label="Loading progress…" />;
   if (!screen.data) return <ErrorView message={screen.error ?? "Your progress could not be loaded."} offline={screen.offline} onRetry={screen.retry} />;
-  const { trend, history, weeks, plannedDays, goal, pace, checkIn, chart, kcalDays, targetKcal, activity, todayActivity } = screen.data;
+  const { trend, history, weeks, plannedDays, strength, goal, pace, checkIn, chart, kcalDays, targetKcal, activity, todayActivity } = screen.data;
   // Every weight carries its unit, so kg is still true when the saved units could not be read.
   const unitsFailed = screen.data.units === "error";
   const units = screen.data.units === "error" ? "metric" : screen.data.units;
@@ -80,7 +80,7 @@ export default function Progress() {
           <WorkoutsRingTile plannedDays={plannedDays} week={weeks[0]} />
         </>
       )}
-      {/* UX-13: the strength list goes here. */}
+      {strength === "error" ? <FailedBlock title="Strength" what="Your strength list" /> : <StrengthCard strength={strength} units={units} />}
 
       <GroupTitle>Activity</GroupTitle>
       {activity === "error" ? <FailedBlock title="Steps and sleep, last 7 days" what="Your steps and sleep" /> : (

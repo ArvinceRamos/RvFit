@@ -10,6 +10,7 @@ import { clearWorkoutDraft, readWorkoutDraft, workoutDraftKey, writeWorkoutDraft
 import { convertWeightText, maxSetsPerExercise, weightUnit, type LogSlot, type SetFields } from "@/lib/workouts/log";
 import { isBarbellExercise, plateText } from "@/lib/workouts/plates";
 import { lastSessionSets, lastTimeText, progressionPrompt } from "@/lib/workouts/progression";
+import { stuckTip } from "@/lib/workouts/strength";
 
 export type WorkoutLogInitial = {
   logId: string | null;
@@ -136,7 +137,8 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
       .catch(() => { if (!cancelled) setHistory({ date, result: { ok: false } }); });
     return () => { cancelled = true; };
   }, [canLoadHistory, date, exerciseKeysText]);
-  const sessions = history?.date === date && history.result.ok ? history.result.sessions : undefined;
+  const earlier = history?.date === date && history.result.ok ? history.result : undefined;
+  const sessions = earlier?.sessions;
 
   function updateEntry(slotKey: string, change: (entry: EntryState) => EntryState) {
     setEntries((current) => ({ ...current, [slotKey]: change(current[slotKey]) }));
@@ -276,7 +278,8 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
             {choice.cue && <p className="mt-1 text-sm italic text-muted"><span className="sr-only">Form tip: </span>{choice.cue}</p>}
             {sessions && (() => {
               const last = sessions[entry.exerciseKey];
-              const prompt = last ? progressionPrompt(last, choice, slot.plannedSets, units) : null;
+              // One suggestion at most: reaching the top of the range comes before the stuck tip.
+              const prompt = last ? progressionPrompt(last, choice, slot.plannedSets, units) ?? (earlier?.stuck.includes(entry.exerciseKey) ? stuckTip(choice) : null) : null;
               return (
                 <>
                   <p className="mt-1 text-sm text-muted">Last time: {last ? lastTimeText(last, choice.measure, units) : "not logged yet"}</p>

@@ -91,6 +91,32 @@ describe("Progress", () => {
     expect(page).not.toContain(empty);
   });
 
+  it("fails the strength list alone, and hides it when nothing is logged", async () => {
+    const page = await html("workout_logs");
+    expect(page).toContain("Your strength list could not be loaded.");
+    expect(page).toContain("8,500");
+    expect(await html()).not.toContain("Strength");
+  });
+
+  it("lists each exercise, folds a long list, and says when only the latest workouts were read", async () => {
+    const keys = ["leg-press", "push-up", "seated-leg-curl", "goblet-squat", "glute-bridge", "split-squat"];
+    const logs = ["2026-12-20", "2026-12-13"].map((performed_on, index) => ({
+      performed_on,
+      workout_log_sets: keys.map((exercise_key) => ({ exercise_key, set_number: 1, reps: 10 - index, seconds: null, weight_kg: exercise_key === "leg-press" ? 100 - index * 10 : null })),
+    }));
+    const page = async (rows: unknown[]) => {
+      const result = await loadProgress(database([], preferences), today, now);
+      if (!result.ok) throw new Error(result.error);
+      const { strengthEntries } = await import("@/lib/workouts/strength");
+      return renderToStaticMarkup(<ProgressView now={now} result={{ ...result, strength: { entries: strengthEntries(rows as typeof logs), limited: rows.length > 2 } }} timeZone="UTC" />);
+    };
+    const short = await page(logs);
+    expect(short).toContain("+10 kg");
+    expect(short).toMatch(/1 more.*exercise/);
+    expect(short).not.toContain("workouts are read");
+    expect(await page([...logs, ...logs])).toContain("Only your latest 1,000 workouts are read.");
+  });
+
   it("fails as one page only when nothing could be read", async () => {
     expect(await load(...Object.keys(saved), "profiles", "user_preferences")).toEqual({ ok: false, error: "Your progress could not be loaded. Please try again." });
   });
