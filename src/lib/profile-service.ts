@@ -1,11 +1,11 @@
-// Profile, preferences, weigh-in and name saves shared by the website's server actions
-// (src/app/profile, preferences, progress and account actions) and the phone app's services
+// Profile, food settings, training plan, weigh-in and name saves shared by the website's server actions
+// (src/app/profile, meals/settings, workouts/plan, progress and account actions) and the phone app's services
 // (mobile/src/services/profile.ts and account.ts). Each caller checks who is signed in first.
 import { calculationConfig } from "@/lib/calc/config";
 import { validateDisplayName } from "@/lib/display-name";
 import { isUuid } from "@/lib/meal";
 import { loadChartWeighIns } from "@/lib/overview-data";
-import { availableAllergyTags, diffAvoidedFoods, validatePreferences } from "@/lib/preferences";
+import { availableAllergyTags, diffAvoidedFoods, validateFoodSettings, validateTrainingPlan } from "@/lib/preferences";
 import { buildProfileSave } from "@/lib/profile-save";
 import type { ChartPoint } from "@/lib/progress-data";
 import { readWeighInFields, validateWeighIn, type ValidWeighIn } from "@/lib/weigh-in";
@@ -16,7 +16,8 @@ import { resendWindowMs, type ServiceContext, type ServiceResult } from "@/lib/s
 /** What the callers say when nobody is signed in. */
 export const profileSignInErrors = {
   saveTarget: "You must be signed in to save a target.",
-  savePreferences: "You must be signed in to save preferences.",
+  saveFoodSettings: "You must be signed in to save food settings.",
+  saveTrainingPlan: "You must be signed in to save a training plan.",
   weightChart: "You must be signed in.",
   deleteWeighIn: "You must be signed in to delete a weigh-in.",
   saveWeighIn: "You must be signed in to save a weigh-in.",
@@ -54,31 +55,32 @@ export async function saveProfileAndTarget({ supabase }: ServiceContext, raw: un
   return { ok: true };
 }
 
-const preferencesError = "Your preferences could not be saved. Please try again.";
+// Allergies and the training plan share one user_preferences row. Each save below sends only its own
+// columns, and the upsert updates only the columns it is sent, so neither can change the other's data.
+// On a first save the other half stays empty: no allergies, or no training plan yet.
 
-export async function savePreferences({ supabase, userId }: ServiceContext, rawPreferences: unknown): Promise<ServiceResult> {
+const foodSettingsError = "Your food settings could not be saved. Please try again.";
+
+export async function saveFoodSettings({ supabase, userId }: ServiceContext, raw: unknown): Promise<ServiceResult> {
   // Check allergy choices against the real catalog, not against what the screen sent.
   const { data: catalogTags, error: catalogError } = await supabase.from("foods").select("diet_tags");
   if (catalogError) {
-    logError("preferences.loadCatalog", catalogError);
-    return { ok: false, error: preferencesError };
+    logError("foodSettings.loadCatalog", catalogError);
+    return { ok: false, error: foodSettingsError };
   }
-  const validated = validatePreferences(rawPreferences, availableAllergyTags(catalogTags.map((food) => food.diet_tags)));
+  const validated = validateFoodSettings(raw, availableAllergyTags(catalogTags.map((food) => food.diet_tags)));
   if (!validated.ok) return validated;
-  const preferences = validated.data;
+  const settings = validated.data;
 
   // Allergy tags are saved first so the safety filter is never left behind by a later failure.
-  const { error: preferencesSaveError } = await supabase.from("user_preferences").upsert({
+  const { error: saveError } = await supabase.from("user_preferences").upsert({
     user_id: userId,
-    allergy_tags: preferences.allergy_tags,
-    experience: preferences.experience,
-    equipment: preferences.equipment,
-    training_days: preferences.training_days,
+    allergy_tags: settings.allergy_tags,
     updated_at: new Date().toISOString(),
   });
-  if (preferencesSaveError) {
-    logError("preferences.save", preferencesSaveError);
-    return { ok: false, error: preferencesError };
+  if (saveError) {
+    logError("foodSettings.save", saveError);
+    return { ok: false, error: foodSettingsError };
   }
 
   const { data: currentAvoided, error: currentError } = await supabase
@@ -86,21 +88,21 @@ export async function savePreferences({ supabase, userId }: ServiceContext, rawP
     .select("food_id")
     .eq("user_id", userId);
   if (currentError) {
-    logError("preferences.loadAvoided", currentError);
-    return { ok: false, error: preferencesError };
+    logError("foodSettings.loadAvoided", currentError);
+    return { ok: false, error: foodSettingsError };
   }
 
   const { toAdd, toRemove } = diffAvoidedFoods(
     currentAvoided.map((row) => row.food_id),
-    preferences.avoided_food_ids,
+    settings.avoided_food_ids,
   );
   if (toAdd.length > 0) {
     const { error } = await supabase
       .from("user_avoided_foods")
       .insert(toAdd.map((foodId) => ({ user_id: userId, food_id: foodId })));
     if (error) {
-      logError("preferences.addAvoided", error);
-      return { ok: false, error: preferencesError };
+      logError("foodSettings.addAvoided", error);
+      return { ok: false, error: foodSettingsError };
     }
   }
   if (toRemove.length > 0) {
@@ -110,9 +112,23 @@ export async function savePreferences({ supabase, userId }: ServiceContext, rawP
       .eq("user_id", userId)
       .in("food_id", toRemove);
     if (error) {
-      logError("preferences.removeAvoided", error);
-      return { ok: false, error: preferencesError };
+      logError("foodSettings.removeAvoided", error);
+      return { ok: false, error: foodSettingsError };
     }
+  }
+  return { ok: true };
+}
+
+export async function saveTrainingPlan({ supabase, userId }: ServiceContext, raw: unknown): Promise<ServiceResult> {
+  const validated = validateTrainingPlan(raw);
+  if (!validated.ok) return validated;
+
+  const { error } = await supabase
+    .from("user_preferences")
+    .upsert({ user_id: userId, ...validated.data, updated_at: new Date().toISOString() });
+  if (error) {
+    logError("trainingPlan.save", error);
+    return { ok: false, error: "Your training plan could not be saved. Please try again." };
   }
   return { ok: true };
 }

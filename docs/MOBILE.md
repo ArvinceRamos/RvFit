@@ -77,8 +77,11 @@ local Supabase. Nothing is pushed, deployed or published to a store. iOS has nev
 | `/workouts` | Train tab | Plan with Swap and Reset to default, recent workouts with Edit and Delete. |
 | `/workouts/log/new`, `/workouts/log/[id]` | `workout/new`, `workout/[id]` | Reps and Weight labels shown once, above the first set. |
 | `/progress` | Progress tab | Weigh-ins, chart, calories strip, check-in, steps, sleep, workouts per week. |
-| `/profile`, `/account` | Me tab | Profile and targets, check-in, account, appearance, log out, delete account. |
-| `/preferences` | `preferences` | |
+| `/profile`, `/account` | Me tab | Target summary, links to the three pages below, account, appearance, log out, delete account. |
+| `/profile/target` | `target` | Change target: the check-in, then the form. |
+| `/workouts/plan` | `training-plan` | Experience, equipment and training days. |
+| `/meals/settings` | `food-settings` | Allergies and foods to avoid. |
+| `/preferences` | `preferences` | Old address. Opens Me, on both. |
 | `/privacy`, `/terms`, `/glossary` | `privacy`, `terms`, `glossary` | |
 | `DELETE /api/account` | used by Me → Delete account | New endpoint for the app. |
 | `/api/health` | — | Server only. |

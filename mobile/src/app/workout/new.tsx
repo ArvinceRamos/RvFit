@@ -11,7 +11,7 @@ async function load(dayKey: string) {
   const { data: saved, error } = await supabase.from("user_preferences").select("experience, equipment, training_days").maybeSingle();
   if (error) return { ok: false as const, error: "This workout could not be loaded. Please try again." };
   const key = saved ? templateKey(saved.experience, saved.training_days, saved.equipment) : null;
-  if (!key) return { ok: false as const, error: "Save your training preferences first, then log a workout from Train." };
+  if (!key) return { ok: false as const, error: "Set up your training plan first, then log a workout from Train." };
   const rules = await loadLogRules(sharedClient, key);
   const template = rules ? planForLog(key, rules.swaps) : null;
   const templateDay = template?.days.find((item) => item.key === dayKey);

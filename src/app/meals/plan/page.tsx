@@ -14,7 +14,7 @@ export default async function MealPlanPage() {
   let body: React.ReactNode;
   if (context.status === "error") {
     // Without saved allergies and avoided foods, show nothing rather than unfiltered foods.
-    body = <p className="alert-danger mt-6" role="alert">Your preferences could not be loaded. Please try again.</p>;
+    body = <p className="alert-danger mt-6" role="alert">Your food settings could not be loaded. Please try again.</p>;
   } else if (!context.target) {
     body = (
       <p className="mt-6 text-sm text-muted">

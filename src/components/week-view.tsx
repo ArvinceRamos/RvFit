@@ -15,7 +15,7 @@ function dayParts(date: string): { weekday: string; short: string } {
 
 const kcal = (value: number) => Math.round(value).toLocaleString("en-US");
 
-// The current week, Monday to Sunday, from saved meals, workouts, and Preferences. Read-only.
+// The current week, Monday to Sunday, from saved meals, workouts, and the training plan. Read-only.
 // Rendered on the server; "this week" comes from the user's today (see requestClock).
 export function WeekView({ result }: { result: WeekResult }) {
   if (!result.ok) return <p className="alert-danger mt-6" role="alert">{result.error}</p>;
@@ -103,8 +103,8 @@ export function WeekView({ result }: { result: WeekResult }) {
         <h2 className="section-title">This week&apos;s plan</h2>
         {plan === null ? (
           <p className="mt-3 text-sm text-muted">
-            Save your experience, equipment, and training days in Preferences to see your workout days here.{" "}
-            <Link className="font-semibold text-ink underline" href="/preferences">Go to Preferences</Link>
+            Save your experience, equipment, and training days to see your workout days here.{" "}
+            <Link className="font-semibold text-ink underline" href="/workouts/plan">Set up training plan</Link>
           </p>
         ) : (
           <ul className="mt-3 grid gap-2 md:grid-cols-2 md:gap-x-[30px] lg:grid-cols-3">

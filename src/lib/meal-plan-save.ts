@@ -69,7 +69,7 @@ export function checkPlanFoods(meals: readonly ValidMeal[], foods: readonly Plan
       const food = byId.get(item.food_id);
       if (!food) return "A food in the plan was not found. Make a new plan.";
       if (!(plannerGroups as readonly string[]).includes(food.role)) return `${food.name} is not a Protein, Carbs, or Fats food.`;
-      if (isExcluded(food, exclusions)) return `${food.name} matches an allergy or avoided food in your preferences.`;
+      if (isExcluded(food, exclusions)) return `${food.name} matches an allergy or avoided food in your food settings.`;
       if (!food.portion_class) return `${food.name} cannot be planned yet.`;
       if (inMeal.has(food.id)) return `${food.name} appears twice in one planned meal.`;
       inMeal.add(food.id);

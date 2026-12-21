@@ -15,6 +15,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Preferences became Food settings and Training plan. Me links to both, so old links land there.
+  async redirects() {
+    return [{ source: "/preferences", destination: "/profile", permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

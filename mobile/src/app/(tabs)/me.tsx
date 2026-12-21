@@ -1,93 +1,83 @@
-import { router } from "expo-router";
-import { useRef } from "react";
-import type { ScrollView } from "react-native";
-import type { ActivityLevel, FormulaBranch } from "@/lib/calc/config";
-import { loadCheckInData } from "@/lib/check-in-data";
+import { router, type Href } from "expo-router";
+import { Fragment } from "react";
+import { Pressable } from "react-native";
 import { savedDisplayName } from "@/lib/display-name";
 import { DISCLAIMER } from "@/lib/legal";
-import { Icon } from "~/components/icon";
+import { loadCurrentTarget, targetSourceLabel } from "@/lib/target-data";
+import { goalPaceLabel } from "@/lib/target-options";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
-import { Alert, Button, Card, Row, Stack, TextLink, Txt } from "~/components/ui";
+import { Alert, Card, Divider, Stack, TextLink, Txt } from "~/components/ui";
 import { AccountCard, AppearanceCard, DeleteAccountSection, HelpLinks, LogoutButton } from "~/features/account-cards";
-import { CheckInCard } from "~/features/check-in-card";
-import { ProfileForm, type CurrentTarget, type SavedProfile } from "~/features/profile-form";
 import { useUser } from "~/lib/auth";
-import { clockNow } from "~/lib/clock";
 import { keys } from "~/lib/query";
-import { sharedClient, supabase } from "~/lib/supabase";
+import { sharedClient } from "~/lib/supabase";
 import { useScreenData } from "~/lib/use-screen-data";
-import { useTheme } from "~/theme/theme";
 
-// The same reads as the web Profile page.
+const savedOn = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+
+const settingsLinks: { href: Href; title: string; detail: string }[] = [
+  { href: "/target", title: "Change target", detail: "Your details, goal and calories" },
+  { href: "/training-plan", title: "Training plan", detail: "Experience, equipment and days" },
+  { href: "/food-settings", title: "Food settings", detail: "Allergies and foods to avoid" },
+];
+
 async function loadMe() {
-  const { now, today } = clockNow();
-  const [{ data: profile, error: profileError }, { data: targets, error: targetError }, { data: weighIns, error: weightError }, checkInData] = await Promise.all([
-    supabase.from("profiles").select("age_years, sex_formula_branch, height_cm, activity_level, preferred_units").maybeSingle(),
-    supabase.from("calorie_targets").select("source, target_kcal, goal, pace, protein_g, carbs_g, fat_g, fiber_g, calculation_inputs, created_at").order("created_at", { ascending: false }).limit(1),
-    supabase.from("body_logs").select("weight_kg").not("weight_kg", "is", null).order("logged_at", { ascending: false }).limit(1),
-    loadCheckInData(sharedClient, now, today),
-  ]);
-  if (profileError || targetError || weightError || checkInData === "error") return { ok: false as const, error: "Your profile could not be loaded. Please try again." };
-  const saved: SavedProfile | null = profile
-    ? {
-        age_years: profile.age_years === null ? null : Number(profile.age_years),
-        sex: (profile.sex_formula_branch as FormulaBranch | null) ?? null,
-        height_cm: profile.height_cm === null ? null : Number(profile.height_cm),
-        activity: (profile.activity_level as ActivityLevel | null) ?? null,
-        units: profile.preferred_units === "imperial" ? "imperial" : "metric",
-      }
-    : null;
-  const row = targets?.[0];
-  const inputs = row?.calculation_inputs as Record<string, unknown> | null | undefined;
-  const current: CurrentTarget | null = row
-    ? {
-        source: row.source as "calculated" | "manual",
-        fromCheckIn: Boolean(inputs && typeof inputs === "object" && "check_in" in inputs),
-        kcal: Number(row.target_kcal),
-        goal: (row.goal as CurrentTarget["goal"]) ?? null,
-        pace: (row.pace as CurrentTarget["pace"]) ?? null,
-        macros: { protein_g: Number(row.protein_g), carbs_g: Number(row.carbs_g), fat_g: Number(row.fat_g), fiber_g: Number(row.fiber_g) },
-        created_at: row.created_at as string,
-      }
-    : null;
-  return { ok: true as const, profile: saved, current, latestWeightKg: weighIns?.[0] ? Number(weighIns[0].weight_kg) : null, checkIn: checkInData };
+  const target = await loadCurrentTarget(sharedClient);
+  if (target === "error") return { ok: false as const, error: "Your target could not be loaded. Please try again." };
+  return { ok: true as const, target };
 }
 
-// Me (web: /profile): Profile and targets, then account settings, Preferences, help and deletion.
+// Me (web: /profile): the target at a glance, the three places to change things, then the account.
 export default function Me() {
   const user = useUser();
-  const { colors } = useTheme();
-  const scrollRef = useRef<ScrollView>(null);
   const screen = useScreenData([...keys.profile, "me"], loadMe);
   if (screen.loading) return <LoadingView label="Loading your profile…" />;
   if (!screen.data && screen.offline) return <ErrorView message="" offline onRetry={screen.retry} />;
-  const data = screen.data;
+  const target = screen.data?.target;
+  const goalLabel = target ? goalPaceLabel(target.goal, target.pace) : null;
+  // Without a first target there is nothing to change yet; after a failed read there may be.
+  const links = settingsLinks.filter((link) => target !== null || link.href !== "/target");
 
   return (
-    <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} scrollRef={scrollRef} topInset>
+    <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} topInset>
       <Txt variant="title">Me</Txt>
-      <Card compact>
-        <Row gap={12}>
-          <Icon color={colors.accentText} name="preferences" size={22} />
-          <Stack gap={2} style={{ flex: 1 }}>
-            <Txt weight="semibold">Preferences</Txt>
-            <Txt tone="muted" variant="small">Allergies, avoided foods and your training plan.</Txt>
-          </Stack>
-          <Button onPress={() => router.push("/preferences")} size="sm" variant="secondary">Open</Button>
-        </Row>
+      <Card>
+        <Stack gap={6}>
+          <Txt variant="section">Current target</Txt>
+          {!screen.data ? (
+            <Alert tone="danger">{screen.error ?? "Your target could not be loaded. Please try again."}</Alert>
+          ) : !target ? (
+            // The profile and its age confirmation are created when the first target is saved.
+            <Txt tone="muted" variant="small">You do not have a saved target yet. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then press Save to my account.</Txt>
+          ) : (
+            <>
+              <Txt variant="metric">{target.kcal.toLocaleString("en-US")} kcal</Txt>
+              {goalLabel ? <Txt variant="small" weight="semibold">Goal: {goalLabel}</Txt> : null}
+              <Txt variant="small">
+                {`Protein ${target.macros.protein_g} g · Carbs ${target.macros.carbs_g} g · Fat ${target.macros.fat_g} g · Fiber ${target.macros.fiber_g} g`}
+              </Txt>
+              <Txt tone="muted" variant="small">
+                {`${targetSourceLabel(target)} · ${savedOn.format(new Date(target.created_at))}`}
+              </Txt>
+            </>
+          )}
+        </Stack>
       </Card>
 
-      {!data ? (
-        <Alert tone="danger">{screen.error ?? "Your profile could not be loaded. Please try again."}</Alert>
-      ) : !data.profile ? (
-        // The profile and its age confirmation are created when the first target is saved.
-        <Txt tone="muted" variant="small">You do not have a saved target yet. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then press Save to my account.</Txt>
-      ) : (
-        <>
-          {data.checkIn ? <CheckInCard checkIn={data.checkIn.checkIn} units={data.profile.units} /> : null}
-          <ProfileForm current={data.current} latestWeightKg={data.latestWeightKg} profile={data.profile} scrollRef={scrollRef} />
-        </>
-      )}
+      <Card style={{ paddingVertical: 4 }}>
+        {links.map((link, index) => (
+          <Fragment key={link.title}>
+            {index > 0 ? <Divider /> : null}
+            <Pressable accessibilityLabel={`${link.title}. ${link.detail}`} accessibilityRole="link" onPress={() => router.push(link.href)} style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 }}>
+              <Stack gap={0} style={{ flex: 1 }}>
+                <Txt weight="semibold">{link.title}</Txt>
+                <Txt tone="muted" variant="small">{link.detail}</Txt>
+              </Stack>
+              <Txt tone="muted">▸</Txt>
+            </Pressable>
+          </Fragment>
+        ))}
+      </Card>
 
       <AccountCard email={user.email ?? ""} name={savedDisplayName(user.user_metadata)} />
       <AppearanceCard />

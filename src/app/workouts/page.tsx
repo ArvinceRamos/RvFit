@@ -110,15 +110,15 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
         <p className="alert-danger mt-6" role="alert">Your workout plan could not be loaded. Please try again.</p>
       ) : !template ? (
         <div className="mt-6 grid gap-3">
-          <p className="text-sm text-muted">Save your experience, equipment, and training days in Preferences to see your workout plan.</p>
-          <Link className="btn-primary w-fit" href="/preferences">Go to Preferences</Link>
+          <p className="text-sm text-muted">Save your experience, equipment, and training days to see your workout plan.</p>
+          <Link className="btn-primary w-fit" href="/workouts/plan">Set up training plan</Link>
         </div>
       ) : (
         <>
           <p className="mt-3 text-sm text-muted">
             {planSummary(template.level, template.days.length, template.equipment)} ·{" "}
             {nextUp && <>{nextUp.done} of {nextUp.planned} done this week ·{" "}</>}
-            <Link className="font-semibold text-ink underline" href="/preferences">Change plan</Link>
+            <Link className="font-semibold text-ink underline" href="/workouts/plan">Change plan</Link>
           </p>
           {suggestedWeek && <p className="mt-1 text-sm text-muted">{suggestedWeek}</p>}
           {nextUp?.status === "done" && <p className="mt-6 font-semibold">All {nextUp.planned} workouts are done this week.</p>}

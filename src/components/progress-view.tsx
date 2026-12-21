@@ -82,7 +82,7 @@ function LatestWeightTile({ history, units, now, timeZone }: { history: WeighInR
   );
 }
 
-// This week's workouts against the training days saved in Preferences. The ring stops at full.
+// This week's workouts against the training days saved in the training plan. The ring stops at full.
 function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays: number | null }) {
   const radius = 26;
   const circumference = 2 * Math.PI * radius;
@@ -113,7 +113,7 @@ function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays:
           {plannedDays ? <span className="text-lg text-muted"> / {plannedDays}</span> : null}
         </p>
         <p className="mt-1 text-sm text-muted">
-          {plannedDays ? `Week of ${formatCalendarDate(week.week_start)}` : <Link className="font-semibold text-ink underline" href="/preferences">Set training days</Link>}
+          {plannedDays ? `Week of ${formatCalendarDate(week.week_start)}` : <Link className="font-semibold text-ink underline" href="/workouts/plan">Set training days</Link>}
         </p>
       </div>
     </div>
@@ -377,7 +377,7 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
       {goalLabel && (
         <p className="-mb-4 text-sm text-muted">
           Goal: <span className="font-semibold text-ink">{goalLabel}</span> ·{" "}
-          <Link className="font-semibold text-ink underline" href="/profile">Target check-in</Link>
+          <Link className="font-semibold text-ink underline" href="/profile/target">Target check-in</Link>
         </p>
       )}
       {/* Weigh in first, then the two weight numbers. One 3-column rhythm all the way down, so edges line up. */}

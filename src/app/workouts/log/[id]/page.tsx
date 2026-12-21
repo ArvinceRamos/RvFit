@@ -15,7 +15,7 @@ export default async function EditWorkoutLogPage({ params }: PageProps<"/workout
   const log = await loadSavedLog(supabase, id);
   if (!log) notFound();
 
-  // An edit keeps the workout's own plan, even if Preferences have changed since.
+  // An edit keeps the workout's own plan, even if the training plan has changed since.
   const rules = await loadLogRules(supabase, log.template_key);
   const savedExercises = savedExercisesBySlot(log);
   const template = rules ? planForLog(log.template_key, rules.swaps) : null;

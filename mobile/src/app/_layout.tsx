@@ -101,7 +101,10 @@ function Navigation() {
           <Stack.Screen name="foods" options={{ title: "Browse foods" }} />
           <Stack.Screen name="workout/new" options={{ title: "Log workout" }} />
           <Stack.Screen name="workout/[id]" options={{ title: "Edit workout" }} />
-          <Stack.Screen name="preferences" options={{ title: "Preferences" }} />
+          <Stack.Screen name="target" options={{ title: "Change target" }} />
+          <Stack.Screen name="training-plan" options={{ title: "Training plan" }} />
+          <Stack.Screen name="food-settings" options={{ title: "Food settings" }} />
+          <Stack.Screen name="preferences" options={{ headerShown: false }} />
         </Stack.Protected>
 
         {/* Both: the guest setup works signed in too (Results then saves straight to the account). */}

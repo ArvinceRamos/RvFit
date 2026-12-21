@@ -67,7 +67,7 @@ export default function MealPlan() {
   const intro = <Txt tone="muted" variant="small">Pick the foods you have. The plan fits your saved target as closely as these foods allow. It is a starting estimate, not a promise.</Txt>;
   if (context.status === "error") {
     // Without saved allergies and avoided foods, show nothing rather than unfiltered foods.
-    return <Screen>{intro}<Alert tone="danger">Your preferences could not be loaded. Please try again.</Alert></Screen>;
+    return <Screen>{intro}<Alert tone="danger">Your food settings could not be loaded. Please try again.</Alert></Screen>;
   }
   if (!context.target) {
     return (

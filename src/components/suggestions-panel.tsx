@@ -95,7 +95,7 @@ export function SuggestionsPanel({ view, date, onAdd }: { view: SuggestionsView;
                 </div>
               ))}
             </div>
-            <p className="mt-6 text-sm text-muted">Suggestions skip foods that match the allergies and avoided foods saved in your <Link className="font-semibold underline" href="/preferences">preferences</Link>. {allergenNotice}</p>
+            <p className="mt-6 text-sm text-muted">Suggestions skip foods that match the allergies and avoided foods saved in your <Link className="font-semibold underline" href="/meals/settings">food settings</Link>. {allergenNotice}</p>
           </div>
         </>
       )}

@@ -56,21 +56,13 @@ export function trainingDayOptions(experience: Experience): number[] {
   return Array.from({ length: max - min + 1 }, (_, index) => min + index);
 }
 
-export type PreferencesInput = {
-  allergyTags: string[];
-  avoidedFoodIds: string[];
-  experience: string;
-  equipment: string;
-  trainingDays: number;
-};
+// Food settings and the training plan are two forms. Each has its own check and its own save, and neither
+// carries the other's fields, so saving one can never change the other.
+export type FoodSettingsValues = { allergyTags: DietTag[]; avoidedFoodIds: string[] };
+export type TrainingPlanValues = { experience: Experience; equipment: Equipment; trainingDays: number };
 
-export type ValidPreferences = {
-  allergy_tags: DietTag[];
-  avoided_food_ids: string[];
-  experience: Experience;
-  equipment: Equipment;
-  training_days: number;
-};
+export type ValidFoodSettings = { allergy_tags: DietTag[]; avoided_food_ids: string[] };
+export type ValidTrainingPlan = { experience: Experience; equipment: Equipment; training_days: number };
 
 // Only offer allergy options that appear on at least one catalog food, in a fixed order.
 export function availableAllergyTags(catalogTagLists: (string[] | null)[]): DietTag[] {
@@ -88,12 +80,12 @@ function failure(error: string): Result<never> {
   return { ok: false, error };
 }
 
-export function validatePreferences(raw: unknown, offeredTags: readonly string[]): Result<ValidPreferences> {
-  if (!raw || typeof raw !== "object") return failure("Preference details are invalid.");
+export function validateFoodSettings(raw: unknown, offeredTags: readonly string[]): Result<ValidFoodSettings> {
+  if (!raw || typeof raw !== "object") return failure("Food settings are invalid.");
   const input = raw as Record<string, unknown>;
 
   if (!isStringArray(input.allergyTags) || !isStringArray(input.avoidedFoodIds)) {
-    return failure("Preference details are invalid.");
+    return failure("Food settings are invalid.");
   }
   const allergyTags = [...new Set(input.allergyTags)];
   if (allergyTags.some((tag) => !offeredTags.includes(tag))) {
@@ -104,6 +96,13 @@ export function validatePreferences(raw: unknown, offeredTags: readonly string[]
   if (avoidedFoodIds.some((id) => !uuidPattern.test(id))) {
     return failure("Choose foods from the list.");
   }
+
+  return { ok: true, data: { allergy_tags: allergyTags as DietTag[], avoided_food_ids: avoidedFoodIds } };
+}
+
+export function validateTrainingPlan(raw: unknown): Result<ValidTrainingPlan> {
+  if (!raw || typeof raw !== "object") return failure("Training plan details are invalid.");
+  const input = raw as Record<string, unknown>;
 
   const experience = experiences.find((value) => value === input.experience);
   if (!experience) return failure("Choose beginner or intermediate.");
@@ -116,16 +115,7 @@ export function validatePreferences(raw: unknown, offeredTags: readonly string[]
     return failure(`Training days must be a whole number from ${min} to ${max} for ${experience}.`);
   }
 
-  return {
-    ok: true,
-    data: {
-      allergy_tags: allergyTags as DietTag[],
-      avoided_food_ids: avoidedFoodIds,
-      experience,
-      equipment,
-      training_days: trainingDays,
-    },
-  };
+  return { ok: true, data: { experience, equipment, training_days: trainingDays } };
 }
 
 export function diffAvoidedFoods(current: string[], next: string[]): { toAdd: string[]; toRemove: string[] } {
@@ -139,49 +129,48 @@ export function diffAvoidedFoods(current: string[], next: string[]): { toAdd: st
 
 type ReadResult<T> = { data: T | null; error: unknown };
 
-export type PreferencesPageData = {
+export type FoodSettingsData = {
   foods: { id: string; name: string; role: string; preparation_state: string; diet_tags: string[] | null }[];
   offeredTags: DietTag[];
-  initial: {
-    allergyTags: DietTag[];
-    avoidedFoodIds: string[];
-    experience: Experience;
-    equipment: Equipment;
-    trainingDays: number;
-  };
-  // False when no preferences row exists yet, so the values shown are unsaved defaults.
-  isSaved: boolean;
+  initial: FoodSettingsValues;
 };
 
 /**
- * Builds the Preferences form values from the three reads.
+ * Builds the Food settings form values from the three reads.
  * Returns null if any read failed. Showing empty values after a failed read would let
  * Save overwrite the user's real allergy tags and avoided foods.
  */
-export function preferencesPageData(
-  catalog: ReadResult<PreferencesPageData["foods"]>,
-  saved: ReadResult<{ allergy_tags: string[] | null; experience: string | null; equipment: string | null; training_days: number | null }>,
+export function foodSettingsData(
+  catalog: ReadResult<FoodSettingsData["foods"]>,
+  saved: ReadResult<{ allergy_tags: string[] | null }>,
   avoided: ReadResult<{ food_id: string }[]>,
-): PreferencesPageData | null {
+): FoodSettingsData | null {
   if (catalog.error || saved.error || avoided.error || !catalog.data || !avoided.data) return null;
 
-  const row = saved.data;
-  const foods = catalog.data;
-  const experience = experiences.find((value) => value === row?.experience) ?? "beginner";
-  const equipment = equipmentOptions.find((value) => value === row?.equipment) ?? "bodyweight";
-  const trainingDays = row && trainingDayOptions(experience).includes(row.training_days ?? 0) ? row.training_days! : 3;
-  const offeredTags = availableAllergyTags(foods.map((food) => food.diet_tags));
-
+  const offeredTags = availableAllergyTags(catalog.data.map((food) => food.diet_tags));
   return {
-    foods,
+    foods: catalog.data,
     offeredTags,
     initial: {
-      allergyTags: dietTags.filter((tag) => offeredTags.includes(tag) && row?.allergy_tags?.includes(tag)),
+      allergyTags: dietTags.filter((tag) => offeredTags.includes(tag) && saved.data?.allergy_tags?.includes(tag)),
       avoidedFoodIds: avoided.data.map((item) => item.food_id),
-      experience,
-      equipment,
-      trainingDays,
     },
-    isSaved: row !== null,
   };
+}
+
+export type SavedTrainingPlan = { experience: string | null; equipment: string | null; training_days: number | null };
+
+/** The saved row also holds allergies, so a row alone does not mean a training plan was chosen. */
+export function hasTrainingPlan(row: SavedTrainingPlan | null | undefined): boolean {
+  return row != null && row.experience !== null && row.equipment !== null && row.training_days !== null;
+}
+
+/** Builds the Training plan form values. Null if the read failed. isSaved is false while the values are only suggestions. */
+export function trainingPlanData(saved: ReadResult<SavedTrainingPlan>): { initial: TrainingPlanValues; isSaved: boolean } | null {
+  if (saved.error) return null;
+  const row = saved.data;
+  const experience = experiences.find((value) => value === row?.experience) ?? "beginner";
+  const equipment = equipmentOptions.find((value) => value === row?.equipment) ?? "bodyweight";
+  const trainingDays = trainingDayOptions(experience).find((days) => days === row?.training_days) ?? 3;
+  return { initial: { experience, equipment, trainingDays }, isSaved: hasTrainingPlan(row) };
 }

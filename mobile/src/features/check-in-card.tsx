@@ -11,9 +11,10 @@ import { acceptCheckIn } from "~/services/profile";
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
-// Target check-in on Progress and Me (web: src/components/check-in-card.tsx). It only suggests:
+// Target check-in on Progress and Change target (web: src/components/check-in-card.tsx). It only suggests:
 // a new target is saved only when the user presses "Use … kcal", keeping the goal, pace and macro split.
-export function CheckInCard({ checkIn, units, onSaved }: { checkIn: CheckIn; units: PreferredUnits; onSaved?: () => void }) {
+// onEditTarget: on Change target the form is on the same screen, so the links scroll to it.
+export function CheckInCard({ checkIn, units, onSaved, onEditTarget = () => router.push("/target") }: { checkIn: CheckIn; units: PreferredUnits; onSaved?: () => void; onEditTarget?: () => void }) {
   const [savedKcal, setSavedKcal] = useState<number>();
   // The card is kept on screen before the reload, which would otherwise hide it (the new target has no check-in yet).
   const accept = useAction(acceptCheckIn, "Your target could not be saved. Please try again.", (result) => {
@@ -70,7 +71,7 @@ export function CheckInCard({ checkIn, units, onSaved }: { checkIn: CheckIn; uni
         <>
           {trend}
           <Alert tone="warn">{UNDERWEIGHT_LOSS_MESSAGE}</Alert>
-          <Txt tone="muted" variant="xs"><TextLink onPress={() => router.push("/me")}>Change your goal in Me</TextLink></Txt>
+          <Txt tone="muted" variant="xs"><TextLink onPress={onEditTarget}>Change your goal in Me</TextLink></Txt>
         </>
       );
     } else if (checkIn.status === "log_first") {
@@ -102,7 +103,7 @@ export function CheckInCard({ checkIn, units, onSaved }: { checkIn: CheckIn; uni
             <Txt tone="muted" variant="xs">Saves a new target. Your goal, pace and macro split stay the same.</Txt>
             <FormError message={accept.error} />
             <Txt tone="muted" variant="xs">
-              Prefer another number? <TextLink onPress={() => router.push("/me")}>Change your target in Me</TextLink>.
+              Prefer another number? <TextLink onPress={onEditTarget}>Change your target in Me</TextLink>.
             </Txt>
           </Tile>
         </>

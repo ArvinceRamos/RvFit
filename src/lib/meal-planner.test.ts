@@ -473,10 +473,10 @@ describe("totals and notes", () => {
 describe("validation", () => {
   it("rejects allergy-tagged and avoided foods", () => {
     expect(planError({ exclusions: { allergyTags: ["dairy"], avoidedFoodIds: [] }, foods: { protein: [whey], carb: [], fat: [] } })).toBe(
-      "Whey protein powder matches an allergy or avoided food in your preferences.",
+      "Whey protein powder matches an allergy or avoided food in your food settings.",
     );
     expect(planError({ exclusions: { allergyTags: [], avoidedFoodIds: ["rice"] } })).toBe(
-      "Rice, white, long-grain, cooked matches an allergy or avoided food in your preferences.",
+      "Rice, white, long-grain, cooked matches an allergy or avoided food in your food settings.",
     );
   });
 

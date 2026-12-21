@@ -14,7 +14,11 @@ export function toAppRoute(webHref: string): Href {
     "/workouts/log/new": "/workout/new",
     "/profile": "/me",
     "/progress": "/progress",
-    "/preferences": "/preferences",
+    "/profile/target": "/target",
+    "/meals/settings": "/food-settings",
+    "/workouts/plan": "/training-plan",
+    // Split into Food settings and Training plan; Me links to both.
+    "/preferences": "/me",
     "/foods": "/foods",
     "/week": "/week",
     "/start": "/start",

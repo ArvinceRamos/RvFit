@@ -26,7 +26,7 @@ export function DeleteAccountSection() {
   }
 
   return (
-    <section className="card card-danger mt-[30px]">
+    <section className="card card-danger mt-5 md:mt-[30px]">
       <h2 className="section-title">Delete my account and data</h2>
       {!confirming ? (
         <>

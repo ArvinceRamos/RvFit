@@ -144,10 +144,9 @@ export function MealDaysView({ target, view, today, result, todayTotals }: {
         </ul>
       )}
 
-      {/* Allergies and avoided foods live on Preferences, under Me. */}
       <div className="mt-6 flex flex-wrap gap-x-4 text-muted">
         <Link className={quietLink} href="/foods">Browse foods</Link>
-        <Link className={quietLink} href="/preferences">Food settings</Link>
+        <Link className={quietLink} href="/meals/settings">Food settings</Link>
       </div>
     </>
   );

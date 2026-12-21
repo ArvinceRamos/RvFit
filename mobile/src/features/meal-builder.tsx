@@ -261,7 +261,7 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
               </Stack>
             ))}
             <Txt tone="muted" variant="small">
-              Suggestions skip foods that match the allergies and avoided foods saved in your <TextLink onPress={() => router.push("/preferences")}>preferences</TextLink>. {allergenNotice}
+              Suggestions skip foods that match the allergies and avoided foods saved in your <TextLink onPress={() => router.push("/food-settings")}>food settings</TextLink>. {allergenNotice}
             </Txt>
           </Stack>
         ) : null}

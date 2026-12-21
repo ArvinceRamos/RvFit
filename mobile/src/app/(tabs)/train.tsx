@@ -46,7 +46,7 @@ async function loadTrain(today: string) {
   return { ok: true as const, planError: Boolean(error || swapsError), template, nextUp, defaultExerciseBySlot, recent: recentError ? null : recent ?? [] };
 }
 
-// Train (web: /workouts): the plan from Preferences with swaps, and recent workouts.
+// Train (web: /workouts): the plan with swaps, and recent workouts.
 export default function Train() {
   const saved = useNoticeParam("saved");
   const { today } = clockNow();
@@ -74,15 +74,15 @@ export default function Train() {
       ) : !template ? (
         <Card>
           <Stack gap={12}>
-            <Txt tone="muted" variant="small">Save your experience, equipment, and training days in Preferences to see your workout plan.</Txt>
-            <Button onPress={() => router.push("/preferences")}>Go to Preferences</Button>
+            <Txt tone="muted" variant="small">Save your experience, equipment, and training days to see your workout plan.</Txt>
+            <Button onPress={() => router.push("/training-plan")}>Set up training plan</Button>
           </Stack>
         </Card>
       ) : (
         <>
           <Txt tone="muted" variant="small">
             {planSummary(template.level, template.days.length, template.equipment)} · {nextUp ? `${nextUp.done} of ${nextUp.planned} done this week · ` : ""}
-            <TextLink onPress={() => router.push("/preferences")}>Change plan</TextLink>
+            <TextLink onPress={() => router.push("/training-plan")}>Change plan</TextLink>
           </Txt>
           {scheduleSummary(template.days) ? <Txt tone="muted" variant="small">{scheduleSummary(template.days)}</Txt> : null}
           {nextUp?.status === "done" ? <Txt weight="semibold">All {nextUp.planned} workouts are done this week.</Txt> : null}

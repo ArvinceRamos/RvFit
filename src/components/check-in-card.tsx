@@ -9,7 +9,7 @@ import { adjustReason, atFloorMessage, logFirstMessage, type CheckIn } from "@/l
 import { formatKcal, formatWeeklyRate } from "@/lib/remaining-format";
 import type { PreferredUnits } from "@/lib/weigh-in";
 
-// Target check-in on Profile and Progress. Today asks the same thing in one line (next-step-card.tsx). It only suggests: a new target is saved
+// Target check-in on Change target and Progress. Today asks the same thing in one line (next-step-card.tsx). It only suggests: a new target is saved
 // only when the user presses "Use … kcal", and that save keeps the goal, pace and macro split.
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
@@ -105,7 +105,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
           {trend}
           <p className="alert-warn mt-3">
             {UNDERWEIGHT_LOSS_MESSAGE}{" "}
-            <Link className="font-semibold underline" href="/profile#update-target">Change your goal in Me</Link>
+            <Link className="font-semibold underline" href="/profile/target#update-target">Change your goal in Me</Link>
           </p>
         </>
       );
@@ -142,7 +142,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved }: { c
             </p>
             <AcceptSuggestion kcal={checkIn.suggestedKcal} onSaved={saved} />
             <p className="mt-3 text-xs text-muted">
-              Prefer another number? <Link className="font-semibold text-ink underline" href="/profile#update-target">Change your target in Me</Link>.
+              Prefer another number? <Link className="font-semibold text-ink underline" href="/profile/target#update-target">Change your target in Me</Link>.
             </p>
           </div>
         </>

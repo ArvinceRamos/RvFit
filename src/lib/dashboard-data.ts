@@ -9,6 +9,7 @@ import {
   type LoggedWorkout,
   type SavedTarget,
 } from "@/lib/overview-data";
+import { hasTrainingPlan } from "@/lib/preferences";
 import type { SetupFlags } from "@/lib/setup-steps";
 import { weekStart } from "@/lib/week";
 import { nextWorkout, restUntil, type NextUp } from "@/lib/workouts/next-up";
@@ -28,7 +29,7 @@ export type DashboardResult =
       meals: DayMeal[];
       workouts: LoggedWorkout[];
       setup: SetupFlags;
-      // The first plan day not logged this week; null without saved Preferences.
+      // The first plan day not logged this week; null without a saved training plan.
       nextUp: NextUp | null;
       // On a suggested rest day: the weekday of the next training day. Otherwise null (see restUntil).
       restUntil: string | null;
@@ -77,7 +78,7 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     workouts: weekWorkouts.filter((workout) => workout.performed_on === today),
     setup: {
       hasTarget: target !== null,
-      hasPreferences: (anyPreferences.data ?? []).length > 0,
+      hasTrainingPlan: hasTrainingPlan(preferences),
       hasMeal: (anyMeal.data ?? []).length > 0,
       hasWeighIn: (anyWeighIn.data ?? []).length > 0,
     },

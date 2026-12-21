@@ -85,7 +85,7 @@ export default function Week() {
         <Stack gap={10}>
           <Txt variant="section">{"This week's plan"}</Txt>
           {plan === null ? (
-            <Txt tone="muted" variant="small">Save your experience, equipment, and training days in Preferences to see your workout days here. <TextLink onPress={() => router.push("/preferences")}>Go to Preferences</TextLink></Txt>
+            <Txt tone="muted" variant="small">Save your experience, equipment, and training days to see your workout days here. <TextLink onPress={() => router.push("/training-plan")}>Set up training plan</TextLink></Txt>
           ) : (
             plan.days.map((day) => (
               <Row key={day.key} style={{ justifyContent: "space-between" }}>

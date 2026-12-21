@@ -183,7 +183,7 @@ export async function loadChartWeighIns(supabase: Client, since: Date | null, li
 
 export type PlanDay = { key: string; name: string };
 
-// The user's workout days from saved Preferences. Never guessed: null when preferences are not set.
+// The user's workout days from the saved training plan. Never guessed: null when it is not set.
 export async function loadPlanDays(supabase: Client): Promise<{ template_key: string; days: PlanDay[] } | null | "error"> {
   const { data, error } = await supabase.from("user_preferences").select("experience, equipment, training_days").maybeSingle();
   if (error) return "error";

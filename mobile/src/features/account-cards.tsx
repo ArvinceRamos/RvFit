@@ -29,12 +29,16 @@ export function AccountCard({ email, name }: { email: string; name: string }) {
 
   return (
     <Card>
-      <Stack gap={12}>
+      <Stack gap={8}>
         <Txt variant="section">Account</Txt>
         <Txt tone="muted" variant="small">Signed in as {email}</Txt>
-        <Field autoCapitalize="words" autoComplete="given-name" hint="Used for the greeting on Today." label="Name (optional)" maxLength={maxDisplayNameLength} onChangeText={setValue} onSubmitEditing={submit} returnKeyType="done" textContentType="givenName" value={value} />
+        <Row align="flex-end" gap={8}>
+          <Field autoCapitalize="words" autoComplete="given-name" label="Name (optional)" maxLength={maxDisplayNameLength} onChangeText={setValue} onSubmitEditing={submit} returnKeyType="done" style={{ flex: 1 }} textContentType="givenName" value={value} />
+          {/* The button sets its own alignment, so the wrapper is what lines it up with the box. */}
+          <View><Button loading={save.pending} loadingText="Saving…" onPress={submit} variant="secondary">Save name</Button></View>
+        </Row>
+        <Txt tone="muted" variant="xs">Used for the greeting on Today.</Txt>
         {message ? <Alert tone={message.ok ? "success" : "danger"}>{message.text}</Alert> : null}
-        <Button loading={save.pending} loadingText="Saving…" onPress={submit} variant="secondary">Save name</Button>
       </Stack>
     </Card>
   );

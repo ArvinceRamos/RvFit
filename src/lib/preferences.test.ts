@@ -3,22 +3,20 @@ import {
   allergenNotice,
   availableAllergyTags,
   diffAvoidedFoods,
-  preferencesPageData,
+  foodSettingsData,
+  hasTrainingPlan,
   trainingDayOptions,
-  validatePreferences,
+  trainingPlanData,
+  validateFoodSettings,
+  validateTrainingPlan,
 } from "./preferences";
 
 const foodId = "0b8b8f3e-6f0a-4a43-9d3e-2f6f3c1f9a11";
 const otherFoodId = "7c1d2a90-3a4b-4c55-8e66-1a2b3c4d5e6f";
 const offered = ["dairy", "egg", "fish"];
 
-const valid = {
-  allergyTags: ["dairy"],
-  avoidedFoodIds: [foodId],
-  experience: "beginner",
-  equipment: "gym",
-  trainingDays: 3,
-};
+const food = { allergyTags: ["dairy"], avoidedFoodIds: [foodId] };
+const training = { experience: "beginner", equipment: "gym", trainingDays: 3 };
 
 describe("allergen notice", () => {
   it("uses the exact required wording", () => {
@@ -52,66 +50,66 @@ describe("trainingDayOptions", () => {
   });
 });
 
-describe("validatePreferences", () => {
-  it("accepts valid preferences", () => {
-    expect(validatePreferences(valid, offered)).toEqual({
+describe("validateFoodSettings", () => {
+  it("accepts valid food settings and drops any training answers sent along", () => {
+    expect(validateFoodSettings({ ...food, ...training }, offered)).toEqual({
       ok: true,
-      data: {
-        allergy_tags: ["dairy"],
-        avoided_food_ids: [foodId],
-        experience: "beginner",
-        equipment: "gym",
-        training_days: 3,
-      },
+      data: { allergy_tags: ["dairy"], avoided_food_ids: [foodId] },
     });
   });
 
   it("removes duplicate tags and foods", () => {
-    const result = validatePreferences(
-      { ...valid, allergyTags: ["egg", "egg"], avoidedFoodIds: [foodId, foodId] },
-      offered,
-    );
+    const result = validateFoodSettings({ allergyTags: ["egg", "egg"], avoidedFoodIds: [foodId, foodId] }, offered);
     expect(result).toMatchObject({ ok: true, data: { allergy_tags: ["egg"], avoided_food_ids: [foodId] } });
   });
 
   it("rejects an allergy tag the catalog does not offer", () => {
-    expect(validatePreferences({ ...valid, allergyTags: ["sesame"] }, offered)).toMatchObject({ ok: false });
+    expect(validateFoodSettings({ ...food, allergyTags: ["sesame"] }, offered)).toMatchObject({ ok: false });
   });
 
   it("rejects an avoided food that is not a valid id", () => {
-    expect(validatePreferences({ ...valid, avoidedFoodIds: ["chicken"] }, offered)).toMatchObject({ ok: false });
+    expect(validateFoodSettings({ ...food, avoidedFoodIds: ["chicken"] }, offered)).toMatchObject({ ok: false });
   });
 
-  it("accepts 5 and 6 training days for a beginner", () => {
-    expect(validatePreferences({ ...valid, trainingDays: 5 }, offered)).toMatchObject({ ok: true });
-    expect(validatePreferences({ ...valid, trainingDays: 6 }, offered)).toMatchObject({ ok: true });
-    expect(validatePreferences({ ...valid, trainingDays: 7 }, offered)).toMatchObject({ ok: false });
+  it("rejects input that is not an object, has wrong field types, or leaves a list out", () => {
+    expect(validateFoodSettings(null, offered)).toMatchObject({ ok: false });
+    expect(validateFoodSettings({ ...food, allergyTags: "dairy" }, offered)).toMatchObject({ ok: false });
+    expect(validateFoodSettings({ ...food, avoidedFoodIds: [1] }, offered)).toMatchObject({ ok: false });
+    // A missing list is refused, never read as "no allergies".
+    expect(validateFoodSettings({ avoidedFoodIds: [foodId] }, offered)).toMatchObject({ ok: false });
+    expect(validateFoodSettings(training, offered)).toMatchObject({ ok: false });
   });
+});
 
-  it("accepts 6 training days for an intermediate user", () => {
-    expect(validatePreferences({ ...valid, experience: "intermediate", trainingDays: 6 }, offered)).toMatchObject({
+describe("validateTrainingPlan", () => {
+  it("accepts a valid training plan and drops any food settings sent along", () => {
+    expect(validateTrainingPlan({ ...training, ...food })).toEqual({
       ok: true,
+      data: { experience: "beginner", equipment: "gym", training_days: 3 },
     });
   });
 
-  it("rejects 1 training day and fractional days", () => {
-    expect(validatePreferences({ ...valid, trainingDays: 1 }, offered)).toMatchObject({ ok: false });
-    expect(validatePreferences({ ...valid, trainingDays: 2.5 }, offered)).toMatchObject({ ok: false });
+  it("accepts 5 and 6 training days for a beginner", () => {
+    expect(validateTrainingPlan({ ...training, trainingDays: 5 })).toMatchObject({ ok: true });
+    expect(validateTrainingPlan({ ...training, trainingDays: 6 })).toMatchObject({ ok: true });
+    expect(validateTrainingPlan({ ...training, trainingDays: 7 })).toMatchObject({ ok: false });
   });
 
-  it("rejects text training days", () => {
-    expect(validatePreferences({ ...valid, trainingDays: "3" }, offered)).toMatchObject({ ok: false });
+  it("accepts 6 training days for an intermediate user", () => {
+    expect(validateTrainingPlan({ ...training, experience: "intermediate", trainingDays: 6 })).toMatchObject({ ok: true });
   });
 
-  it("rejects unknown experience and equipment", () => {
-    expect(validatePreferences({ ...valid, experience: "advanced" }, offered)).toMatchObject({ ok: false });
-    expect(validatePreferences({ ...valid, equipment: "cables" }, offered)).toMatchObject({ ok: false });
+  it("rejects 1 training day, fractional days and text", () => {
+    expect(validateTrainingPlan({ ...training, trainingDays: 1 })).toMatchObject({ ok: false });
+    expect(validateTrainingPlan({ ...training, trainingDays: 2.5 })).toMatchObject({ ok: false });
+    expect(validateTrainingPlan({ ...training, trainingDays: "3" })).toMatchObject({ ok: false });
   });
 
-  it("rejects input that is not an object or has wrong field types", () => {
-    expect(validatePreferences(null, offered)).toMatchObject({ ok: false });
-    expect(validatePreferences({ ...valid, allergyTags: "dairy" }, offered)).toMatchObject({ ok: false });
-    expect(validatePreferences({ ...valid, avoidedFoodIds: [1] }, offered)).toMatchObject({ ok: false });
+  it("rejects unknown experience and equipment, and input that is not an object", () => {
+    expect(validateTrainingPlan({ ...training, experience: "advanced" })).toMatchObject({ ok: false });
+    expect(validateTrainingPlan({ ...training, equipment: "cables" })).toMatchObject({ ok: false });
+    expect(validateTrainingPlan(null)).toMatchObject({ ok: false });
+    expect(validateTrainingPlan(food)).toMatchObject({ ok: false });
   });
 });
 
@@ -125,41 +123,51 @@ describe("diffAvoidedFoods", () => {
   });
 });
 
-describe("preferencesPageData", () => {
+const ok = <T,>(data: T) => ({ data, error: null });
+const failed = { data: null, error: { message: "network" } };
+
+describe("foodSettingsData", () => {
   const foods = [
     { id: "f1", name: "Peanut butter", role: "fat", preparation_state: "raw", diet_tags: ["peanuts"] },
     { id: "f2", name: "Rice", role: "carb", preparation_state: "cooked", diet_tags: [] },
   ];
-  const ok = <T,>(data: T) => ({ data, error: null });
-  const failed = { data: null, error: { message: "network" } };
 
   it("returns null when any read fails so blanks can never be saved", () => {
-    const saved = ok({ allergy_tags: ["peanuts"], experience: "beginner", equipment: "gym", training_days: 3 });
-    expect(preferencesPageData(failed, saved, ok([]))).toBeNull();
-    expect(preferencesPageData(ok(foods), failed, ok([]))).toBeNull();
-    expect(preferencesPageData(ok(foods), saved, failed)).toBeNull();
+    const saved = ok({ allergy_tags: ["peanuts"] });
+    expect(foodSettingsData(failed, saved, ok([]))).toBeNull();
+    expect(foodSettingsData(ok(foods), failed, ok([]))).toBeNull();
+    expect(foodSettingsData(ok(foods), saved, failed)).toBeNull();
   });
 
   it("keeps saved allergy tags and avoided foods", () => {
-    const data = preferencesPageData(
-      ok(foods),
-      ok({ allergy_tags: ["peanuts"], experience: "intermediate", equipment: "gym", training_days: 4 }),
-      ok([{ food_id: "f2" }]),
-    );
-    expect(data?.isSaved).toBe(true);
-    expect(data?.initial).toEqual({
-      allergyTags: ["peanuts"],
-      avoidedFoodIds: ["f2"],
-      experience: "intermediate",
-      equipment: "gym",
-      trainingDays: 4,
+    const data = foodSettingsData(ok(foods), ok({ allergy_tags: ["peanuts"] }), ok([{ food_id: "f2" }]));
+    expect(data?.initial).toEqual({ allergyTags: ["peanuts"], avoidedFoodIds: ["f2"] });
+  });
+
+  it("starts empty when nothing is saved", () => {
+    expect(foodSettingsData(ok(foods), ok(null), ok([]))?.initial).toEqual({ allergyTags: [], avoidedFoodIds: [] });
+  });
+});
+
+describe("trainingPlanData", () => {
+  const suggested = { experience: "beginner", equipment: "bodyweight", trainingDays: 3 };
+
+  it("returns null when the read fails, so a saved plan is never shown as unsaved", () => {
+    expect(trainingPlanData(failed)).toBeNull();
+  });
+
+  it("keeps the saved plan", () => {
+    expect(trainingPlanData(ok({ experience: "intermediate", equipment: "gym", training_days: 4 }))).toEqual({
+      initial: { experience: "intermediate", equipment: "gym", trainingDays: 4 },
+      isSaved: true,
     });
   });
 
-  it("marks defaults as unsaved when no row exists", () => {
-    const data = preferencesPageData(ok(foods), ok(null), ok([]));
-    expect(data?.isSaved).toBe(false);
-    expect(data?.initial.experience).toBe("beginner");
-    expect(data?.initial.trainingDays).toBe(3);
+  it("marks suggestions as unsaved without a row, and with a row that only holds allergies", () => {
+    expect(trainingPlanData(ok(null))).toEqual({ initial: suggested, isSaved: false });
+    const foodOnly = { experience: null, equipment: null, training_days: null };
+    expect(trainingPlanData(ok(foodOnly))).toEqual({ initial: suggested, isSaved: false });
+    expect(hasTrainingPlan(foodOnly)).toBe(false);
+    expect(hasTrainingPlan(undefined)).toBe(false);
   });
 });

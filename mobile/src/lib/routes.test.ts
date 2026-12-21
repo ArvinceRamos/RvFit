@@ -5,7 +5,10 @@ describe("toAppRoute", () => {
   it("maps the web pages the shared setup steps link to", () => {
     expect(toAppRoute("/start")).toBe("/start");
     expect(toAppRoute("/meals/new")).toBe("/meal/new");
-    expect(toAppRoute("/preferences")).toBe("/preferences");
+    expect(toAppRoute("/workouts/plan")).toBe("/training-plan");
+    expect(toAppRoute("/meals/settings")).toBe("/food-settings");
+    expect(toAppRoute("/profile/target")).toBe("/target");
+    expect(toAppRoute("/preferences")).toBe("/me");
     expect(toAppRoute("/progress")).toBe("/progress");
     expect(toAppRoute("/profile")).toBe("/me");
     expect(toAppRoute("/workouts/log/new?day=a")).toBe("/workout/new?day=a");

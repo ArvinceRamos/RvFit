@@ -33,7 +33,7 @@ export default function Progress() {
       <Txt variant="title">Progress</Txt>
       {goalLabel ? (
         <Txt tone="muted" variant="small">
-          Goal: <Txt variant="small" weight="semibold">{goalLabel}</Txt> · <TextLink onPress={() => router.push("/me")}>Target check-in</TextLink>
+          Goal: <Txt variant="small" weight="semibold">{goalLabel}</Txt> · <TextLink onPress={() => router.push("/target")}>Target check-in</TextLink>
         </Txt>
       ) : null}
       <WeighInForm preferredUnits={units} />

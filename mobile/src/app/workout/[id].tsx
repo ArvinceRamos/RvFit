@@ -11,7 +11,7 @@ async function load(id: string) {
   if (!isUuid(id)) return { ok: false as const, error: "That workout was not found." };
   const log = await loadSavedLog(sharedClient, id);
   if (!log) return { ok: false as const, error: "That workout was not found." };
-  // An edit keeps the workout's own plan, even if Preferences have changed since.
+  // An edit keeps the workout's own plan, even if the training plan has changed since.
   const rules = await loadLogRules(sharedClient, log.template_key);
   const template = rules ? planForLog(log.template_key, rules.swaps) : null;
   const templateDay = template?.days.find((item) => item.key === log.day_key);

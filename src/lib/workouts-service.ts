@@ -18,12 +18,12 @@ export const workoutSignInErrors = {
 } as const;
 
 /**
- * When the screen's plan no longer matches the saved Preferences. Each side says how to get a fresh
+ * When the screen's plan no longer matches the saved training plan. Each side says how to get a fresh
  * screen: the website reloads the page, the app goes back and opens it again.
  */
 export const stalePlanErrors = {
-  web: "That plan no longer matches your Preferences. Reload the page.",
-  app: "That plan no longer matches your Preferences. Go back and open it again.",
+  web: "That plan no longer matches your training plan. Reload the page.",
+  app: "That plan no longer matches your training plan. Go back and open it again.",
 } as const;
 
 // Deletes one of the caller's workout logs. Row-level security limits it to their own rows,
@@ -40,7 +40,7 @@ export async function deleteWorkoutLog({ supabase }: ServiceContext, logId: unkn
   return { ok: true };
 }
 
-// A swap or a new workout is only saved for the template the user's current Preferences point to.
+// A swap or a new workout is only saved for the template the user's saved training plan points to.
 async function currentTemplateKey(supabase: DbClient): Promise<string | null> {
   const { data: saved } = await supabase
     .from("user_preferences")
@@ -113,7 +113,7 @@ export async function saveWorkoutLog({ supabase, today }: DatedServiceContext, r
   const saveKey = input.saveKey ?? null;
   if (saveKey !== null && !isUuid(saveKey)) return { ok: false, error: "Workout details are invalid." };
 
-  // A new workout uses the plan from current Preferences. An edit keeps the workout's own plan and day.
+  // A new workout uses the plan from the saved training plan. An edit keeps the workout's own plan and day.
   const logId = input.logId ?? null;
   let savedExercises = new Map<string, string>();
   if (logId === null) {

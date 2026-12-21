@@ -304,7 +304,7 @@ export function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
   );
 }
 
-// This week's workouts against the training days saved in Preferences. The ring stops at full.
+// This week's workouts against the training days saved in the training plan. The ring stops at full.
 export function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays: number | null }) {
   const { colors } = useTheme();
   const ring = 26;
@@ -324,7 +324,7 @@ export function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plann
         <Stack gap={2} style={{ flex: 1 }}>
           <Txt tone="muted" variant="small">Workouts this week</Txt>
           <Txt variant="metric">{week.count}{plannedDays ? <Txt tone="muted" variant="h2"> / {plannedDays}</Txt> : null}</Txt>
-          {plannedDays ? <Txt tone="muted" variant="small">Week of {formatCalendarDate(week.week_start)}</Txt> : <TextLink onPress={() => router.push("/preferences")}>Set training days</TextLink>}
+          {plannedDays ? <Txt tone="muted" variant="small">Week of {formatCalendarDate(week.week_start)}</Txt> : <TextLink onPress={() => router.push("/training-plan")}>Set training days</TextLink>}
         </Stack>
       </Row>
     </Card>

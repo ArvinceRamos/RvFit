@@ -131,10 +131,10 @@ describe("checkPlanFoods", () => {
   it("rejects allergy-tagged and avoided foods", () => {
     const meals = valid([meal("2026-10-08", "Meal 1", [[ids.whey, 40], [ids.rice, 200]])]);
     expect(checkPlanFoods(meals, foods, { allergyTags: ["dairy"], avoidedFoodIds: [] })).toBe(
-      "Whey protein powder matches an allergy or avoided food in your preferences.",
+      "Whey protein powder matches an allergy or avoided food in your food settings.",
     );
     expect(checkPlanFoods(meals, foods, { allergyTags: [], avoidedFoodIds: [ids.rice] })).toBe(
-      "Rice matches an allergy or avoided food in your preferences.",
+      "Rice matches an allergy or avoided food in your food settings.",
     );
   });
 

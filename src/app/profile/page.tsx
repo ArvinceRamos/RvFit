@@ -1,88 +1,68 @@
 import Link from "next/link";
 import { AccountCard } from "@/components/account-card";
 import { AuthFrame } from "@/components/auth-frame";
-import { CheckInCard } from "@/components/check-in-card";
 import { DeleteAccountSection } from "@/components/delete-account-section";
-import { ProfileForm, type SavedProfile, type CurrentTarget } from "@/components/profile-form";
-import { type ActivityLevel, type FormulaBranch } from "@/lib/calc/config";
-import { loadCheckInData } from "@/lib/check-in-data";
 import { savedDisplayName } from "@/lib/display-name";
 import { requestClock } from "@/lib/request-clock";
 import { requireUser } from "@/lib/supabase/auth";
+import { loadCurrentTarget, targetSourceLabel } from "@/lib/target-data";
+import { goalPaceLabel } from "@/lib/target-options";
 
-// Loads everything Profile needs in parallel.
-async function loadProfileData(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"]) {
-  const { now, today } = await requestClock();
-  return Promise.all([
-    supabase.from("profiles").select("age_years, sex_formula_branch, height_cm, activity_level, preferred_units").maybeSingle(),
-    supabase
-      .from("calorie_targets")
-      .select("source, target_kcal, goal, pace, protein_g, carbs_g, fat_g, fiber_g, calculation_inputs, created_at")
-      .order("created_at", { ascending: false })
-      .limit(1),
-    supabase.from("body_logs").select("weight_kg").not("weight_kg", "is", null).order("logged_at", { ascending: false }).limit(1),
-    loadCheckInData(supabase, now, today),
-  ]);
-}
+const settingsLinks = [
+  { href: "/profile/target", title: "Change target", detail: "Your details, goal and calories" },
+  { href: "/workouts/plan", title: "Training plan", detail: "Experience, equipment and days" },
+  { href: "/meals/settings", title: "Food settings", detail: "Allergies and foods to avoid" },
+];
 
+// Me: the target at a glance, the three places to change things, then the account.
 export default async function ProfilePage() {
-  const { supabase, user } = await requireUser();
-
-  const [
-    { data: profile, error: profileError },
-    { data: targets, error: targetError },
-    { data: weighIns, error: weightError },
-    checkInData,
-  ] = await loadProfileData(supabase);
-
-  let body: React.ReactNode;
-  if (profileError || targetError || weightError || checkInData === "error") {
-    body = <p className="alert-danger mt-6" role="alert">Your profile could not be loaded. Please try again.</p>;
-  } else if (!profile) {
-    // The profile and its age confirmation are created when the first target is saved.
-    body = (
-      <p className="mt-6 text-sm text-muted">
-        You do not have a saved target yet. <Link className="font-semibold text-ink underline" href="/start">Set up a target</Link>, then press Save to my account.
-      </p>
-    );
-  } else {
-    const saved: SavedProfile = {
-      age_years: profile.age_years === null ? null : Number(profile.age_years),
-      sex: (profile.sex_formula_branch as FormulaBranch | null) ?? null,
-      height_cm: profile.height_cm === null ? null : Number(profile.height_cm),
-      activity: (profile.activity_level as ActivityLevel | null) ?? null,
-      units: profile.preferred_units === "imperial" ? "imperial" : "metric",
-    };
-    const row = targets?.[0];
-    const inputs = row?.calculation_inputs as Record<string, unknown> | null | undefined;
-    const current: CurrentTarget | null = row
-      ? {
-          source: row.source as "calculated" | "manual",
-          fromCheckIn: Boolean(inputs && typeof inputs === "object" && "check_in" in inputs),
-          kcal: Number(row.target_kcal),
-          goal: (row.goal as CurrentTarget["goal"]) ?? null,
-          pace: (row.pace as CurrentTarget["pace"]) ?? null,
-          macros: { protein_g: Number(row.protein_g), carbs_g: Number(row.carbs_g), fat_g: Number(row.fat_g), fiber_g: Number(row.fiber_g) },
-          created_at: row.created_at as string,
-        }
-      : null;
-    const latestWeightKg = weighIns?.[0] ? Number(weighIns[0].weight_kg) : null;
-    body = (
-      <>
-        {checkInData && <CheckInCard checkIn={checkInData.checkIn} units={saved.units} />}
-        <ProfileForm current={current} latestWeightKg={latestWeightKg} profile={saved} />
-      </>
-    );
-  }
+  const [{ supabase, user }, { timeZone }] = await Promise.all([requireUser(), requestClock()]);
+  const target = await loadCurrentTarget(supabase);
+  const goalLabel = target && target !== "error" ? goalPaceLabel(target.goal, target.pace) : null;
 
   return (
     <AuthFrame showNav>
       <h1 className="page-title">Me</h1>
-      <p className="mt-3 text-sm text-muted">
-        Food settings (allergies and avoided foods) and your training plan are in{" "}
-        <Link className="font-semibold text-ink underline" href="/preferences">Preferences</Link>.
-      </p>
-      {body}
+      <div className="mt-5 grid items-start gap-5 md:grid-cols-2 md:gap-[30px]">
+        <section className="card">
+          <h2 className="section-title">Current target</h2>
+          {target === "error" ? (
+            <p className="alert-danger mt-3" role="alert">Your target could not be loaded. Please try again.</p>
+          ) : !target ? (
+            // The profile and its age confirmation are created when the first target is saved.
+            <p className="mt-3 text-sm text-muted">
+              You do not have a saved target yet. <Link className="font-semibold text-ink underline" href="/start">Set up a target</Link>, then press Save to my account.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2 metric">{target.kcal.toLocaleString("en-US")} kcal</p>
+              {goalLabel && <p className="mt-1 text-sm font-semibold">Goal: {goalLabel}</p>}
+              <p className="mt-1 text-sm">
+                Protein {target.macros.protein_g} g · Carbs {target.macros.carbs_g} g · Fat {target.macros.fat_g} g · Fiber {target.macros.fiber_g} g
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                {targetSourceLabel(target)} · {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone }).format(new Date(target.created_at))}
+              </p>
+            </>
+          )}
+        </section>
+
+        <nav aria-label="Settings" className="card !py-1">
+          <ul className="divide-y divide-line">
+            {settingsLinks.filter((link) => target || link.href !== "/profile/target").map((link) => (
+              <li key={link.href}>
+                <Link className="flex min-h-14 items-center justify-between gap-3 py-1.5" href={link.href}>
+                  <span>
+                    <span className="block font-semibold">{link.title}</span>
+                    <span className="block text-sm text-muted">{link.detail}</span>
+                  </span>
+                  <span aria-hidden className="text-muted">▸</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
       <AccountCard email={user.email ?? ""} name={savedDisplayName(user.user_metadata)} />
       <DeleteAccountSection />
     </AuthFrame>

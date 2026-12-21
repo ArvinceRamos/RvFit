@@ -25,7 +25,7 @@ describe("workouts service", () => {
     expect(db.callsTo("workout_logs", "eq")[0].args).toEqual(["id", logId]);
   });
 
-  it("saveSwap refuses a plan that no longer matches Preferences, in the caller's wording", async () => {
+  it("saveSwap refuses a plan that no longer matches the training plan, in the caller's wording", async () => {
     db.onTable("user_exercise_swaps", { data: [], error: null });
     db.onTable("user_preferences", { data: { experience: "beginner", equipment: "home", training_days: 3 }, error: null });
     const other = swapOptions(resolveTemplateByKey(templateKey)!, slot.key)[0];

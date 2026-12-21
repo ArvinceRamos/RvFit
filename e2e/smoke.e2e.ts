@@ -52,7 +52,7 @@ async function savedTarget(): Promise<string> {
 }
 
 const publicPages = ["/", "/login", "/signup", "/forgot-password", "/start", "/calculate", "/manual", "/privacy", "/terms", "/glossary"];
-const signedInPages = ["/dashboard", "/week", "/meals", "/meals/new", "/foods", "/workouts", "/progress", "/profile", "/preferences", "/account"];
+const signedInPages = ["/dashboard", "/week", "/meals", "/meals/new", "/foods", "/workouts", "/progress", "/profile", "/profile/target", "/meals/settings", "/workouts/plan", "/account"];
 
 test.describe("guest", () => {
   for (const path of publicPages) {
@@ -220,8 +220,8 @@ test.describe("target setup", () => {
       const { data: targets } = await admin.from("calorie_targets").select("target_kcal").eq("user_id", userId);
       expect(targets).toEqual([{ target_kcal: 2100 }]);
 
-      // Me never assumes the goal that an own target does not have.
-      await open(page, "/profile");
+      // Change target never assumes the goal that an own target does not have.
+      await open(page, "/profile/target");
       await expect(async () => {
         await page.getByRole("button", { name: "Calculate from my details" }).click({ timeout: 1000 });
         await expect(page.getByLabel("Age", { exact: true })).toBeVisible({ timeout: 1000 });
@@ -269,6 +269,107 @@ test.describe("account deletion", () => {
       expect(await rowCount("activity_logs")).toBe(0);
     } finally {
       await admin.auth.admin.deleteUser(userId).catch(() => undefined);
+    }
+  });
+});
+
+test.describe("settings", () => {
+  test("food settings, training plan and target are changed apart, and Me stays short", async ({ page }) => {
+    const { email, password } = newTestUser();
+    const admin = adminClient();
+    const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    if (error) throw error;
+    const user_id = created.user.id;
+    const saved = async () => (await admin.from("user_preferences").select("allergy_tags, experience, equipment, training_days").eq("user_id", user_id).maybeSingle()).data;
+    const avoided = async () => (await admin.from("user_avoided_foods").select("food_id").eq("user_id", user_id)).data ?? [];
+    try {
+      const phone = (page.viewportSize()?.width ?? 0) < 768;
+      if (phone) await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in" }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      // Food settings first, for someone who has saved neither. It asks nothing about training.
+      await open(page, "/meals");
+      await page.getByRole("link", { name: "Food settings" }).click();
+      await expect(page).toHaveURL(/\/meals\/settings$/);
+      await expect(page.getByRole("heading", { name: "Food settings" })).toBeVisible();
+      await expect(page.getByLabel("Experience")).toHaveCount(0);
+      await expect(async () => {
+        await page.getByLabel("Peanuts", { exact: true }).check({ timeout: 1000 });
+        await expect(page.getByLabel("Peanuts", { exact: true })).toBeChecked({ timeout: 1000 });
+      }).toPass();
+      await page.locator("form details summary").first().click();
+      await page.locator("form details li input").first().check();
+      await page.getByRole("button", { name: "Save food settings" }).click();
+      await expect(page.getByText("Food settings saved.")).toBeVisible();
+      expect(await saved()).toEqual({ allergy_tags: ["peanuts"], experience: null, equipment: null, training_days: null });
+      expect(await avoided()).toHaveLength(1);
+
+      // No training plan was made up: Train still asks for one, and so does the setup step on Today.
+      await open(page, "/dashboard");
+      await expect(page.getByText("0 of 4 done")).toBeVisible();
+      await open(page, "/workouts");
+      await page.getByRole("link", { name: "Set up training plan" }).click();
+      await expect(page).toHaveURL(/\/workouts\/plan$/);
+      await expect(page.getByText("Not saved yet.", { exact: false })).toBeVisible();
+      await expect(page.getByLabel("Peanuts", { exact: true })).toHaveCount(0);
+      await expect(async () => {
+        await page.getByLabel("Equipment").selectOption("gym", { timeout: 1000 });
+        await expect(page.getByText("Needs a pull-up bar", { exact: false })).toHaveCount(0, { timeout: 1000 });
+      }).toPass();
+      await page.getByRole("button", { name: "Save training plan" }).click();
+      await expect(page.getByText("Training plan saved.")).toBeVisible();
+      expect(await saved()).toEqual({ allergy_tags: ["peanuts"], experience: "beginner", equipment: "gym", training_days: 3 });
+      expect(await avoided()).toHaveLength(1);
+
+      // Then the reverse: changing the allergies keeps the plan.
+      await open(page, "/meals/settings");
+      await expect(page.getByLabel("Peanuts", { exact: true })).toBeChecked();
+      await expect(async () => {
+        await page.getByLabel("Soy", { exact: true }).check({ timeout: 1000 });
+        await expect(page.getByLabel("Soy", { exact: true })).toBeChecked({ timeout: 1000 });
+      }).toPass();
+      await page.getByRole("button", { name: "Save food settings" }).click();
+      await expect(page.getByText("Food settings saved.")).toBeVisible();
+      expect(await saved()).toEqual({ allergy_tags: ["peanuts", "soy"], experience: "beginner", equipment: "gym", training_days: 3 });
+
+      const inserts = await Promise.all([
+        admin.from("profiles").upsert({ user_id, preferred_units: "metric", height_cm: 175, age_years: 30, sex_formula_branch: "male", activity_level: "sedentary", adult_confirmed_at: new Date().toISOString() }, { onConflict: "user_id" }),
+        admin.from("calorie_targets").insert({
+          user_id, guest_draft_id: randomUUID(), source: "calculated", target_kcal: 1777, goal: "lose", pace: "steady", protein_g: 140, carbs_g: 150, fat_g: 60, fiber_g: 28,
+          formula_branch: "male", floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 80 },
+        }),
+        admin.from("body_logs").insert({ user_id, weight_kg: 80 }),
+      ]);
+      expect(inserts.map((result) => result.error)).toEqual([null, null, null]);
+
+      // An old Preferences link lands on Me: the target, three links, then the account.
+      await open(page, "/preferences");
+      await expect(page).toHaveURL(/\/profile$/);
+      await expect(page.getByText("1,777 kcal", { exact: true })).toBeVisible();
+      const links = page.getByRole("navigation", { name: "Settings" }).getByRole("link");
+      expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")))).toEqual(["/profile/target", "/workouts/plan", "/meals/settings"]);
+      await expect(page.getByRole("button", { name: "Recalculate" })).toHaveCount(0);
+      if (phone) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(844 * 1.5);
+
+      // Change target saves, and a target saved while the form is open becomes the start of "Enter my own target".
+      await links.first().click();
+      await expect(page).toHaveURL(/\/profile\/target$/);
+      await expect(async () => {
+        await page.getByRole("button", { name: "Recalculate" }).click({ timeout: 1000 });
+        await expect(page.getByRole("button", { name: "Save new target" })).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await page.getByRole("button", { name: "Save new target" }).click();
+      await expect(page.getByText("New target saved.")).toBeVisible();
+      const { data: latest } = await admin.from("calorie_targets").select("target_kcal").eq("user_id", user_id).order("created_at", { ascending: false }).limit(1).single();
+      expect(latest!.target_kcal).not.toBe(1777);
+      await page.getByRole("button", { name: "Enter my own target" }).click();
+      await expect(page.getByLabel("Calorie target (kcal)")).toHaveValue(String(latest!.target_kcal));
+    } finally {
+      await admin.auth.admin.deleteUser(user_id).catch(() => undefined);
     }
   });
 });
@@ -357,29 +458,6 @@ test.describe("signed in", () => {
     expect(await todayMeals()).toHaveLength(1);
   });
 
-  test("Enter my own target starts from a target saved elsewhere once the page re-renders", async ({ page }) => {
-    const user = readTestUser();
-    const admin = adminClient();
-    await open(page, "/profile");
-    await page.getByRole("button", { name: "Enter my own target" }).click();
-    const box = page.getByLabel("Calorie target (kcal)");
-    const before = Number(await box.inputValue());
-
-    // A new target saved outside this form, as "Use X kcal" on the check-in card does.
-    const kcal = before + 50;
-    const { error } = await admin.from("calorie_targets").insert({
-      user_id: user.id, guest_draft_id: randomUUID(), source: "manual", target_kcal: kcal, goal: null, pace: null, protein_g: 120, carbs_g: 240, fat_g: 67,
-      fiber_g: 29, formula_branch: null, floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 75 },
-    });
-    expect(error).toBeNull();
-
-    // Saving a name re-renders the page with the new target, without a reload.
-    await page.getByLabel("Name (optional)").fill("E2E");
-    await page.getByRole("button", { name: "Save name" }).click();
-    await expect(page.getByText(`${kcal.toLocaleString("en-US")} kcal`).first()).toBeVisible();
-    await expect(box).toHaveValue(String(kcal));
-  });
-
   test("steps and sleep save on today's date, keep each other, and stay after a reload", async ({ page }) => {
     const user = readTestUser();
     const admin = adminClient();
@@ -435,7 +513,7 @@ test.describe("signed in", () => {
 
     // The e2e user has a manual target and no height, age or sex.
     await open(page, "/progress");
-    await expect(part("Resting").getByRole("link", { name: "Add your details in Me" })).toHaveAttribute("href", "/profile");
+    await expect(part("Resting").getByRole("link", { name: "Add your details in Me" })).toHaveAttribute("href", "/profile/target");
     await expect(part("Steps")).toHaveText(`${stepsKcal} kcal`);
     await expect(card.getByText(/by end of day/)).toHaveCount(0);
     await expect(card.getByText("Burned calories are rough estimates. They do not change your calorie target.")).toBeVisible();
@@ -842,13 +920,15 @@ test.describe("signed in", () => {
     await press("Save weigh-in");
     await expect(page.getByLabel(/^Weight \(kg\)/)).toHaveValue("76");
 
-    await open(page, "/preferences");
-    await press("Save preferences");
+    await open(page, "/meals/settings");
+    await press("Save food settings");
+    await open(page, "/workouts/plan");
+    await press("Save training plan");
 
     await open(page, "/profile");
     await page.getByLabel("Name (optional)").fill("Sam");
     await press("Save name");
-    await open(page, "/profile");
+    await open(page, "/profile/target");
     await page.getByRole("button", { name: "Recalculate" }).click();
     await press("Save new target");
     await open(page, "/profile");

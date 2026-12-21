@@ -63,7 +63,7 @@ export async function loadProgress(supabase: Awaited<ReturnType<typeof createCli
     loadLatestWeighIns(supabase, history_weigh_ins),
     loadWeighInsSince(supabase, since),
     loadWorkouts(supabase, oldestWeek, addDays(today, 7)),
-    // Training days from Preferences, for the workouts ring. No row means no plan yet.
+    // Training days from the training plan, for the workouts ring. Null means no plan yet.
     supabase.from("user_preferences").select("training_days").maybeSingle(),
     loadSavedTarget(supabase),
     loadCheckInData(supabase, now.getTime(), today),

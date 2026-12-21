@@ -1,35 +1,24 @@
+import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { checkMacroMismatch, validateMacroEdit, type DefaultMacros } from "@/lib/calc/calculate";
-import { calculationConfig, type ActivityLevel, type FormulaBranch } from "@/lib/calc/config";
+import { calculationConfig } from "@/lib/calc/config";
 import { computeProfileTarget, heightFields, profileLossBlocked, weightField, type ComputedTarget, type ProfileFormInput } from "@/lib/profile-save";
+import type { CurrentTarget, SavedProfile } from "@/lib/target-data";
 import { missingTargetFields } from "@/lib/target-fields";
-import { goalPaceLabel } from "@/lib/target-options";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { ActivityPicker, GoalPicker, PacePicker, SexPicker, useMissingFields } from "~/components/target-fields";
-import { Alert, Button, Card, Choice, NumberField, Row, Segmented, Stack, Tile, Txt } from "~/components/ui";
+import { Alert, Button, Card, Choice, NumberField, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
 import { useAction } from "~/lib/actions";
 import { saveProfileAndTarget } from "~/services/profile";
 
-// Profile and targets (web: src/components/profile-form.tsx). Details are edited, the target is
+// The form on Change target (web: src/components/profile-form.tsx). Details are edited, the target is
 // recalculated on the phone to preview it, and the save recalculates it again from the details.
-
-export type SavedProfile = { age_years: number | null; sex: FormulaBranch | null; height_cm: number | null; activity: ActivityLevel | null; units: PreferredUnits };
-export type CurrentTarget = {
-  source: "calculated" | "manual";
-  fromCheckIn: boolean;
-  kcal: number;
-  goal: "lose" | "maintain" | "gain" | null;
-  pace: "gradual" | "steady" | null;
-  macros: DefaultMacros;
-  created_at: string;
-};
 
 type MacroText = Record<keyof DefaultMacros, string>;
 const macroFields: [keyof DefaultMacros, string][] = [["protein_g", "Protein"], ["carbs_g", "Carbohydrates"], ["fat_g", "Fat"], ["fiber_g", "Fiber"]];
 const savedMessage = "New target saved.";
 const { pounds_to_kilograms: lbToKg, inches_to_centimeters: inToCm, inches_per_foot: inPerFoot } = calculationConfig.unit_conversions;
-const savedAtFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 
 function toText(macros: DefaultMacros): MacroText {
   return { protein_g: String(macros.protein_g), carbs_g: String(macros.carbs_g), fat_g: String(macros.fat_g), fiber_g: String(macros.fiber_g) };
@@ -43,55 +32,23 @@ function fromText(text: MacroText): DefaultMacros | null {
   return { protein_g, carbs_g, fat_g, fiber_g };
 }
 
-function initialDetails(profile: SavedProfile, current: CurrentTarget | null, latestWeightKg: number | null): ProfileFormInput {
+function initialDetails(profile: SavedProfile, current: CurrentTarget, latestWeightKg: number | null): ProfileFormInput {
   const height = profile.height_cm === null ? { height: "", feet: "", inches: "" } : heightFields(profile.height_cm, profile.units);
   return {
-    method: current?.source ?? "calculated",
+    method: current.source,
     units: profile.units,
     age: profile.age_years === null ? "" : String(profile.age_years),
     ...height,
     weight: latestWeightKg === null ? "" : weightField(latestWeightKg, profile.units),
     sex: profile.sex ?? "",
     activity: profile.activity ?? "",
-    goal: current?.goal ?? "",
-    pace: current?.pace ?? "",
-    targetKcal: current ? String(current.kcal) : "",
+    goal: current.goal ?? "",
+    pace: current.pace ?? "",
+    targetKcal: String(current.kcal),
   };
 }
 
-export function CurrentTargetCard({ current, message }: { current: CurrentTarget | null; message?: string }) {
-  const goalLabel = current ? goalPaceLabel(current.goal, current.pace) : null;
-  return (
-    <Card>
-      <Stack gap={10}>
-        <Txt variant="section">Current target</Txt>
-        {current ? (
-          <>
-            <Txt variant="metric">{current.kcal.toLocaleString("en-US")} kcal</Txt>
-            <Txt tone="muted" variant="small">
-              {current.fromCheckIn ? "Adjusted by a check-in" : current.source === "calculated" ? "Calculated from your details" : "Entered by you"} · saved {savedAtFormat.format(new Date(current.created_at))}
-            </Txt>
-            {goalLabel ? <Txt variant="small" weight="semibold">Goal: {goalLabel}</Txt> : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              {macroFields.map(([name, label]) => (
-                <Tile key={name} style={{ flexBasis: "46%", flexGrow: 1 }}>
-                  <Txt tone="muted" variant="small">{label}</Txt>
-                  <Txt variant="h2">{current.macros[name]} g</Txt>
-                </Tile>
-              ))}
-            </View>
-            <Txt tone="muted" variant="small">This is a starting estimate, not an exact number. Fiber is included in carbohydrates.</Txt>
-          </>
-        ) : (
-          <Txt tone="muted" variant="small">No target saved yet.</Txt>
-        )}
-        {message ? <Txt tone="accent" variant="small" weight="semibold">{message}</Txt> : null}
-      </Stack>
-    </Card>
-  );
-}
-
-export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { profile: SavedProfile; current: CurrentTarget | null; latestWeightKg: number | null; scrollRef?: React.RefObject<ScrollView | null> }) {
+export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { profile: SavedProfile; current: CurrentTarget; latestWeightKg: number | null; scrollRef?: React.RefObject<ScrollView | null> }) {
   const [enteredDetails, setDetails] = useState<ProfileFormInput>(() => initialDetails(profile, current, latestWeightKg));
   // Under the BMI guard, Lose weight is hidden and a saved "lose" goal falls back to Maintain.
   const noLoss = enteredDetails.method === "calculated" && profileLossBlocked(enteredDetails);
@@ -105,11 +62,11 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
   const resultY = useRef(0);
 
   // A newly saved target (from this form or the check-in card) becomes the start for "Enter my own target".
-  const savedAt = current?.created_at ?? null;
+  const savedAt = current.created_at;
   const [seenSavedAt, setSeenSavedAt] = useState(savedAt);
   if (savedAt !== seenSavedAt) {
     setSeenSavedAt(savedAt);
-    if (current) setDetails((currentDetails) => ({ ...currentDetails, targetKcal: String(current.kcal) }));
+    setDetails((currentDetails) => ({ ...currentDetails, targetKcal: String(current.kcal) }));
   }
 
   const detailsKey = JSON.stringify(details);
@@ -151,7 +108,7 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
     setError(undefined);
     setPreview({ key: detailsKey, computed: computed.data });
     // Keep the saved macros when the calorie target did not change, so earlier edits are not lost.
-    const start = current && current.kcal === computed.data.target.target_kcal ? current.macros : computed.data.defaults;
+    const start = current.kcal === computed.data.target.target_kcal ? current.macros : computed.data.defaults;
     setMacros(toText(start));
     // The result sits below the long form, so bring it into view.
     setTimeout(() => scrollRef?.current?.scrollTo({ y: resultY.current, animated: true }), 50);
@@ -169,17 +126,13 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
     if (!result.ok) return;
     setPreview(undefined);
     setMacros(undefined);
+    // The result card goes away, which leaves this message beside Recalculate on screen.
     setMessage(savedMessage);
-    scrollRef?.current?.scrollTo({ y: 0, animated: true });
   }
 
   return (
     <>
-      <CurrentTargetCard current={current} message={message} />
-      <Stack gap={4}>
-        <Txt variant="section">Update your target</Txt>
-        <Txt tone="muted" variant="small">Change your details, then recalculate. Nothing is saved until you press Save.</Txt>
-      </Stack>
+      <Txt tone="muted" variant="small">Your target is <Txt variant="small" weight="semibold">{current.kcal.toLocaleString("en-US")} kcal</Txt> a day. Change your details, then recalculate. Nothing is saved until you press Save.</Txt>
       <Card>
         <Stack gap={16}>
           <Stack gap={8}>
@@ -240,6 +193,7 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
       ) : null}
       <Stack gap={10}>
         {error ? <Alert tone="danger">{error}</Alert> : null}
+        {message ? <Alert tone="success"><Txt variant="small">{message} <TextLink onPress={() => router.navigate("/me")}>See it in Me</TextLink></Txt></Alert> : null}
         {preview && preview.key !== detailsKey ? <Txt tone="muted" variant="small">Your details changed. Recalculate to see the new target.</Txt> : null}
         <Button full onPress={recalculate}>Recalculate</Button>
       </Stack>

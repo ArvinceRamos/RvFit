@@ -40,7 +40,9 @@ describe("isActiveSection", () => {
     expect(active("/workouts/log/new")).toEqual(["Train"]);
     expect(active("/progress")).toEqual(["Progress"]);
     expect(active("/profile")).toEqual(["Me"]);
-    expect(active("/preferences")).toEqual(["Me"]);
+    expect(active("/profile/target")).toEqual(["Me"]);
+    expect(active("/meals/settings")).toEqual(["Food"]);
+    expect(active("/workouts/plan")).toEqual(["Train"]);
     expect(active("/calculate")).toEqual(["Me"]);
   });
 

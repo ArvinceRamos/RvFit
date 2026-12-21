@@ -42,7 +42,7 @@ export function BurnedTodayCard({ burn }: { burn: TodayBurnBase }) {
   const result = burnedToday({ ...burn, minutesSinceMidnight });
   // Plain text: this card is on Progress, where the weigh-in form is the first card.
   const weighInLink = <Txt tone="muted" variant="small">Log a weigh-in above</Txt>;
-  const restingMissing = burn.hasDetails ? weighInLink : <TextLink onPress={() => router.push("/me")}>Add your details in Me</TextLink>;
+  const restingMissing = burn.hasDetails ? weighInLink : <TextLink onPress={() => router.push("/target")}>Add your details in Me</TextLink>;
   const parts = [
     { name: "Resting", value: result.resting, missing: restingMissing },
     { name: "Workouts", value: result.workouts, missing: weighInLink },

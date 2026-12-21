@@ -1,34 +1,17 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { saveProfileAndTargetAction } from "@/app/profile/actions";
 import { checkMacroMismatch, UNDERWEIGHT_LOSS_MESSAGE, validateMacroEdit, type DefaultMacros } from "@/lib/calc/calculate";
-import { calculationConfig, type ActivityLevel, type FormulaBranch } from "@/lib/calc/config";
+import { calculationConfig } from "@/lib/calc/config";
 import { notSent } from "@/lib/not-sent";
 import { computeProfileTarget, heightFields, profileLossBlocked, weightField, type ComputedTarget, type ProfileFormInput } from "@/lib/profile-save";
+import type { CurrentTarget, SavedProfile } from "@/lib/target-data";
 import { missingTargetFields } from "@/lib/target-fields";
-import { activityOptions, goalOptions, goalPaceLabel, paceOptions } from "@/lib/target-options";
+import { activityOptions, goalOptions, paceOptions } from "@/lib/target-options";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { FieldError, groupError, useMissingFields } from "./missing-fields";
-
-export type SavedProfile = {
-  age_years: number | null;
-  sex: FormulaBranch | null;
-  height_cm: number | null;
-  activity: ActivityLevel | null;
-  units: PreferredUnits;
-};
-
-export type CurrentTarget = {
-  source: "calculated" | "manual";
-  /** Saved by accepting a target check-in. */
-  fromCheckIn: boolean;
-  kcal: number;
-  goal: "lose" | "maintain" | "gain" | null;
-  pace: "gradual" | "steady" | null;
-  macros: DefaultMacros;
-  created_at: string;
-};
 
 type MacroText = Record<keyof DefaultMacros, string>;
 
@@ -52,19 +35,19 @@ function fromText(text: MacroText): DefaultMacros | null {
   return { protein_g, carbs_g, fat_g, fiber_g };
 }
 
-function initialDetails(profile: SavedProfile, current: CurrentTarget | null, latestWeightKg: number | null): ProfileFormInput {
+function initialDetails(profile: SavedProfile, current: CurrentTarget, latestWeightKg: number | null): ProfileFormInput {
   const height = profile.height_cm === null ? { height: "", feet: "", inches: "" } : heightFields(profile.height_cm, profile.units);
   return {
-    method: current?.source ?? "calculated",
+    method: current.source,
     units: profile.units,
     age: profile.age_years === null ? "" : String(profile.age_years),
     ...height,
     weight: latestWeightKg === null ? "" : weightField(latestWeightKg, profile.units),
     sex: profile.sex ?? "",
     activity: profile.activity ?? "",
-    goal: current?.goal ?? "",
-    pace: current?.pace ?? "",
-    targetKcal: current ? String(current.kcal) : "",
+    goal: current.goal ?? "",
+    pace: current.pace ?? "",
+    targetKcal: String(current.kcal),
   };
 }
 
@@ -82,7 +65,7 @@ function Field({ label, value, onChange, hint, error }: { label: string; value: 
   );
 }
 
-export function ProfileForm({ profile, current, latestWeightKg }: { profile: SavedProfile; current: CurrentTarget | null; latestWeightKg: number | null }) {
+export function ProfileForm({ profile, current, latestWeightKg }: { profile: SavedProfile; current: CurrentTarget; latestWeightKg: number | null }) {
   const [enteredDetails, setDetails] = useState<ProfileFormInput>(() => initialDetails(profile, current, latestWeightKg));
   // Under the BMI guard, Lose weight is hidden and a saved "lose" goal falls back to Maintain.
   const noLoss = enteredDetails.method === "calculated" && profileLossBlocked(enteredDetails);
@@ -94,13 +77,13 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
   const [message, setMessage] = useState<string>();
   const [saving, setSaving] = useState(false);
 
-  // A newly saved target (from this form or from "Use X kcal" on the check-in card, both of which
+  // A newly saved target (from this form or from "Use X kcal" on the check-in card above it, both of which
   // re-render the page) becomes the starting value for "Enter my own target".
-  const savedAt = current?.created_at ?? null;
+  const savedAt = current.created_at;
   const [seenSavedAt, setSeenSavedAt] = useState(savedAt);
   if (savedAt !== seenSavedAt) {
     setSeenSavedAt(savedAt);
-    if (current) setDetails((currentDetails) => ({ ...currentDetails, targetKcal: String(current.kcal) }));
+    setDetails((currentDetails) => ({ ...currentDetails, targetKcal: String(current.kcal) }));
   }
 
   const resultRef = useRef<HTMLElement>(null);
@@ -156,7 +139,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
     setError(undefined);
     setPreview({ key: detailsKey, computed: computed.data });
     // Keep the saved macros when the calorie target did not change, so earlier edits are not lost.
-    const start = current && current.kcal === computed.data.target.target_kcal ? current.macros : computed.data.defaults;
+    const start = current.kcal === computed.data.target.target_kcal ? current.macros : computed.data.defaults;
     setMacros(toText(start));
   }
 
@@ -183,35 +166,8 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
 
   return (
     <div className="mt-8 grid gap-[30px]">
-      <section className="card">
-        <h2 className="section-title">Current target</h2>
-        {current ? (
-          <>
-            <p className="mt-3 metric">{current.kcal.toLocaleString("en-US")} kcal</p>
-            <p className="mt-1 text-sm text-muted">
-              {current.fromCheckIn ? "Adjusted by a check-in" : current.source === "calculated" ? "Calculated from your details" : "Entered by you"} · saved{" "}
-              {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(current.created_at))}
-            </p>
-            {goalPaceLabel(current.goal, current.pace) && <p className="mt-1 text-sm font-semibold">Goal: {goalPaceLabel(current.goal, current.pace)}</p>}
-            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {macroFields.map(([name, label]) => (
-                <div className="tile p-3" key={name}>
-                  <dt className="text-sm text-muted">{label}</dt>
-                  <dd className="mt-1 text-lg font-bold">{current.macros[name]} g</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-3 text-sm text-muted">This is a starting estimate, not an exact number. Fiber is included in carbohydrates.</p>
-          </>
-        ) : (
-          <p className="mt-3 text-sm text-muted">No target saved yet.</p>
-        )}
-        {message && <p aria-live="polite" className="mt-3 text-sm font-semibold text-accent-text">{message}</p>}
-      </section>
-
       <div className="scroll-mt-20" id="update-target" ref={formRef}>
-        <h2 className="section-title">Update your target</h2>
-        <p className="mt-1 text-sm text-muted">Change your details, then recalculate. Nothing is saved until you press Save.</p>
+        <p className="text-sm text-muted">Your target is <span className="font-semibold text-ink">{current.kcal.toLocaleString("en-US")} kcal</span> a day. Change your details, then recalculate. Nothing is saved until you press Save.</p>
 
         {/* A two-column bento on wide screens: setup and details on top, activity beside goal below. One column on smaller screens. */}
         <div className="mt-5 grid gap-[30px] lg:grid-cols-2">
@@ -242,7 +198,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
           </section>
 
           <section className="card">
-            <h3 className="text-sm font-semibold">Your details</h3>
+            <h2 className="text-sm font-semibold">Your details</h2>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <Field
                 hint={latestWeightKg !== null ? "From your latest weigh-in. A new value is saved as a new weigh-in." : undefined}
@@ -339,7 +295,13 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
         </div>
 
         <div className="mt-[30px] grid gap-3">
-          {error && <p aria-live="polite" className="alert-danger">{error}</p>}
+          <div aria-live="polite">
+            {error ? (
+              <p className="alert-danger">{error}</p>
+            ) : (
+              message && <p className="alert-success">{message} <Link className="font-semibold underline" href="/profile">See it in Me</Link></p>
+            )}
+          </div>
           {preview && preview.key !== detailsKey && <p className="text-sm text-muted">Your details changed. Recalculate to see the new target.</p>}
           <button className="btn-primary w-fit" onClick={recalculate} type="button">Recalculate</button>
         </div>

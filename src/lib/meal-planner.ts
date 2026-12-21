@@ -241,7 +241,7 @@ function validateInput<T extends PlannerFood>(input: MealPlanInput<T>): string |
     for (const food of foods) {
       if (food.role !== group) return `${food.name} is not a ${groupWord[group]} food.`;
       if (seen.has(food.id)) return `${food.name} is picked more than once.`;
-      if (isExcluded(food, input.exclusions)) return `${food.name} matches an allergy or avoided food in your preferences.`;
+      if (isExcluded(food, input.exclusions)) return `${food.name} matches an allergy or avoided food in your food settings.`;
       if (!portionRange(food)) return `${food.name} cannot be planned yet.`;
       seen.add(food.id);
     }

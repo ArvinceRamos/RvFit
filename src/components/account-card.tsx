@@ -26,27 +26,29 @@ export function AccountCard({ email, name }: { email: string; name: string }) {
   }
 
   return (
-    <section className="card mt-[30px]">
+    <section className="card mt-5 md:mt-[30px]">
       <h2 className="section-title">Account</h2>
       <p className="mt-2 text-sm text-muted">Signed in as {email}</p>
-      <form className="mt-4 grid max-w-sm gap-4" onSubmit={submit}>
-        <label className="grid gap-1 text-sm font-semibold">
-          Name (optional)
+      <form className="mt-3 max-w-sm" onSubmit={submit}>
+        <label className="text-sm font-semibold" htmlFor="display-name">Name (optional)</label>
+        <div className="mt-1 flex gap-2">
           <input
+            aria-describedby="display-name-hint"
             autoComplete="given-name"
-            className="field w-full"
+            className="field w-full min-w-0"
+            id="display-name"
             maxLength={maxDisplayNameLength}
             name="name"
             onChange={(event) => setValue(event.target.value)}
             type="text"
             value={value}
           />
-          <span className="text-xs font-normal text-muted">Used for the greeting on Today.</span>
-        </label>
-        <div aria-live="polite">{message && <p className={message.ok ? "alert-success" : "alert-danger"}>{message.text}</p>}</div>
-        <button className="btn-secondary w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} type="submit">
-          {saving ? "Saving…" : "Save name"}
-        </button>
+          <button className="btn-secondary shrink-0 disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} type="submit">
+            {saving ? "Saving…" : "Save name"}
+          </button>
+        </div>
+        <p className="mt-1 text-xs text-muted" id="display-name-hint">Used for the greeting on Today.</p>
+        <div aria-live="polite">{message && <p className={`mt-3 ${message.ok ? "alert-success" : "alert-danger"}`}>{message.text}</p>}</div>
       </form>
     </section>
   );

@@ -103,10 +103,9 @@ export default function Food() {
         data.days.map((day) => <DayCard day={day} key={day.date} today={today} />)
       )}
 
-      {/* Allergies and avoided foods live on Preferences, under Me. */}
       <Row gap={8} style={{ marginLeft: -8 }} wrap>
         <TextLink onPress={() => router.push("/foods")} tall tone="muted">Browse foods</TextLink>
-        <TextLink onPress={() => router.push("/preferences")} tall tone="muted">Food settings</TextLink>
+        <TextLink onPress={() => router.push("/food-settings")} tall tone="muted">Food settings</TextLink>
       </Row>
     </Screen>
   );

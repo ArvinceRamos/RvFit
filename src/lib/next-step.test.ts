@@ -3,7 +3,7 @@ import type { CheckIn } from "./check-in";
 import { nextSteps, shownStep } from "./next-step";
 import { notNow, notNowSnapshot } from "./not-now";
 
-const done = { hasTarget: true, hasPreferences: true, hasMeal: true, hasWeighIn: true };
+const done = { hasTarget: true, hasTrainingPlan: true, hasMeal: true, hasWeighIn: true };
 const trend = { observedKgPerWeek: 0, expectedKgPerWeek: -0.45, windowDays: 21 };
 const adjust: CheckIn = { status: "adjust", changeKcal: -200, suggestedKcal: 1900, ...trend };
 
@@ -20,8 +20,8 @@ describe("nextSteps", () => {
   });
 
   it("puts open setup steps first and leaves out the first meal, which has the main button", () => {
-    const steps = nextSteps({ hasTarget: true, hasPreferences: false, hasMeal: false, hasWeighIn: false }, adjust);
-    expect(steps.map((step) => step.key)).toEqual(["hasPreferences", "hasWeighIn", "try-1900"]);
+    const steps = nextSteps({ hasTarget: true, hasTrainingPlan: false, hasMeal: false, hasWeighIn: false }, adjust);
+    expect(steps.map((step) => step.key)).toEqual(["hasTrainingPlan", "hasWeighIn", "try-1900"]);
   });
 
   it("asks about a plateau in plain words, with the weeks it looked at", () => {

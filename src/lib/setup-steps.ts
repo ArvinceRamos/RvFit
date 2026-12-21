@@ -1,9 +1,9 @@
 // Setup steps on Today. Each step is done only when real saved data exists,
-// so unsaved defaults (for example the Preferences form before Save) never count.
+// so unsaved defaults (for example the Training plan form before Save) never count.
 
 export type SetupFlags = {
   hasTarget: boolean;
-  hasPreferences: boolean;
+  hasTrainingPlan: boolean;
   hasMeal: boolean;
   hasWeighIn: boolean;
 };
@@ -21,12 +21,12 @@ export function setupSteps(flags: SetupFlags): SetupStep[] {
       done: flags.hasTarget,
     },
     {
-      key: "hasPreferences",
-      title: "Save your training preferences",
+      key: "hasTrainingPlan",
+      title: "Choose your training plan",
       detail: "Your experience, equipment, and days unlock your workout plan.",
-      href: "/preferences",
-      action: "Set preferences",
-      done: flags.hasPreferences,
+      href: "/workouts/plan",
+      action: "Set up training",
+      done: flags.hasTrainingPlan,
     },
     {
       key: "hasMeal",
@@ -52,5 +52,5 @@ export function setupSteps(flags: SetupFlags): SetupStep[] {
  * logs meals keeps the full page, so skipping the training plan never hides their food.
  */
 export function isFirstVisit(flags: SetupFlags): boolean {
-  return (!flags.hasTarget || !flags.hasPreferences) && !flags.hasMeal;
+  return (!flags.hasTarget || !flags.hasTrainingPlan) && !flags.hasMeal;
 }

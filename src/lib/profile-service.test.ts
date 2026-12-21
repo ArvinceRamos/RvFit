@@ -3,7 +3,7 @@ import { testClient } from "@/lib/service-test-client";
 
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 
-const { deleteWeighIn, loadWeightChart, saveDisplayName, savePreferences, saveProfileAndTarget, saveWeighIn } = await import("./profile-service");
+const { deleteWeighIn, loadWeightChart, saveDisplayName, saveFoodSettings, saveProfileAndTarget, saveTrainingPlan, saveWeighIn } = await import("./profile-service");
 
 const keepFood = "33333333-3333-4333-8333-333333333333";
 const dropFood = "44444444-4444-4444-8444-444444444444";
@@ -20,14 +20,39 @@ describe("profile service", () => {
     expect(db.rpcCalls).toHaveLength(0);
   });
 
-  it("savePreferences saves the choices, then adds and removes avoided foods for the signed-in user", async () => {
-    db.onTable("foods", { data: [{ diet_tags: [] }], error: null });
+  // Both saves are sent every field the old form had, so a stale or tampered screen is covered too.
+  // The upsert only updates the columns it is sent. Whether a row exists makes no difference to what is
+  // sent, so a first save cannot make up the other half (08_preferences.test.sql runs it on the database).
+  const everything = { allergyTags: ["peanuts"], avoidedFoodIds: [keepFood], experience: "beginner", equipment: "gym", trainingDays: 3 };
+
+  it("saveFoodSettings saves allergies and avoided foods, and never sends a training answer", async () => {
+    db.onTable("foods", { data: [{ diet_tags: ["peanuts"] }], error: null });
     db.onTable("user_avoided_foods", { data: [{ food_id: dropFood }], error: null });
-    const preferences = { allergyTags: [], avoidedFoodIds: [keepFood], experience: "beginner", equipment: "gym", trainingDays: 3 };
-    expect(await savePreferences(db.context, preferences)).toEqual({ ok: true });
-    expect(db.callsTo("user_preferences", "upsert")[0].args[0]).toMatchObject({ user_id: "user-1", experience: "beginner", equipment: "gym", training_days: 3 });
+    expect(await saveFoodSettings(db.context, everything)).toEqual({ ok: true });
+    expect(db.callsTo("user_preferences", "upsert").map((call) => call.args)).toEqual([
+      [{ user_id: "user-1", allergy_tags: ["peanuts"], updated_at: expect.any(String) }],
+    ]);
     expect(db.callsTo("user_avoided_foods", "insert")[0].args[0]).toEqual([{ user_id: "user-1", food_id: keepFood }]);
     expect(db.callsTo("user_avoided_foods", "in")[0].args).toEqual(["food_id", [dropFood]]);
+  });
+
+  it("saveTrainingPlan saves the plan, and never sends allergies or touches avoided foods", async () => {
+    expect(await saveTrainingPlan(db.context, everything)).toEqual({ ok: true });
+    expect(db.calls).toEqual([
+      {
+        table: "user_preferences",
+        method: "upsert",
+        args: [{ user_id: "user-1", experience: "beginner", equipment: "gym", training_days: 3, updated_at: expect.any(String) }],
+      },
+    ]);
+  });
+
+  it("neither save writes anything when its own answers are missing", async () => {
+    db.onTable("foods", { data: [{ diet_tags: ["peanuts"] }], error: null });
+    expect((await saveFoodSettings(db.context, { experience: "beginner", equipment: "gym", trainingDays: 3 })).ok).toBe(false);
+    expect((await saveTrainingPlan(db.context, { allergyTags: [], avoidedFoodIds: [] })).ok).toBe(false);
+    expect(db.callsTo("user_preferences", "upsert")).toHaveLength(0);
+    expect(db.callsTo("user_avoided_foods", "delete")).toHaveLength(0);
   });
 
   it("loadWeightChart returns the range's weigh-ins in kg", async () => {

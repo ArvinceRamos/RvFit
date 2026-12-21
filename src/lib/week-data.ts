@@ -22,7 +22,7 @@ export type WeekDay = {
   eaten_count: number;
   planned_kcal: number;
   workouts: LoggedWorkout[];
-  // The suggested week from Preferences: a plan day name, "rest", or null when Preferences are not saved.
+  // The suggested week from the training plan: a plan day name, "rest", or null when no plan is saved.
   suggested: { kind: "training"; name: string } | { kind: "rest" } | null;
   // The saved target, the same every day; null without one.
   target_kcal: number | null;
@@ -34,7 +34,7 @@ export type WeekResult =
       today: string;
       target: SavedTarget | null;
       days: WeekDay[];
-      // Null when Preferences are not saved. Counts are workouts logged this week for each plan day.
+      // Null when no training plan is saved. Counts are workouts logged this week for each plan day.
       plan: { days: (PlanDay & { count: number })[] } | null;
     }
   | { ok: false; error: string };

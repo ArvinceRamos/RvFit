@@ -84,11 +84,11 @@ describe("saveMealPlanAction", () => {
     tables.user_preferences = { data: { allergy_tags: ["dairy"] }, error: null };
     expect(await saveMealPlanAction(plan)).toEqual({
       ok: false,
-      error: "Whey protein powder matches an allergy or avoided food in your preferences.",
+      error: "Whey protein powder matches an allergy or avoided food in your food settings.",
     });
     tables.user_preferences = { data: null, error: null };
     tables.user_avoided_foods = { data: [{ food_id: rice }], error: null };
-    expect(await saveMealPlanAction(plan)).toMatchObject({ ok: false, error: "Rice matches an allergy or avoided food in your preferences." });
+    expect(await saveMealPlanAction(plan)).toMatchObject({ ok: false, error: "Rice matches an allergy or avoided food in your food settings." });
     expect(rpc).not.toHaveBeenCalled();
   });
 
