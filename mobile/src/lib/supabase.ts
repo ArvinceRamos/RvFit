@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { AppState, Platform } from "react-native";
 import { env } from "./env";
 import { secureStorage } from "./secure-storage";
+import type { DbClient } from "@/lib/service-context";
 
 // The one Supabase client for the app. It uses the public anon key and the signed-in user's token,
 // so row-level security limits every read and write to the user's own rows, exactly as on the web.
@@ -29,7 +30,8 @@ if (Platform.OS !== "web") {
 }
 
 /**
- * The shared data loaders in ../src/lib take the web server's Supabase client type, which comes from
- * the web app's own copy of supabase-js. The API is the same, so the mobile client is passed as that type.
+ * The client as the shared loaders and services in ../src/lib take it (DbClient). It is the same
+ * client, type-checked without a cast: in the app's type-check, src/types/supabase-ssr.d.ts makes
+ * DbClient the app's own supabase-js client type.
  */
-export const sharedClient = supabase as any;
+export const sharedClient: DbClient = supabase;

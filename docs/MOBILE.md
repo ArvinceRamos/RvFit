@@ -15,11 +15,18 @@ local Supabase. Nothing is pushed, deployed or published to a store. iOS has nev
 - **Shared logic.** `@/lib/*` points at the web app's `src/lib/*` (`mobile/tsconfig.json`, and
   `watchFolders` in `mobile/metro.config.js`). Calculations, validation, data loaders, labels and
   messages come from there, so numbers and wording match the website. The app's own code is `~/*`
-  (`mobile/src/*`). The shared loaders take the web server's Supabase client type, so the app passes its
-  client as `sharedClient` (`mobile/src/lib/supabase.ts`).
-- **Saves.** `mobile/src/services/*` are the app's versions of the web server actions: the same
-  validation, the same database functions (RPCs) and the same messages, called with the signed-in
-  user's token. Row-level security is the security boundary, as on the website.
+  (`mobile/src/*`). The shared loaders take the web server's Supabase client type (`DbClient` in
+  `src/lib/service-context.ts`). In the app's type-check, `mobile/src/types/supabase-ssr.d.ts` (mapped in
+  `mobile/tsconfig.json`) makes that type the app's own supabase-js client, so `sharedClient`
+  (`mobile/src/lib/supabase.ts`) is checked without a cast. The two packages' client classes never
+  match each other, because they are separate copies.
+- **Saves.** The save logic lives once, in `src/lib/*-service.ts` (meals, workouts, profile, check-in,
+  activity): validation, database functions (RPCs) and messages. Each function takes the client and the
+  signed-in user's ID (and today's date where a check needs it). The web server actions in
+  `src/app/**/actions.ts` and `mobile/src/services/*` only check who is signed in, call it, and (on the
+  web) refresh the page. Where the wording must differ, the shared module holds both versions
+  (`stalePlanErrors`, `checkInChangedErrors`). Row-level security is the security boundary, as on the
+  website.
 - **Account deletion** needs the service-role key, which must never be in the app. The app calls the web
   endpoint `DELETE /api/account` (`src/app/api/account/route.ts`) with `Authorization: Bearer <token>`;
   the endpoint checks the token with `getUser` and deletes that user only.
@@ -81,8 +88,8 @@ local Supabase. Nothing is pushed, deployed or published to a store. iOS has nev
 - Only public values are in the app: the Supabase URL, the anon key and the website address
   (`EXPO_PUBLIC_*`). Anyone with the app can read them, the same as the website's `NEXT_PUBLIC_*`.
   The service-role key is never in the app.
-- Every read and write is limited by row-level security; the services repeat the website's validation
-  before saving.
+- Every read and write is limited by row-level security; the services run the website's own validation
+  (the shared `src/lib/*-service.ts`) before saving.
 - The session (access and refresh tokens) is in the phone's secure storage. Guest and workout drafts
   are in the app's private storage, which is not encrypted; on a rooted phone they could be read. They
   hold the same data the website keeps in the browser's localStorage.

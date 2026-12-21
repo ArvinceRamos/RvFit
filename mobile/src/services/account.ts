@@ -1,49 +1,31 @@
-import { saveInitialGuestDraft, type GuestDraftRpcClient, type SaveGuestDraftResult } from "@/lib/save-guest-draft";
-import { readWeighInFields, validateWeighIn } from "@/lib/weigh-in";
-import { validateDisplayName } from "@/lib/display-name";
+import * as profile from "@/lib/profile-service";
+import { profileSignInErrors } from "@/lib/profile-service";
+import { saveInitialGuestDraft, type SaveGuestDraftResult } from "@/lib/save-guest-draft";
 import { logError } from "@/lib/log";
 import { env } from "~/lib/env";
-import { supabase } from "~/lib/supabase";
-import { currentUserId, type ActionResult } from "./session";
+import { sharedClient, supabase } from "~/lib/supabase";
+import { currentContext, currentUserId, type ActionResult } from "./session";
 
-// Mobile versions of src/app/account/actions.ts, src/app/profile/name-action.ts and
-// src/app/profile/delete-account-action.ts. Same checks, same messages.
+// The app's side of src/app/account/actions.ts, src/app/profile/name-action.ts and
+// src/app/profile/delete-account-action.ts. The guest draft save is in src/lib/save-guest-draft.ts and
+// the weigh-in and name saves are in src/lib/profile-service.ts, shared with the website.
 
 export async function saveGuestDraft(rawDraft: unknown): Promise<SaveGuestDraftResult> {
   const userId = await currentUserId();
   if (!userId) return { ok: false, error: "You must be signed in to save your draft." };
-  return saveInitialGuestDraft(supabase as unknown as GuestDraftRpcClient, userId, rawDraft);
+  return saveInitialGuestDraft(sharedClient, userId, rawDraft);
 }
 
 export async function saveWeighIn(rawFields: unknown, preferredUnits: unknown): Promise<ActionResult> {
-  const userId = await currentUserId();
-  if (!userId) return { ok: false, error: "You must be signed in to save a weigh-in." };
-  if (preferredUnits !== "metric" && preferredUnits !== "imperial") return { ok: false, error: "Choose metric or imperial units." };
-  const fields = readWeighInFields(rawFields);
-  if (!fields.ok) return fields;
-  const validated = validateWeighIn(fields.data, preferredUnits);
-  if (!validated.ok) return validated;
-
-  const { error } = await supabase.from("body_logs").insert({ user_id: userId, logged_at: new Date().toISOString(), ...validated.data });
-  if (error) {
-    logError("account.saveWeighIn", error);
-    return { ok: false, error: "Your weigh-in could not be saved. Please try again." };
-  }
-  return { ok: true };
+  const context = await currentContext();
+  return context ? profile.saveWeighIn(context, rawFields, preferredUnits) : { ok: false, error: profileSignInErrors.saveWeighIn };
 }
 
-// Saves the optional name in the user's auth metadata. Nothing is stored in our tables.
+// Saves the optional name in the user's auth metadata. Nothing is stored in our tables. The app's
+// client keeps the new name in its session itself, so there is no token refresh as on the website.
 export async function saveDisplayName(raw: unknown): Promise<ActionResult> {
-  const userId = await currentUserId();
-  if (!userId) return { ok: false, error: "You must be signed in to save your name." };
-  const checked = validateDisplayName(raw);
-  if (!checked.ok) return checked;
-  const { error } = await supabase.auth.updateUser({ data: { display_name: checked.name } });
-  if (error) {
-    logError("profile.saveName", error);
-    return { ok: false, error: "Your name could not be saved. Please try again." };
-  }
-  return { ok: true };
+  const context = await currentContext();
+  return context ? profile.saveDisplayName(context, raw) : { ok: false, error: profileSignInErrors.saveName };
 }
 
 const deleteFailed = "Your account could not be deleted. Nothing was removed. Please try again.";

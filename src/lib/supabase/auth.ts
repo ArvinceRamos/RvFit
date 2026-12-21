@@ -1,5 +1,6 @@
 // Server-side only: it builds on ./server, which reads request cookies.
 import { redirect } from "next/navigation";
+import type { ServiceContext } from "@/lib/service-context";
 import { createClient } from "./server";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -41,6 +42,12 @@ export async function getActionUser(): Promise<{ supabase: ServerClient; user: A
   const supabase = await createClient();
   const user = await verifiedUser(supabase);
   return user ? { supabase, user } : null;
+}
+
+/** getActionUser in the shape the shared services take (src/lib/*-service.ts), or null. */
+export async function getServiceContext(): Promise<ServiceContext | null> {
+  const auth = await getActionUser();
+  return auth ? { supabase: auth.supabase, userId: auth.user.id } : null;
 }
 
 /**
