@@ -42,7 +42,7 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - `scripts/screens.mjs` has a third user who just finished setup: `ready-phone`, `ready-desk`, `progress-empty`; also `progress-open`, `progress-phone-light`, `progress-tablet`, `week-light` (app: `ready`, `progress-open`, `progress-light`, `progress-empty`, `week-light`).
 - `scripts/screens.mjs` also takes `log-hints`, `log-edit`, `train-light`, `log-light` (web: also `train-phone-light`, `log-phone-light`). In the phone app's browser preview `accessibilityState` does not become `aria-checked`, so check ticks by eye there.
 - Keep error text outside the `<label>`.
-- Hosted databases still need: the food seed, and migrations `20261222010000_ux11_optional_training_answers.sql`, `20261222030000_rd3_fiber_values.sql` and `20261222040000_rd6_own_foods.sql`, before the new code goes live (`docs/RUNBOOK.md`).
+- Hosted databases still need: the food seed, and migrations `20261222010000_ux11_optional_training_answers.sql`, `20261222020000_ux15_tofu_mayonnaise_name.sql`, `20261222030000_rd3_fiber_values.sql` and `20261222040000_rd6_own_foods.sql`, before the new code goes live (`docs/RUNBOOK.md`).
 
 ## Earlier run: UX-11 to UX-15
 
