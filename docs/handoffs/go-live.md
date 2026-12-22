@@ -1,6 +1,16 @@
 # Going live: the redesign (prepared 2026-12-22)
 
-Status: **prepared, not run.** The user asked to push to `main`. Changing the live database needs their yes first.
+Status: **done 2026-12-22, about 19:50 (Manila), with the user's yes.**
+
+- Backup: `C:/Users/arvince/RvFit-backups/2026-12-22-before-redesign/` (user data: keep it private).
+- rvfit-prod has all 24 migrations and 260 foods. Rows of every user table were the same before and after.
+- `main` went from `944b73a` to `6438a4d`. The site showed the new version about a minute later. To go back, promote the
+  deployment of `944b73a` in Vercel; it works on the new database.
+- Checked live: public pages at 390 and 1,280 px with no browser errors, signed-out private pages end on log-in,
+  `/api/health` 200, and GitHub CI (check, database, mobile, e2e) green.
+- Not checked live: anything after signing in. There is no test account on production.
+
+The notes below are from before the release.
 
 ## What was checked
 

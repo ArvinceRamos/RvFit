@@ -42,7 +42,7 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - `scripts/screens.mjs` has a third user who just finished setup: `ready-phone`, `ready-desk`, `progress-empty`; also `progress-open`, `progress-phone-light`, `progress-tablet`, `week-light` (app: `ready`, `progress-open`, `progress-light`, `progress-empty`, `week-light`).
 - `scripts/screens.mjs` also takes `log-hints`, `log-edit`, `train-light`, `log-light` (web: also `train-phone-light`, `log-phone-light`). In the phone app's browser preview `accessibilityState` does not become `aria-checked`, so check ticks by eye there.
 - Keep error text outside the `<label>`.
-- Hosted databases still need: the food seed, and migrations `20261104010000_rv_safety_checks.sql`, `20261222010000_ux11_optional_training_answers.sql`, `20261222020000_ux15_tofu_mayonnaise_name.sql`, `20261222030000_rd3_fiber_values.sql` and `20261222040000_rd6_own_foods.sql`, before the new code goes live (`docs/RUNBOOK.md`).
+- Hosted databases: rvfit-prod has everything up to `20261222040000_rd6_own_foods.sql` and all 260 foods (2026-12-22, docs/handoffs/go-live.md). rvfit-staging was not updated.
 
 ## Earlier run: UX-11 to UX-15
 
@@ -61,6 +61,6 @@ None of this can be done by a coding session alone.
 2. **Beginner tests** with 3 to 5 people (docs/BEGINNER-TEST.md). Watch whether they understand the week strip (filled circle, dot, ring) and what they do after the finish screen.
 3. **A real phone**, with a screen reader too (TalkBack or VoiceOver). The phone app was only checked in its browser preview: haptics, the answer read aloud after a tick, and reduced motion are untested on a device.
 4. **A staging site** with its own Supabase project (docs/RUNBOOK.md): real emails, Google sign-in, time zones, and the build on Vercel. A public launch needs Vercel Pro.
-5. **Hosted databases**, each one, before the new code goes live: migrations `20261104010000_rv_safety_checks`, `20261222010000_ux11_optional_training_answers`, `20261222020000_ux15_tofu_mayonnaise_name`, `20261222030000_rd3_fiber_values` and `20261222040000_rd6_own_foods`, and `supabase/seed.sql` (260 foods). RD-7 needs no migration. Checked steps: docs/handoffs/go-live.md.
+5. **Staging database:** rvfit-staging still needs the migrations from `20261104010000_rv_safety_checks` on, and `supabase/seed.sql`. Production is done (docs/handoffs/go-live.md).
 
 Still open, not required: a weekly count of how many people come back (docs/REDESIGN.md, "The bigger risk"), once the privacy page covers it.
