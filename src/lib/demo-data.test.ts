@@ -43,7 +43,6 @@ describe("demo data", () => {
   it("keeps the meal inside the day and the day inside the target", () => {
     expect(DEMO_MEAL.mealCalories).toBeLessThanOrEqual(DEMO_MEAL.dayCalories);
     expect(DEMO_MEAL.dayCalories).toBeLessThanOrEqual(DEMO_TARGETS.calories);
-    expect(DEMO_MEAL.slots.map((s) => s.slot)).toEqual(["Protein", "Carbs", "Fat", "Fiber"]);
   });
 
   it("has a workout day made only of real library exercises", () => {

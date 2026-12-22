@@ -70,12 +70,12 @@ describe("mealTotals", () => {
     expect(totals.fiber_incomplete).toBe(false);
   });
 
-  it("reports fiber as incomplete when any item has no fiber value", () => {
+  it("adds the fiber it knows and says it is incomplete when any item has no fiber value", () => {
     const totals = mealTotals([
       { food: rice, grams: 200 },
       { food: noFiber, grams: 100 },
     ]);
-    expect(totals.fiber_g).toBeNull();
+    expect(totals.fiber_g).toBeCloseTo(0.8, 6);
     expect(totals.fiber_incomplete).toBe(true);
     expect(totals.kcal).toBeCloseTo(425, 6);
   });
@@ -237,8 +237,8 @@ describe("addTotals", () => {
   });
 
   it("keeps fiber incomplete when either side is incomplete", () => {
-    expect(addTotals(a, unknownFiber)).toMatchObject({ fiber_g: null, fiber_incomplete: true });
-    expect(addTotals(unknownFiber, b)).toMatchObject({ fiber_g: null, fiber_incomplete: true });
+    expect(addTotals(a, unknownFiber)).toMatchObject({ fiber_g: 0, fiber_incomplete: true });
+    expect(addTotals(unknownFiber, b)).toMatchObject({ fiber_g: 0.4, fiber_incomplete: true });
   });
 
   it("treats an empty meal as nothing added", () => {
@@ -247,18 +247,18 @@ describe("addTotals", () => {
 });
 
 describe("describeNutrition", () => {
-  it("rounds only for display and shows missing fiber as not listed", () => {
+  it("rounds only for display", () => {
     expect(describeNutrition(itemNutrition(noFiber, 150))).toBe(
-      "248 kcal · Protein 46.5 g · Carbs 0.0 g · Fat 5.4 g · Fiber Not listed",
+      "248 kcal · Protein 46.5 g · Carbs 0.0 g · Fat 5.4 g",
     );
   });
 });
 
 describe("describeItemNutrition", () => {
-  it("uses whole numbers like the meal totals and shows missing fiber as not listed", () => {
-    expect(describeItemNutrition(itemNutrition(noFiber, 150))).toBe("248 kcal · Protein 47 g · Carbs 0 g · Fat 5 g · Fiber Not listed");
+  it("uses whole numbers like the meal totals", () => {
+    expect(describeItemNutrition(itemNutrition(noFiber, 150))).toBe("248 kcal · Protein 47 g · Carbs 0 g · Fat 5 g");
     expect(describeItemNutrition({ kcal: 1234.6, protein_g: 0.4, carbs_g: 10.5, fat_g: 2, fiber_g: 3.49 })).toBe(
-      "1,235 kcal · Protein 0 g · Carbs 11 g · Fat 2 g · Fiber 3 g",
+      "1,235 kcal · Protein 0 g · Carbs 11 g · Fat 2 g",
     );
   });
 });

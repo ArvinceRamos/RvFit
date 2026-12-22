@@ -18,8 +18,6 @@ export type Remaining = {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
-  // null when any food eaten that day has no fiber value, so a false remainder is never shown.
-  fiber_g: number | null;
 };
 
 export type SuggestableFood = {
@@ -56,7 +54,6 @@ export function remainingTargets(targets: DailyTargets, consumed: MealTotals): R
     protein_g: targets.protein_g - consumed.protein_g,
     carbs_g: targets.carbs_g - consumed.carbs_g,
     fat_g: targets.fat_g - consumed.fat_g,
-    fiber_g: consumed.fiber_incomplete || consumed.fiber_g === null ? null : targets.fiber_g - consumed.fiber_g,
   };
 }
 

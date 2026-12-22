@@ -11,19 +11,21 @@ import { resolveTemplate, resolveTemplateByKey } from "@/lib/workouts/templates"
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 type ItemRow = { grams: number | string; foods: NutritionRow };
+type MealItemRow = ItemRow & { food_id: string; foods: { name: string; diet_tags: string[] } };
 
 // Each item belongs to one food, so PostgREST returns a single object here.
 export function itemRowsTotals(items: readonly ItemRow[]): MealTotals {
   return mealTotals(items.map((item) => ({ food: nutritionFromRow(item.foods), grams: Number(item.grams) })));
 }
 
-// Day totals from several meals. Fiber stays incomplete if any meal is incomplete.
+// Day totals from several meals.
 export function sumMealTotals(totals: readonly MealTotals[]): MealTotals {
   return totals.reduce(addTotals, mealTotals([]));
 }
 
 // from_plan: saved by the meal planner. eaten: counts toward the day's totals (every new meal starts unticked).
-export type DayMeal = { id: string; label: string; meal_date: string; from_plan: boolean; eaten: boolean; totals: MealTotals };
+export type DayMeal = { id: string; label: string; meal_date: string; from_plan: boolean; eaten: boolean; totals: MealTotals; items: DayMealItem[] };
+export type DayMealItem = { food_id: string; name: string; grams: number; diet_tags: string[] };
 
 // Day totals count only meals ticked as eaten. Planned meals not yet eaten are kept apart.
 export function eatenAndPlanned(meals: readonly Pick<DayMeal, "eaten" | "totals">[]): {
@@ -44,7 +46,7 @@ export function eatenAndPlanned(meals: readonly Pick<DayMeal, "eaten" | "totals"
 export async function loadMeals(supabase: Client, from: string, to: string): Promise<DayMeal[] | null> {
   const { data, error } = await supabase
     .from("meals")
-    .select(`id, label, meal_date, from_plan, eaten, created_at, meal_items(grams, foods(${nutritionColumns}))`)
+    .select(`id, label, meal_date, from_plan, eaten, created_at, meal_items(food_id, grams, foods(name, diet_tags, ${nutritionColumns}))`)
     .gte("meal_date", from)
     .lte("meal_date", to)
     .order("meal_date")
@@ -52,14 +54,18 @@ export async function loadMeals(supabase: Client, from: string, to: string): Pro
     .order("label")
     .order("created_at");
   if (error || !data) return null;
-  return data.map((meal) => ({
-    id: meal.id as string,
-    label: meal.label as string,
-    meal_date: meal.meal_date as string,
-    from_plan: meal.from_plan as boolean,
-    eaten: meal.eaten as boolean,
-    totals: itemRowsTotals(meal.meal_items as unknown as ItemRow[]),
-  }));
+  return data.map((meal) => {
+    const items = meal.meal_items as unknown as MealItemRow[];
+    return {
+      id: meal.id as string,
+      label: meal.label as string,
+      meal_date: meal.meal_date as string,
+      from_plan: meal.from_plan as boolean,
+      eaten: meal.eaten as boolean,
+      totals: itemRowsTotals(items),
+      items: items.map((item) => ({ food_id: item.food_id, name: item.foods.name, grams: Number(item.grams), diet_tags: item.foods.diet_tags })),
+    };
+  });
 }
 
 export type LoggedWorkout = {

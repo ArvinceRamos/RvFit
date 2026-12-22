@@ -23,7 +23,7 @@ export const GLOSSARY: { group: string; terms: { term: string; meaning: string }
       { term: "Protein", meaning: `Found in meat, fish, eggs, dairy, beans and tofu. ${kcal_per_gram.protein} kcal per gram.` },
       { term: "Carbs", meaning: `Short for carbohydrates. Found in rice, bread, pasta, potatoes and fruit. ${kcal_per_gram.carbohydrate} kcal per gram.` },
       { term: "Fat", meaning: `Found in oils, butter, nuts and cheese. ${kcal_per_gram.fat} kcal per gram.` },
-      { term: "Fiber", meaning: "The part of plant foods your body does not fully digest. On the meal form, the Fiber slot is for vegetables or fruit." },
+      { term: "Fiber", meaning: "The part of plant foods your body does not fully digest. Found in vegetables, fruit, beans and whole grains. It is counted inside carbs. Food says \"at least\" when a food you ate has no fiber listed." },
     ],
   },
   {

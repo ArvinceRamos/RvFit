@@ -2,8 +2,8 @@
 
 Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/handoffs/redesign.md; each job has its own docs/handoffs/RD-<n>.md.
 
-- Done: RD-1, RD-2 (see git log).
-- Next: RD-3.
+- Done: RD-1, RD-2, RD-3 (see git log).
+- Next: RD-4.
 - Blocked: nothing.
 
 ## Rules for each job session
@@ -28,8 +28,11 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - Phone app pictures: `SCREENS_APP=1 node scripts/screens.mjs <folder> [today,food]` with the preview on 8081 running.
 - When copying the repo for a build, exclude the root `data` folder by its full path. `/XD data` also drops `node_modules/caniuse-lite/data`, and the build fails.
 - Phone preview: launch config `mobile` (port 8081) at 390 px. Start it when no tests run; the first load takes over a minute.
+- Meals (RD-3): a meal is named after its foods with `mealName` (src/lib/meal-name.ts). It lowercases names after the first, except Greek and Brussels, so RD-6 must keep the capitals of a user's own foods. `usualMeals` (src/lib/usual-meals.ts) picks "Log again" on Today and must never offer a food the user avoids or is allergic to; own foods have no tags, so RD-6 must decide about them there.
+- Fiber (RD-3): totals keep the known sum and `fiber_incomplete`; show them only with `describeFiber`. Four foods have no value: Coconut milk (canned), Pancakes (plain), Tempeh, Vinegar (balsamic).
+- Today must stay under 1,266 px at 390 x 844 (tested). RD-7 adds the week strip in the title row, where "This week" is now.
 - Keep error text outside the `<label>`.
-- Hosted databases still need: the food seed, and migration `20261222010000_ux11_optional_training_answers.sql` before the new code goes live.
+- Hosted databases still need: the food seed, and migrations `20261222010000_ux11_optional_training_answers.sql` and `20261222030000_rd3_fiber_values.sql`, before the new code goes live (`docs/RUNBOOK.md`).
 
 ## Earlier run: UX-11 to UX-15
 

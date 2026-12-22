@@ -13,9 +13,9 @@ export async function saveMeal(rawMeal: unknown): Promise<SaveMealResult> {
 }
 
 // "Log again": copies a saved meal's foods and grams to a date under the first free label.
-export async function copyMealToDate(mealId: unknown, date: unknown): Promise<CopyMealResult> {
+export async function copyMealToDate(mealId: unknown, date: unknown, eaten?: unknown): Promise<CopyMealResult> {
   const context = await currentContext();
-  return context ? meals.copyMealToDate(context, mealId, date) : { ok: false, error: mealSignInErrors.copy };
+  return context ? meals.copyMealToDate(context, mealId, date, eaten) : { ok: false, error: mealSignInErrors.copy };
 }
 
 // "Copy yesterday": all or nothing, skipping meals already on the day with the same foods and grams.

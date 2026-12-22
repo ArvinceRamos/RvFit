@@ -158,10 +158,10 @@ function MealPreview({ at }: { at: number | undefined }) {
   return (
     <PreviewFrame title={DEMO_MEAL.label}>
       <View style={{ gap: 8 }}>
-        {DEMO_MEAL.slots.map((slot) => (
-          <Bordered key={slot.slot} style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-            <Label>{slot.slot}</Label>
-            <Label style={{ flexShrink: 1, textAlign: "right" }} tone="ink" weight="semibold">{slot.food} · {slot.grams} g</Label>
+        {DEMO_MEAL.foods.map((food) => (
+          <Bordered key={food.name} style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+            <Label style={{ flexShrink: 1 }} tone="ink" weight="semibold">{food.name}</Label>
+            <Label>{food.grams} g</Label>
           </Bordered>
         ))}
       </View>

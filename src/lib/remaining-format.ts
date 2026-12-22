@@ -24,6 +24,20 @@ export function describeRemaining(value: number, unit: string): string {
   return `${shown} ${unit} over target`;
 }
 
+// The same for a macro in a narrow column, where the heading already names the target.
+export function describeMacroLeft(grams: number): string {
+  const rounded = Math.round(grams) || 0;
+  if (rounded === 0) return "Reached";
+  return `${formatGrams(Math.abs(rounded))} ${rounded > 0 ? "left" : "over"}`;
+}
+
+// A day's fiber against its target. When a food lists no fiber the real total is this or more, so it says "at least",
+// and it is rounded down to keep that true.
+export function describeFiber(totals: { fiber_g: number; fiber_incomplete: boolean }, goal: number): string {
+  const eaten = totals.fiber_incomplete ? `at least ${formatGrams(Math.floor(totals.fiber_g))}` : formatGrams(totals.fiber_g);
+  return `${eaten} of ${formatGrams(goal)}`;
+}
+
 // How full a progress bar is, from 0 to 100. A target of 0 or less shows an empty bar.
 export function progressPercent(eaten: number, target: number): number {
   if (!Number.isFinite(eaten) || !Number.isFinite(target) || target <= 0) return 0;

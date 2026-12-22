@@ -59,7 +59,7 @@ Deleting it would touch about 60 files, the database and saved targets, and gain
 1. Keep the data and the target.
 2. Show it on Food only, as "at least 20 g of 33 g" when a food has no value. This changes the rule in `docs/PHASE2.md` ("report the total as incomplete"), so it needs a yes.
 3. Remove it from meal rows, Add food totals, Plan meals and Me. Keep it in Browse foods and in the target editor.
-4. Look up the 29 missing values in USDA data. Never guess or write zero.
+4. Look up the 29 missing values in USDA data. Never guess or write zero. (RD-3: 25 filled, 4 stay blank; see `docs/PHASE2.md`.)
 5. Fix old text: the glossary and the landing page still describe a "Fiber slot" that UX-7 removed.
 
 ## Look

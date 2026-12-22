@@ -3,12 +3,13 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { loadDayTotals, loadMealDays } from "@/lib/meal-days-data";
 import { dayPrepList, describeMealDay, mealDaysWindow, type MealDay, type MealDayMeal, type MealDayView } from "@/lib/meal-days";
+import { mealName } from "@/lib/meal-name";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
 import { addDays } from "@/lib/week";
 import { Icon } from "~/components/icon";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
 import { Alert, Badge, Button, Card, IconButton, Row, Segmented, Stack, Txt } from "~/components/ui";
-import { DayTotals } from "~/features/day-totals";
+import { FoodTotals } from "~/features/day-totals";
 import { MealEatenToggle } from "~/features/meal-eaten-toggle";
 import { confirmAction, useAction } from "~/lib/actions";
 import { clockNow } from "~/lib/clock";
@@ -52,7 +53,7 @@ const savedText: Record<string, string> = {
   "meal-past": "Meal saved. It is under History.",
 };
 
-// Food (web: /meals): today's totals, one main button (Add food), and one card per day for Today, Upcoming and History.
+// Food (web: /meals): what is left today with one main button (Add food), and one card per day for Today, Upcoming and History.
 export default function Food() {
   const saved = useNoticeParam("saved");
   const [view, setView] = useState<MealDayView>("today");
@@ -72,11 +73,14 @@ export default function Food() {
 
       <Card>
         <Stack gap={12}>
-          <Txt variant="section">Today</Txt>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Txt variant="section">Today</Txt>
+            <Button icon="plus" onPress={() => router.push("/meal/new")}>Add food</Button>
+          </Row>
           {!data ? null : data.target && !data.todayTotals.ok ? (
             <Alert tone="danger">{"Today's totals are not available right now. Please try again."}</Alert>
           ) : (
-            <DayTotals
+            <FoodTotals
               plannedKcal={data.todayTotals.ok ? data.todayTotals.planned.kcal : 0}
               target={data.target}
               totals={data.todayTotals.ok ? data.todayTotals.totals : { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, fiber_incomplete: false }}
@@ -84,8 +88,6 @@ export default function Food() {
           )}
         </Stack>
       </Card>
-
-      <Button full icon="plus" onPress={() => router.push("/meal/new")}>Add food</Button>
 
       {view === "today" && data ? <CopyYesterday count={data.yesterdayToCopy} today={today} /> : null}
 
@@ -158,22 +160,38 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
       </Pressable>
       {open ? (
         <Stack gap={12} style={{ marginTop: 12 }}>
-          {day.meals.length > 1 ? (
-            <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 4 }}>
-              <Txt variant="label">Prep for the day</Txt>
-              <Txt tone="muted" variant="small">All meals together, as picked (cooked foods in cooked weight).</Txt>
-              {dayPrepList(day).map((food) => (
-                <Row key={food.name} style={{ justifyContent: "space-between" }}>
-                  <Txt style={{ flex: 1 }}>{food.name}</Txt>
-                  <Txt weight="semibold">{food.grams.toLocaleString("en-US")} g</Txt>
-                </Row>
-              ))}
-            </View>
-          ) : null}
           {day.meals.map((meal) => <MealRow date={day.date} key={meal.id} meal={meal} today={today} />)}
+          {day.meals.length > 1 ? <PrepList day={day} /> : null}
         </Stack>
       ) : null}
     </Card>
+  );
+}
+
+// Every food of the day added up, folded so it never pushes the meals away.
+function PrepList({ day }: { day: MealDay }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 4, gap: 4 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 }}>
+        <Txt variant="label">Prep for the day</Txt>
+        <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
+          <Icon color={colors.muted} name="chevron-right" />
+        </View>
+      </Pressable>
+      {open ? (
+        <Stack gap={4} style={{ paddingBottom: 8 }}>
+          <Txt tone="muted" variant="small">All meals together, as picked (cooked foods in cooked weight).</Txt>
+          {dayPrepList(day).map((food) => (
+            <Row key={food.name} style={{ justifyContent: "space-between" }}>
+              <Txt style={{ flex: 1 }}>{food.name}</Txt>
+              <Txt weight="semibold">{food.grams.toLocaleString("en-US")} g</Txt>
+            </Row>
+          ))}
+        </Stack>
+      ) : null}
+    </View>
   );
 }
 
@@ -185,27 +203,25 @@ function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today
   const remove = useAction(deleteMeal, "The meal could not be deleted. Please try again.");
 
   async function removeMeal() {
-    if (!(await confirmAction({ title: "Delete this meal?", message: `${meal.label} · ${formatKcal(meal.totals.kcal)}`, confirmLabel: "Yes, delete" }))) return;
+    if (!(await confirmAction({ title: "Delete this meal?", message: `${mealName(meal.items) || meal.label} · ${formatKcal(meal.totals.kcal)}`, confirmLabel: "Yes, delete" }))) return;
     await remove.run(meal.id);
   }
 
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 }}>
       <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id}>
-        <Row gap={8} style={{ flex: 1 }} wrap>
-          <Txt weight="semibold">{meal.label}</Txt>
-          <Txt tone="muted">· {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein</Txt>
-          {status ? (
-            <Badge quiet>{status}</Badge>
-          ) : null}
-        </Row>
+        <Stack gap={0} style={{ flex: 1 }}>
+          <Txt weight="semibold">{mealName(meal.items) || meal.label}</Txt>
+          <Row gap={8} wrap>
+            <Txt tone="muted" variant="small">{meal.label} · {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein</Txt>
+            {status ? <Badge quiet>{status}</Badge> : null}
+          </Row>
+        </Stack>
       </MealEatenToggle>
-      {/* Lined up with the meal's name: the 24 px box and its 12 px gap. */}
-      <Stack gap={4} style={{ paddingLeft: 36 }}>
-        <Txt>{meal.items.map((item) => `${item.name} ${item.grams} g`).join(" · ")}</Txt>
-        <Txt tone="muted" variant="small">
-          Carbs {formatGrams(meal.totals.carbs_g)} · Fat {formatGrams(meal.totals.fat_g)} · Fiber {meal.totals.fiber_g === null ? "Incomplete" : formatGrams(meal.totals.fiber_g)}
-        </Txt>
+      {/* Lined up with the meal's name: the 22 px box and its 12 px gap. */}
+      <Stack gap={4} style={{ paddingLeft: 34 }}>
+        <Txt tone="muted" variant="small">Carbs {formatGrams(meal.totals.carbs_g)} · Fat {formatGrams(meal.totals.fat_g)}</Txt>
+        <Txt tone="muted" variant="small">{meal.items.map((item) => `${item.name} ${item.grams} g`).join(" · ")}</Txt>
         <Row gap={0} style={{ marginLeft: -12 }} wrap>
           {date < today ? (
             copied ? (

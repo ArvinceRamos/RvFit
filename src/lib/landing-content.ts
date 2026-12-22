@@ -52,7 +52,7 @@ export const STAGES: readonly LandingStage[] = [
     title: "Fuel your day",
     sentence: "Pick protein, carb, and fat foods, then use simple suggestions to help fill macro targets.",
     features: [
-      "Meal builder with protein, carb, fat and fiber slots",
+      "Meal builder with your recent foods and suggestions",
       "Meal planner for a day or a week",
       "Food library and food preferences",
       "Eaten checklist and a prep list for the day",

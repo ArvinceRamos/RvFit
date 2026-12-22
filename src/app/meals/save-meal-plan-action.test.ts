@@ -152,7 +152,7 @@ describe("loadPlanDaysAction", () => {
     if (!result.ok) throw new Error("Expected ok");
     expect(Object.keys(result.logged)).toEqual(["2026-10-08", "2026-10-10"]);
     expect(result.logged["2026-10-08"].labels).toEqual(["Meal 1", "Meal 3"]);
-    expect(result.logged["2026-10-08"].totals).toMatchObject({ kcal: 300, protein_g: 40, fiber_incomplete: true, fiber_g: null });
+    expect(result.logged["2026-10-08"].totals).toMatchObject({ kcal: 300, protein_g: 40, fiber_incomplete: true, fiber_g: 1 });
     expect(result.logged["2026-10-10"].totals).toMatchObject({ kcal: 50, protein_g: 10, fiber_g: 1, fiber_incomplete: false });
   });
 

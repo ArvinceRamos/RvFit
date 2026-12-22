@@ -50,8 +50,8 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: { me
         style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}
       >
         <View style={{
-          width: 24,
-          height: 24,
+          width: 22,
+          height: 22,
           borderRadius: 7,
           borderWidth: 2,
           borderColor: checked ? colors.selectedEdge : colors.edge,
@@ -60,7 +60,7 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: { me
           justifyContent: "center",
           opacity: busy || future ? 0.5 : 1,
         }}>
-          {checked ? <Icon color={colors.onAccent} name="check" size={16} strokeWidth={3} /> : null}
+          {checked ? <Icon color={colors.onAccent} name="check" size={14} strokeWidth={3} /> : null}
         </View>
         {children}
       </Pressable>

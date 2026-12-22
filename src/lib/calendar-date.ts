@@ -17,11 +17,17 @@ function toLocalDate(value: string): Date {
 }
 
 const mediumFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+const longDayFormat = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" });
 const shortDayFormat = new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" });
 
 // Example: "Dec 22, 2026".
 export function formatCalendarDate(value: string): string {
   return mediumFormat.format(toLocalDate(value));
+}
+
+// Example: "Tuesday, December 22". Under the title on Today.
+export function formatLongDay(value: string): string {
+  return longDayFormat.format(toLocalDate(value));
 }
 
 // Example: "Tue, Dec 22". For day headings in Food and the meal planner.

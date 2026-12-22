@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { greeting, maxDisplayNameLength, savedDisplayName, validateDisplayName } from "./display-name";
+import { maxDisplayNameLength, savedDisplayName, todayLine, validateDisplayName } from "./display-name";
 
 describe("savedDisplayName", () => {
   it("prefers display_name, then Google fields", () => {
@@ -15,12 +15,10 @@ describe("savedDisplayName", () => {
   });
 });
 
-describe("greeting", () => {
-  it("uses the first name", () => {
-    expect(greeting({ display_name: "Sam  Lee" })).toBe("Welcome back, Sam");
-  });
-  it("falls back without a name", () => {
-    expect(greeting({})).toBe("Welcome back");
+describe("todayLine", () => {
+  it("is the date, with the first name when there is one", () => {
+    expect(todayLine({ display_name: "Sam  Lee" }, "2026-12-22")).toBe("Hi Sam · Tuesday, December 22");
+    expect(todayLine({}, "2026-12-22")).toBe("Tuesday, December 22");
   });
 });
 

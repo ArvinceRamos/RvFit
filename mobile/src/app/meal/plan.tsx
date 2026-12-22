@@ -308,10 +308,6 @@ function PlanDayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Lo
                 <Txt>{Math.round(row.planned)} / {formatGrams(row.budget)}</Txt>
               </Row>
             ))}
-            <Row style={{ justifyContent: "space-between" }}>
-              <Txt tone="muted" variant="small">Fiber</Txt>
-              <Txt>{day.totals.fiber_g === null ? "Incomplete" : formatGrams(day.totals.fiber_g)}</Txt>
-            </Row>
             {day.notes.map((note) => <Txt key={note} tone="muted" variant="small">{note}</Txt>)}
           </Stack>
         ) : null}

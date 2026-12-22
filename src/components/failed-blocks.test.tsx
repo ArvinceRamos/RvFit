@@ -29,6 +29,8 @@ const saved: Record<string, unknown> = {
   workout_logs: [],
   daily_activity: [{ on_date: today, steps: 8500, sleep_minutes: 450 }],
   activity_logs: [],
+  user_avoided_foods: [],
+  user_exercise_swaps: [],
 };
 // Read with maybeSingle on Progress, and with limit on Today.
 const preferences = { experience: "beginner", equipment: "gym", training_days: 3 };
@@ -127,9 +129,39 @@ describe("Today", () => {
 
   it("keeps the calories when workouts fail", async () => {
     const page = renderToStaticMarkup(<DashboardView result={await load(["workout_logs"])} />);
-    expect(page).toContain("of 2,100 kcal");
+    expect(page).toContain("of 2,100 eaten");
     expect(page).toContain("No meals saved today.");
     expect(page).toContain("Your workout could not be loaded.");
+  });
+
+  it("names the next workout with its first exercises, and leaves them out when the swaps fail", async () => {
+    const page = renderToStaticMarkup(<DashboardView result={await load([])} />);
+    expect(page).toContain("Full body A");
+    expect(page).toMatch(/3 sets × \d+–\d+ reps/);
+    expect(page).toMatch(/and \d+ more/);
+    const noSwaps = renderToStaticMarkup(<DashboardView result={await load(["user_exercise_swaps"])} />);
+    expect(noSwaps).toContain("Full body A");
+    expect(noSwaps).not.toContain("sets ×");
+    expect(noSwaps).not.toContain("could not be loaded");
+  });
+
+  it("offers a usual meal, but not when the avoided foods or allergies could not be read", async () => {
+    const row = (meal_date: string) => ({
+      id: meal_date, label: "Meal 1", meal_date, from_plan: false, eaten: true, created_at: meal_date,
+      meal_items: [{ food_id: "f1", grams: 100, foods: { name: "Oats, dry", diet_tags: [], kcal_per_100g: 379, protein_g_per_100g: 13, carbs_g_per_100g: 68, fat_g_per_100g: 7, fiber_g_per_100g: 10 } }],
+    });
+    saved.meals = [row("2026-12-20"), row("2026-12-21")];
+    try {
+      const names = async (failing: string[]) => {
+        const result = await load(failing);
+        return result.ok ? result.usualMeals.map((meal) => meal.name) : null;
+      };
+      expect(await names([])).toEqual(["Oats"]);
+      expect(await names(["user_avoided_foods"])).toEqual([]);
+      expect(await names(["user_preferences"])).toEqual([]);
+    } finally {
+      saved.meals = [];
+    }
   });
 
   it("never asks for a setup step because its read failed", async () => {

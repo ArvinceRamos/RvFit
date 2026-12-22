@@ -28,15 +28,15 @@ export const DEMO_OWN_TARGET = {
   ],
 } as const;
 
-// Stage 2 panel: meal builder slots and the day's calories bar.
+// Stage 2 panel: the foods in one meal and the day's calories bar.
 // The meal starts ticked as eaten. Unticking it takes its calories off the day: eatenBefore + mealCalories = dayCalories.
 export const DEMO_MEAL = {
   label: "Meal 1",
-  slots: [
-    { slot: "Protein", food: "Chicken breast", grams: 150 },
-    { slot: "Carbs", food: "Cooked rice", grams: 180 },
-    { slot: "Fat", food: "Olive oil", grams: 10 },
-    { slot: "Fiber", food: "Broccoli", grams: 100 },
+  foods: [
+    { name: "Chicken breast", grams: 150 },
+    { name: "Cooked rice", grams: 180 },
+    { name: "Olive oil", grams: 10 },
+    { name: "Broccoli", grams: 100 },
   ],
   mealCalories: 620,
   eatenBefore: 760,

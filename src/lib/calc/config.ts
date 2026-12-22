@@ -48,6 +48,9 @@ export const calculationConfig = {
   suggestions: { foods_per_role: 5 },
   // Placeholder: how many "Recent foods" the meal builder shows, taken from this many latest saved meals.
   recent_foods: { max_foods: 8, meals_scanned: 20 },
+  // Placeholder: "Log again" on Today offers meals eaten on at least min_days of the last window_days. It shows up to
+  // max_shown, and fewer once the day's meals and these fill max_rows, so Today stays short.
+  usual_meals: { window_days: 14, min_days: 2, max_shown: 2, max_rows: 4 },
   // Placeholder meal planner limits and portion ranges (docs/MEAL-PLANNER.md "Realistic portions").
   meal_planner: {
     max_days: 7,

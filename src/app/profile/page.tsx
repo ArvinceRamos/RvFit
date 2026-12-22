@@ -38,7 +38,7 @@ export default async function ProfilePage() {
               <p className="mt-2 metric">{target.kcal.toLocaleString("en-US")} kcal</p>
               {goalLabel && <p className="mt-1 font-semibold">Goal: {goalLabel}</p>}
               <p className="mt-1">
-                Protein {target.macros.protein_g}&nbsp;g · Carbs {target.macros.carbs_g}&nbsp;g · Fat {target.macros.fat_g}&nbsp;g · <span className="whitespace-nowrap">Fiber {target.macros.fiber_g} g</span>
+                Protein {target.macros.protein_g}&nbsp;g · Carbs {target.macros.carbs_g}&nbsp;g · Fat {target.macros.fat_g}&nbsp;g
               </p>
               <p className="mt-2 side-note">
                 {targetSourceLabel(target)} · {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone }).format(new Date(target.created_at))}

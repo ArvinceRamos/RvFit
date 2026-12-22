@@ -1,3 +1,5 @@
+import { formatLongDay } from "@/lib/calendar-date";
+
 export const maxDisplayNameLength = 40;
 
 // Keys checked in order: our own field first, then the ones Google sign-in provides.
@@ -16,10 +18,10 @@ export function savedDisplayName(metadata: Record<string, unknown> | undefined):
   return "";
 }
 
-// Greeting line for the Dashboard.
-export function greeting(metadata: Record<string, unknown> | undefined): string {
+// The line under the title on Today: the date, with the first name when there is one. today is a calendar date.
+export function todayLine(metadata: Record<string, unknown> | undefined, today: string): string {
   const first = savedDisplayName(metadata).split(" ")[0];
-  return first ? `Welcome back, ${first}` : "Welcome back";
+  return first ? `Hi ${first} · ${formatLongDay(today)}` : formatLongDay(today);
 }
 
 // Checks a typed name. Empty is allowed and clears it.

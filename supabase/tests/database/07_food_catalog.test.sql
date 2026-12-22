@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(14);
 
 select cmp_ok((select count(*)::int from public.foods), '>=', 260, 'the catalog has the 180 first foods, the 79 everyday ones and regular mayonnaise');
 select is_empty($$select name from public.foods where role in ('protein', 'carb', 'fat') and portion_class is null$$,
@@ -31,6 +31,11 @@ select is_empty($$select name from public.foods where name ~* '(chicken|beef|por
 
 -- "Mayonnaise" is the usual kind, with egg (UX-15). The tofu kind says so in its name.
 select is((select fdc_id from public.foods where name = 'Mayonnaise'), 171009::bigint, 'Mayonnaise is regular mayonnaise, and the tofu kind is named Tofu mayonnaise');
+
+-- Fiber (RD-3): only foods with no USDA value for the same food and state stay blank.
+select results_eq($$select name from public.foods where fiber_g_per_100g is null order by name$$,
+  array['Coconut milk, canned', 'Pancakes, plain', 'Tempeh', 'Vinegar, balsamic'], 'only four foods have no fiber value');
+select is((select fiber_g_per_100g from public.foods where name = 'Raspberries, raw'), 6.50, 'a filled value is the USDA one');
 
 select * from finish();
 rollback;

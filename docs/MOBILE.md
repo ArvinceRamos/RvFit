@@ -75,10 +75,10 @@ or published to a store. iOS has never been built or run.
 | `/login`, `/signup` | `login`, `signup` | Ribbon in its hero pose. Google sign-in (the "G" mark and the "or" divider, as on the web) sits behind `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED`, like the web flag. |
 | `/forgot-password`, `/reset-password` | `forgot-password`, `reset-password` | Links open the app. Ribbon in its hero pose. |
 | `/auth/callback` | `auth/callback` | Deep link `rvfit://auth/callback?code=…`; an expired link goes to Log in. |
-| `/dashboard` (Today) | Today tab | First visit: setup steps only. Then four blocks: calories left (macros in one line), meals with Add food, workout or rest day, one next step. About 1.2 screens with three meals. |
+| `/dashboard` (Today) | Today tab | First visit: setup steps only. Then four blocks: calories left with a bar for each macro; meals by their food names, with Add food and one-tap "Log again" for usual meals; the next workout with its first two exercises, or a rest day; one next step. |
 | `/week` | `week` | Titled Week, as on the web. |
-| `/meals` | Food tab | Today's totals, Add food, tabs Today, Upcoming (with Plan meals) and History; Copy yesterday; Log again today; Browse foods and Food settings at the bottom. |
-| `/meals/new`, `/meals/[id]` | `meal/new`, `meal/[id]` | Titled Add food and Edit meal. One search and Recent foods; the meal, date and Eaten as one line with Change; Save stays on screen with the meal's calories. |
+| `/meals` | Food tab | What is left today with Add food and the day's fiber; tabs Today, Upcoming (with Plan meals) and History; Copy yesterday; Log again today; "Prep for the day" folded under the meals; Browse foods and Food settings at the bottom. |
+| `/meals/new`, `/meals/[id]` | `meal/new`, `meal/[id]` | Titled Add food and Edit meal. One search and Recent foods (name, with the last amount under it); totals only once there is a food; the meal, date and Eaten as one line with Change; Save stays on screen with the meal's calories. |
 | `/meals/plan` | `meal/plan` | Titled Plan meals. Two steps. |
 | `/foods` | `foods` | Search, role and raw/cooked filters, Show more. |
 | `/workouts` | Train tab | Only the next workout is open, with one main button; other days fold to one line. Swap and Reset to default, recent workouts with Edit and Delete. |

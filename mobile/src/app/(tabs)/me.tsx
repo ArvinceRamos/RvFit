@@ -54,7 +54,7 @@ export default function Me() {
               <Txt variant="metric">{target.kcal.toLocaleString("en-US")} kcal</Txt>
               {goalLabel ? <Txt weight="semibold">Goal: {goalLabel}</Txt> : null}
               <Txt>
-                {`Protein ${target.macros.protein_g}\u00a0g · Carbs ${target.macros.carbs_g}\u00a0g · Fat ${target.macros.fat_g}\u00a0g · Fiber\u00a0${target.macros.fiber_g}\u00a0g`}
+                {`Protein ${target.macros.protein_g}\u00a0g · Carbs ${target.macros.carbs_g}\u00a0g · Fat ${target.macros.fat_g}\u00a0g`}
               </Txt>
               <Txt tone="muted" variant="small">
                 {`${targetSourceLabel(target)} · ${savedOn.format(new Date(target.created_at))}`}

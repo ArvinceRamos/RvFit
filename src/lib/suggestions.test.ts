@@ -33,7 +33,7 @@ function food(
 }
 
 const none = { allergyTags: [], avoidedFoodIds: [] };
-const roomForAll: Remaining = { kcal: 800, protein_g: 40, carbs_g: 80, fat_g: 20, fiber_g: 10 };
+const roomForAll: Remaining = { kcal: 800, protein_g: 40, carbs_g: 80, fat_g: 20 };
 
 const chicken = food("chicken", "Chicken breast", "protein", { kcal_per_100g: 165, protein_g_per_100g: 31 }, ["meat"]);
 const eggWhite = food("egg-white", "Egg white", "protein", { kcal_per_100g: 52, protein_g_per_100g: 10.9 }, ["egg"]);
@@ -58,16 +58,11 @@ describe("remainingTargets", () => {
       protein_g: -10,
       carbs_g: 50,
       fat_g: 20,
-      fiber_g: 8,
     });
   });
 
   it("keeps negative remainders instead of clamping them to zero", () => {
     expect(remainingTargets(targets, consumed).protein_g).toBe(-10);
-  });
-
-  it("reports remaining fiber as null when the day's fiber is incomplete", () => {
-    expect(remainingTargets(targets, { ...consumed, fiber_g: null, fiber_incomplete: true }).fiber_g).toBeNull();
   });
 
   it("counts an empty day as nothing eaten", () => {
@@ -76,7 +71,6 @@ describe("remainingTargets", () => {
       protein_g: 120,
       carbs_g: 250,
       fat_g: 60,
-      fiber_g: 28,
     });
   });
 

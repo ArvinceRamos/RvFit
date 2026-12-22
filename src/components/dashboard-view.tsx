@@ -1,13 +1,31 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { FailedBlock } from "@/components/failed-block";
+import { LogAgain } from "@/components/log-again";
 import { MealEatenToggle } from "@/components/meal-eaten-toggle";
 import { NextStepCard } from "@/components/next-step-card";
 import { SetupCard } from "@/components/setup-card";
 import { CaloriesLeft } from "@/components/today-summary";
-import type { DashboardResult } from "@/lib/dashboard-data";
+import type { DashboardResult, WorkoutPreview } from "@/lib/dashboard-data";
+import { mealName } from "@/lib/meal-name";
 import { formatKcal } from "@/lib/remaining-format";
 import { isFirstVisit } from "@/lib/setup-steps";
+
+// The first exercises of the next workout. When they could not be read there is only the button.
+function Exercises({ preview }: { preview: WorkoutPreview | null }) {
+  if (!preview) return <div className="h-3" />;
+  return (
+    <ul className="mb-4 mt-3 grid gap-2">
+      {preview.exercises.map((exercise) => (
+        <li className="flex flex-wrap items-baseline justify-between gap-x-3" key={exercise.name}>
+          <span className="font-semibold">{exercise.name}</span>
+          <span className="side-note">{exercise.sets}</span>
+        </li>
+      ))}
+      {preview.more > 0 && <li className="side-note">and {preview.more} more</li>}
+    </ul>
+  );
+}
 
 // Today answers "what do I do now?" in four blocks: calories left, meals, workout, and one next step.
 // Add food is the only primary button. Rendered on the server with the user's today (see requestClock);
@@ -24,9 +42,12 @@ export function DashboardView({ result }: { result: DashboardResult }) {
     );
   }
 
-  const { target, totals, planned_kcal, meals, workout, setup, checkIn } = result;
+  const { target, totals, planned_kcal, meals, usualMeals, workout, setup, checkIn } = result;
   if (isFirstVisit(setup)) return <SetupCard flags={setup} />;
-  const { logged, nextUp, restUntil } = workout === "error" ? { logged: [], nextUp: null, restUntil: null } : workout;
+  const { logged, nextUp, restUntil, preview } = workout === "error" ? { logged: [], nextUp: null, restUntil: null, preview: null } : workout;
+
+  // The card is named after the workout to do, so it says what is next at a glance.
+  const workoutTitle = logged.length > 0 || nextUp?.status !== "next" ? "Workout" : restUntil ? "Rest day" : nextUp.dayName;
 
   return (
     <div className="mt-6 card-grid md:grid-cols-2">
@@ -45,22 +66,25 @@ export function DashboardView({ result }: { result: DashboardResult }) {
         ) : (
           <ul className="mt-2 grid">
             {meals.map((meal) => (
-              <li className="flex items-center justify-between gap-2" key={meal.id}>
+              <li className="flex min-h-13 items-center justify-between gap-2" key={meal.id}>
                 <MealEatenToggle eaten={meal.eaten} future={false} label={meal.label} mealId={meal.id}>
-                  <span className="min-w-0 break-words"><span className="font-semibold">{meal.label}</span> <span className="text-muted">· {formatKcal(meal.totals.kcal)}{meal.eaten ? "" : " · planned"}</span></span>
+                  <span className="block font-semibold">{mealName(meal.items) || meal.label}</span>
+                  <span className="block side-note"><span>{meal.label}</span> · {formatKcal(meal.totals.kcal)}{meal.eaten ? "" : " · planned"}</span>
                 </MealEatenToggle>
-                <Link aria-label={`Edit ${meal.label}`} className="btn-icon -mr-3" href={`/meals/${meal.id}`} title="Edit"><Icon className="size-5" name="edit" /></Link>
+                <Link aria-label={`Edit ${meal.label}`} className="btn-icon -mr-3" href={`/meals/${meal.id}`} title="Edit"><Icon className="size-5" name="chevron-right" /></Link>
               </li>
             ))}
           </ul>
         )}
+        <LogAgain meals={usualMeals} />
       </section>
 
       {/* Without a training plan there is nothing to show here: the next step below asks for one. */}
       {workout === "error" && <FailedBlock as="h2" title="Workout" what="Your workout" />}
       {(nextUp || logged.length > 0) && (
-        <section className="card">
-          <h2 className="section-title flex items-center gap-2"><Icon className="size-5 text-accent-text" name="workouts" />Workout</h2>
+        <section className="card flex flex-col">
+          {/* As tall as the Meals heading with its button, so the two titles line up side by side. */}
+          <h2 className="section-title flex items-center gap-2 md:min-h-11"><Icon className="size-5 text-accent-text" name="workouts" />{workoutTitle}</h2>
           {logged.length > 0 ? (
             <ul className="mt-2 grid">
               {logged.map((log) => (
@@ -72,14 +96,15 @@ export function DashboardView({ result }: { result: DashboardResult }) {
             </ul>
           ) : nextUp?.status === "next" && restUntil ? (
             <>
-              <p className="mt-3 font-semibold">Rest day</p>
-              <p className="mt-1 side-note">Next: {nextUp.dayName} on {restUntil} · {nextUp.done} of {nextUp.planned} done this week</p>
-              <Link className="btn-secondary mt-3" href={`/workouts/log/new?day=${nextUp.dayKey}`}>Train today instead</Link>
+              <p className="mt-1 side-note">Next workout: {nextUp.dayName} on {restUntil} · {nextUp.done} of {nextUp.planned} done this week</p>
+              <Exercises preview={preview} />
+              <Link className="btn-secondary mt-auto" href={`/workouts/log/new?day=${nextUp.dayKey}`}>Train today instead</Link>
             </>
           ) : nextUp?.status === "next" ? (
             <>
-              <p className="mt-3 side-note">Next up · {nextUp.done} of {nextUp.planned} done this week</p>
-              <Link className="btn-secondary mt-3" href={`/workouts/log/new?day=${nextUp.dayKey}`}>Log {nextUp.dayName}</Link>
+              <p className="mt-1 side-note">Next workout · {nextUp.done} of {nextUp.planned} done this week</p>
+              <Exercises preview={preview} />
+              <Link className="btn-secondary mt-auto" href={`/workouts/log/new?day=${nextUp.dayKey}`}>Start workout</Link>
             </>
           ) : (
             <p className="mt-3 text-muted">All {nextUp?.planned} planned workouts are done this week. Rest well. <Link className="font-semibold text-ink underline" href="/workouts">See your plan</Link></p>

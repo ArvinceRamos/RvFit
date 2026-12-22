@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { formatMeasures, stateLabels } from "@/lib/food-catalog";
+import { termId } from "@/lib/glossary";
 import { describeNutrition, isCalendarDate, itemNutrition } from "@/lib/meal";
 import type { BuilderFood } from "@/lib/meal-foods";
 import { allergenNotice } from "@/lib/preferences";
@@ -44,17 +45,14 @@ export function SuggestionsPanel({ view, date, onAdd }: { view: SuggestionsView;
 
       {view.state === "ready" && (
         <>
-          {/* Calories and protein first, carbs, fat and fiber second. */}
-          <dl className="mt-4 grid grid-cols-2 gap-4">
+          {/* Calories and protein first, carbs and fat second. */}
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
             <div><dt className="side-note">Calories</dt><dd className="text-lg font-medium tabular-nums">{describeRemaining(view.remaining.kcal, "kcal")}</dd></div>
             <div><dt className="side-note">Protein</dt><dd className="text-lg font-medium tabular-nums">{describeRemaining(view.remaining.protein_g, "g")}</dd></div>
-          </dl>
-          <dl className="mt-3 grid grid-cols-3 gap-4">
             <div><dt className="side-note">Carbs</dt><dd className="font-semibold tabular-nums">{describeRemaining(view.remaining.carbs_g, "g")}</dd></div>
             <div><dt className="side-note">Fat</dt><dd className="font-semibold tabular-nums">{describeRemaining(view.remaining.fat_g, "g")}</dd></div>
-            <div><dt className="side-note">Fiber</dt><dd className="font-semibold tabular-nums">{view.remaining.fiber_g === null ? "Incomplete" : describeRemaining(view.remaining.fiber_g, "g")}</dd></div>
           </dl>
-          {view.remaining.fiber_g === null && <p className="mt-3 side-note">Some foods have no fiber listed, so the remaining fiber is not shown.</p>}
+          <Link className="side-note -mb-3 mt-1 inline-flex min-h-11 items-center underline" href={`/glossary#${termId("Macros")}`}>What are macros?</Link>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <h2 className="section-title">Suggested foods</h2>

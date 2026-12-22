@@ -37,11 +37,11 @@ export async function saveMealAction(rawMeal: unknown): Promise<SaveMealResult> 
   return result;
 }
 
-export async function copyMealToDateAction(mealId: unknown, date: unknown): Promise<CopyMealResult> {
+export async function copyMealToDateAction(mealId: unknown, date: unknown, eaten?: unknown): Promise<CopyMealResult> {
   const context = await getServiceContext();
   if (!context) return { ok: false, error: mealSignInErrors.copy };
-  const result = await copyMealToDate(context, mealId, date);
-  // Today's totals on Food count the new planned meal.
+  const result = await copyMealToDate(context, mealId, date, eaten);
+  // The totals and the meal list on Today and Food count the new meal.
   if (result.ok) refresh();
   return result;
 }

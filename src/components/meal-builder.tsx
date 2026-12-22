@@ -340,12 +340,15 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
           {recentFoods.length > 0 && (
             <div>
               <h2 className="font-semibold">Recent foods</h2>
-              {/* Chips with an edge, so each food reads as a button, not a loose word. */}
-              <ul className="mt-2 flex flex-wrap gap-2">
+              <ul className="mt-2 grid grid-cols-2 gap-2">
                 {recentFoods.map((food) => (
                   <li key={food.id}>
-                    <button aria-label={`Add ${food.name}, ${lastGrams[food.id]} g`} className="chip text-left" onClick={() => addFood(food)} type="button">
-                      + {food.name} · {lastGrams[food.id]} g
+                    <button aria-label={`Add ${food.name}, ${lastGrams[food.id]} g`} className="choice flex h-full w-full items-center gap-2 !py-2" onClick={() => addFood(food)} type="button">
+                      <span className="min-w-0 flex-1 break-words">
+                        <span className="block font-semibold">{food.name}</span>
+                        <span className="block side-note">{lastGrams[food.id]} g</span>
+                      </span>
+                      <Icon className="size-4 shrink-0 text-accent-text" name="add" />
                     </button>
                   </li>
                 ))}
@@ -372,23 +375,22 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
         )}
       </div>
 
-      <aside className="grid gap-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
-        <section className="card">
-          <h2 className="section-title">Meal totals</h2>
-          {/* Calories and protein first, carbs, fat and fiber second. */}
-          <dl className="mt-4 grid grid-cols-2 gap-4">
-            <div><dt className="side-note">Calories</dt><dd className="text-2xl font-medium tabular-nums">{formatKcal(totals.kcal)}</dd></div>
-            <div><dt className="side-note">Protein</dt><dd className="text-2xl font-medium tabular-nums">{formatGrams(totals.protein_g)}</dd></div>
-          </dl>
-          <dl className="mt-3 grid grid-cols-3 gap-4">
-            <div><dt className="side-note">Carbs</dt><dd className="font-semibold tabular-nums">{formatGrams(totals.carbs_g)}</dd></div>
-            <div><dt className="side-note">Fat</dt><dd className="font-semibold tabular-nums">{formatGrams(totals.fat_g)}</dd></div>
-            <div><dt className="side-note">Fiber</dt><dd className="font-semibold tabular-nums">{totals.fiber_g === null ? "Incomplete" : formatGrams(totals.fiber_g)}</dd></div>
-          </dl>
-          {totals.fiber_incomplete && <p className="mt-3 side-note">Some foods have no fiber listed, so the fiber total is not shown.</p>}
-          {hasUnusableItem && <p className="mt-3 text-muted">Foods with an unfinished amount are left out of these totals.</p>}
-          <p className="mt-3 side-note">Fiber is included in carbohydrates.</p>
-        </section>
+      {/* 80 px from the top, so it clears the sticky header (57 px). */}
+      <aside className="grid gap-6 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto">
+        {/* Totals of nothing say nothing, so they wait for the first food. */}
+        {items.length > 0 && (
+          <section className="card">
+            <h2 className="section-title">Meal totals</h2>
+            {/* Calories and protein first, carbs and fat second. */}
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+              <div><dt className="side-note">Calories</dt><dd className="text-2xl font-medium tabular-nums">{formatKcal(totals.kcal)}</dd></div>
+              <div><dt className="side-note">Protein</dt><dd className="text-2xl font-medium tabular-nums">{formatGrams(totals.protein_g)}</dd></div>
+              <div><dt className="side-note">Carbs</dt><dd className="font-semibold tabular-nums">{formatGrams(totals.carbs_g)}</dd></div>
+              <div><dt className="side-note">Fat</dt><dd className="font-semibold tabular-nums">{formatGrams(totals.fat_g)}</dd></div>
+            </dl>
+            {hasUnusableItem && <p className="mt-3 text-muted">Foods with an unfinished amount are left out of these totals.</p>}
+          </section>
+        )}
 
         <SuggestionsPanel date={date} onAdd={addFood} view={suggestionsView} />
       </aside>

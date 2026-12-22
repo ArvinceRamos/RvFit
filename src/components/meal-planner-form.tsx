@@ -114,8 +114,6 @@ function DayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Logged
                 <dd className="text-right">{Math.round(row.planned)} / {formatGrams(row.budget)}</dd>
               </div>
             ))}
-            <dt className="text-muted">Fiber</dt>
-            <dd className="text-right">{day.totals.fiber_g === null ? "Incomplete" : formatGrams(day.totals.fiber_g)}</dd>
           </dl>
           {day.notes.length > 0 && (
             <ul className="mt-3 grid gap-1 text-muted">

@@ -72,6 +72,8 @@ One slim row: logo on the left, nav items, Log out on the right. Active item has
 
 **RD-1 (docs/REDESIGN.md, 2026-12-22):** Me sits at the right edge of the header. Log out and the day/night switch moved to Me; guest pages keep the switch in the header. The current page is a soft green tint (`--selected`) with a green icon, not solid Fit Green, on web and phone. The header's side padding is inside its width, so it lines up with the page.
 
+**RD-3 (docs/REDESIGN.md, 2026-12-22):** Today is calories left (`.metric-main`, a 10 px bar, three macros with a 6 px bar in `--accent-soft`), then Meals and Workout side by side. A meal is named after its foods (`mealName`), with "Meal 1 · 550 kcal" under it, in rows of 52 px (`min-h-13`) with a 22 px `.tick`. Food shows what is left, Add food and the day's fiber in one card, and "Prep for the day" is folded under the meals. A right column that sticks uses `lg:top-20`, clear of the 57 px header.
+
 ## Layout per page
 
 All pages: one column on phones. Keep every existing form, field, action and safety wording. Move things, do not remove them.

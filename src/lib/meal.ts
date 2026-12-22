@@ -1,6 +1,5 @@
 import type { Result } from "@/lib/calc/calculate";
 import { calculationConfig } from "@/lib/calc/config";
-import { formatFiber } from "@/lib/food-catalog";
 import { isMealLabel } from "@/lib/meal-slots";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
 
@@ -30,8 +29,9 @@ export type MealTotals = {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
-  // null when any item has no fiber value, so a partial total is never shown as a real one.
-  fiber_g: number | null;
+  // The fiber of the foods that list it. When fiber_incomplete is true, some foods do not, so the real total
+  // is this or more: show it with describeFiber, which says "at least".
+  fiber_g: number;
   fiber_incomplete: boolean;
 };
 
@@ -51,7 +51,6 @@ export function itemNutrition(food: NutritionPer100g, grams: number): MealItemNu
 // Full precision here. Round only when displaying.
 export function mealTotals(items: { food: NutritionPer100g; grams: number }[]): MealTotals {
   const totals: MealTotals = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, fiber_incomplete: false };
-  let fiber = 0;
   for (const { food, grams } of items) {
     const item = itemNutrition(food, grams);
     totals.kcal += item.kcal;
@@ -59,34 +58,31 @@ export function mealTotals(items: { food: NutritionPer100g; grams: number }[]): 
     totals.carbs_g += item.carbs_g;
     totals.fat_g += item.fat_g;
     if (item.fiber_g === null) totals.fiber_incomplete = true;
-    else fiber += item.fiber_g;
+    else totals.fiber_g += item.fiber_g;
   }
-  totals.fiber_g = totals.fiber_incomplete ? null : fiber;
   return totals;
 }
 
 // Adds saved totals and draft totals. Fiber stays incomplete if either side is incomplete.
 export function addTotals(a: MealTotals, b: MealTotals): MealTotals {
-  const fiberIncomplete = a.fiber_incomplete || b.fiber_incomplete;
   return {
     kcal: a.kcal + b.kcal,
     protein_g: a.protein_g + b.protein_g,
     carbs_g: a.carbs_g + b.carbs_g,
     fat_g: a.fat_g + b.fat_g,
-    fiber_g: fiberIncomplete ? null : (a.fiber_g ?? 0) + (b.fiber_g ?? 0),
-    fiber_incomplete: fiberIncomplete,
+    fiber_g: a.fiber_g + b.fiber_g,
+    fiber_incomplete: a.fiber_incomplete || b.fiber_incomplete,
   };
 }
 
-// Per-100 g food facts keep one decimal.
+// Per-100 g food facts keep one decimal. Fiber is on Food and Browse foods only (RD-3).
 export function describeNutrition(nutrition: MealItemNutrition): string {
-  return `${Math.round(nutrition.kcal)} kcal · Protein ${nutrition.protein_g.toFixed(1)} g · Carbs ${nutrition.carbs_g.toFixed(1)} g · Fat ${nutrition.fat_g.toFixed(1)} g · Fiber ${formatFiber(nutrition.fiber_g)}`;
+  return `${Math.round(nutrition.kcal)} kcal · Protein ${nutrition.protein_g.toFixed(1)} g · Carbs ${nutrition.carbs_g.toFixed(1)} g · Fat ${nutrition.fat_g.toFixed(1)} g`;
 }
 
 // One item in a meal, in the same whole numbers as the meal and day totals.
 export function describeItemNutrition(nutrition: MealItemNutrition): string {
-  const fiber = nutrition.fiber_g === null ? "Not listed" : formatGrams(nutrition.fiber_g);
-  return `${formatKcal(nutrition.kcal)} · Protein ${formatGrams(nutrition.protein_g)} · Carbs ${formatGrams(nutrition.carbs_g)} · Fat ${formatGrams(nutrition.fat_g)} · Fiber ${fiber}`;
+  return `${formatKcal(nutrition.kcal)} · Protein ${formatGrams(nutrition.protein_g)} · Carbs ${formatGrams(nutrition.carbs_g)} · Fat ${formatGrams(nutrition.fat_g)}`;
 }
 
 // A common measure is only a convenience: it is converted to grams before saving.

@@ -6,10 +6,11 @@ import { CopyYesterdayButton } from "@/components/copy-yesterday-button";
 import { DeleteMealButton } from "@/components/delete-meal-button";
 import { Icon } from "@/components/icon";
 import { MealEatenToggle } from "@/components/meal-eaten-toggle";
-import { TodaySummary } from "@/components/today-summary";
+import { FoodToday } from "@/components/today-summary";
 import { formatShortDay } from "@/lib/calendar-date";
 import { dayPrepList, describeMealDay, mealDaysWindow, type MealDay, type MealDayMeal, type MealDayView } from "@/lib/meal-days";
 import type { DayTotalsResult, MealDaysResult } from "@/lib/meal-days-data";
+import { mealName } from "@/lib/meal-name";
 import { formatGrams, formatKcal } from "@/lib/remaining-format";
 import type { DailyTargets } from "@/lib/suggestions";
 
@@ -33,22 +34,20 @@ function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today
     <li className="border-t border-line pt-2 sm:flex sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
         <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id}>
-          <span className="min-w-0 break-words">
-            <span className="font-semibold">{meal.label}</span>
-            <span className="text-muted"> · {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein</span>
+          <span className="block font-semibold">{mealName(meal.items) || meal.label}</span>
+          <span className="block side-note">
+            <span>{meal.label}</span> · {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein
             {status && <> <span className="badge badge-quiet">{status}</span></>}
           </span>
         </MealEatenToggle>
-        <div className="pl-8">
+        {/* Lined up with the name: the 22 px tick and its 12 px gap. */}
+        <div className="grid gap-1 pl-[2.125rem] side-note">
+          <p>Carbs {formatGrams(meal.totals.carbs_g)} · Fat {formatGrams(meal.totals.fat_g)}</p>
           <p>{meal.items.map((item) => `${item.name} ${item.grams} g`).join(" · ")}</p>
-          <p className="mt-1 side-note">
-            Carbs {formatGrams(meal.totals.carbs_g)} · Fat {formatGrams(meal.totals.fat_g)} · Fiber{" "}
-            {meal.totals.fiber_g === null ? "Incomplete" : formatGrams(meal.totals.fiber_g)}
-          </p>
         </div>
       </div>
-      {/* pl-5 plus the icons' own padding lines them up with the meal's name on a phone. */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-1 pl-5 sm:pl-0">
+      {/* The padding plus the icons' own lines them up with the meal's name on a phone. */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-1 pl-[1.375rem] sm:pl-0">
         {date < today && <CopyMealButton mealId={meal.id} />}
         <Link aria-label={`Edit ${meal.label}`} className="btn-icon" href={`/meals/${meal.id}`} title="Edit"><Icon className="size-5" name="edit" /></Link>
         <DeleteMealButton mealId={meal.id} />
@@ -70,14 +69,20 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
           </span>
           <span className="flex items-center gap-2 side-note">
             {describeMealDay(day, today)}
-            <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
+            <Icon className="size-5 transition-transform group-open:rotate-90" name="chevron-right" />
           </span>
         </summary>
+        <ul className="mt-3 grid gap-3 pb-2">
+          {day.meals.map((meal) => <MealRow date={day.date} key={meal.id} meal={meal} today={today} />)}
+        </ul>
         {day.meals.length > 1 && (
-          <section className="tile mt-3 p-3">
-            <h3 className="font-semibold">Prep for the day</h3>
+          <details className="group/prep border-t border-line pt-1">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+              Prep for the day
+              <Icon className="size-5 text-muted transition-transform group-open/prep:rotate-90" name="chevron-right" />
+            </summary>
             <p className="side-note">All meals together, as picked (cooked foods in cooked weight).</p>
-            <ul className="mt-2 grid gap-1 sm:grid-cols-2 sm:gap-x-6">
+            <ul className="mb-2 mt-2 grid gap-1 sm:grid-cols-2 sm:gap-x-6">
               {dayPrepList(day).map((food) => (
                 <li className="flex justify-between gap-3" key={food.name}>
                   <span className="min-w-0">{food.name}</span>
@@ -85,17 +90,14 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
                 </li>
               ))}
             </ul>
-          </section>
+          </details>
         )}
-        <ul className="mt-3 grid gap-3 pb-2">
-          {day.meals.map((meal) => <MealRow date={day.date} key={meal.id} meal={meal} today={today} />)}
-        </ul>
       </details>
     </li>
   );
 }
 
-// The Food page body: today's totals, one main button (Add food), the tabs, and one card per day, rendered on the server for the user's
+// The Food page body: what is left today with one main button (Add food), the tabs, and one card per day, rendered on the server for the user's
 // today (see requestClock). Ticks, copies and deletes re-render the page from their server actions.
 export function MealDaysView({ target, view, today, result, todayTotals }: {
   target: DailyTargets | null;
@@ -109,8 +111,7 @@ export function MealDaysView({ target, view, today, result, todayTotals }: {
 
   return (
     <>
-      <TodaySummary target={target} totals={todayTotals} />
-      <div className="mt-6"><Link className="btn-primary" href="/meals/new">Add food</Link></div>
+      <FoodToday target={target} totals={todayTotals} />
 
       {showCopy && <CopyYesterdayButton count={result.yesterdayToCopy} today={today} />}
 

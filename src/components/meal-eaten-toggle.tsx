@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { setMealEatenAction } from "@/app/meals/actions";
 
 // "I ate this" for any saved meal. Future days cannot be ticked. The action re-renders the page, so the totals update.
-// The whole row is the tap target: children are the meal's name and calories.
+// The whole row is the tap target: children are the meal's name and calories. Screen readers hear them after "Ate Meal 1".
 export function MealEatenToggle({ mealId, label, eaten, future, children }: {
   mealId: string;
   label: string;
@@ -12,6 +12,7 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: {
   future: boolean;
   children: ReactNode;
 }) {
+  const detailsId = useId();
   const [checked, setChecked] = useState(eaten);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -32,14 +33,15 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: {
     <span className="grid min-w-0 flex-1 gap-1">
       <label className="flex min-h-11 cursor-pointer items-center gap-3 has-[:disabled]:cursor-not-allowed" title={future ? "You can tick this on the day." : undefined}>
         <input
+          aria-describedby={detailsId}
           aria-label={`Ate ${label}`}
           checked={checked}
-          className="size-5 shrink-0 cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="tick"
           disabled={busy || future}
           onChange={(event) => toggle(event.target.checked)}
           type="checkbox"
         />
-        {children}
+        <span className="min-w-0 break-words" id={detailsId}>{children}</span>
       </label>
       {error && <span aria-live="polite" className="text-danger">{error}</span>}
     </span>

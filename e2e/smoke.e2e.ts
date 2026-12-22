@@ -907,6 +907,81 @@ test.describe("signed in", () => {
     }
   });
 
+  test("a usual meal is logged again from Today with one tap, and fiber says at least", async ({ page }) => {
+    // Its own account, so its usual meals and today's meals are known.
+    const admin = adminClient();
+    const { email, password } = newTestUser();
+    const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    const user_id = created.user!.id;
+    const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(Date.now() + offset * 86_400_000));
+    const todayMeals = async () => (await admin.from("meals").select("label, eaten, meal_items(grams)").eq("user_id", user_id).eq("meal_date", day(0)).order("label")).data;
+    try {
+      const { data: foods } = await admin.from("foods").select("id, name").in("name", ["Oats, dry", "Tempeh", "Milk, whole"]);
+      const id = (name: string) => foods!.find((food) => food.name === name)!.id as string;
+      const saves = await Promise.all([
+        admin.from("calorie_targets").insert({
+          user_id, guest_draft_id: randomUUID(), source: "manual", target_kcal: 2000, protein_g: 120, carbs_g: 230, fat_g: 67, fiber_g: 28,
+          floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 75 },
+        }),
+        // Milk is in the other usual meal, so that one is never offered.
+        admin.from("user_preferences").insert({ user_id, experience: "beginner", equipment: "gym", training_days: 3, allergy_tags: ["dairy"] }),
+      ]);
+      expect(saves.map((save) => save.error)).toEqual([null, null]);
+      const { data: meals, error } = await admin.from("meals").insert([-3, -1].flatMap((offset) => [
+        { user_id, meal_date: day(offset), label: "Meal 1", eaten: true },
+        { user_id, meal_date: day(offset), label: "Meal 2", eaten: true },
+      ])).select("id, meal_date, label");
+      expect(error).toBeNull();
+      expect((await admin.from("meal_items").insert(meals!.flatMap((meal) => (meal.label === "Meal 1" ? ["Oats, dry", "Tempeh"] : ["Milk, whole"]).map((name) => ({
+        meal_id: meal.id, food_id: id(name), grams: meal.meal_date === day(-1) ? 100 : 50,
+      }))))).error).toBeNull();
+
+      await page.context().clearCookies();
+      await open(page, "/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      const again = page.getByRole("button", { name: /^Log .+ again, / });
+      await expect(again).toHaveCount(1);
+      await expect(again).toHaveAccessibleName(/^Log (Oats, tempeh|Tempeh, oats) again, /);
+      expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByRole("link", { name: "Start workout" })).toHaveAttribute("href", /\/workouts\/log\/new\?day=/);
+      await expectNoAxeViolations(page);
+      // A click before the page is live does nothing, so it is tried again. The copy has the latest amounts and is ticked.
+      await expect(async () => {
+        if (await again.count()) await again.click({ timeout: 1000 });
+        await expect(page.getByText("Logged as Meal 1.")).toBeVisible({ timeout: 3000 });
+      }).toPass();
+      await expect(page.getByRole("checkbox", { name: "Ate Meal 1" })).toBeChecked();
+      await expect(again).toHaveCount(0);
+      expect(await todayMeals()).toEqual([{ label: "Meal 1", eaten: true, meal_items: [{ grams: 100 }, { grams: 100 }] }]);
+
+      // Tempeh has no fiber in USDA's data; 100 g of oats has 10 g or more.
+      await open(page, "/meals");
+      await expect(page.getByText(/^at least 1\d g of 28 g$/)).toBeVisible();
+      await expectNoAxeViolations(page);
+
+      // Add food shows totals only once there is a food, and on a computer its right column stays clear of the header.
+      await open(page, "/meals/new");
+      await expect(page.getByRole("heading", { name: "Suggested foods" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Meal totals" })).toHaveCount(0);
+      await expect(async () => {
+        await page.getByRole("button", { name: "Add Tempeh, 100 g" }).click({ timeout: 1000 });
+        await expect(page.getByRole("heading", { name: "Meal totals" })).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      if ((page.viewportSize()?.width ?? 0) >= 1024) {
+        // Where it sticks, not where it is: at the end of the page it scrolls away with the form.
+        const stuck = await page.locator("aside").evaluate((element) => ({ position: getComputedStyle(element).position, top: parseFloat(getComputedStyle(element).top) }));
+        expect(stuck.position).toBe("sticky");
+        expect(stuck.top).toBeGreaterThanOrEqual((await page.locator("header").boundingBox())!.height);
+      }
+    } finally {
+      await admin.auth.admin.deleteUser(user_id);
+    }
+  });
+
   test("Train opens only the next workout, and the log keeps Save on screen and lets a set be removed", async ({ page }) => {
     const user = readTestUser();
     const admin = adminClient();
@@ -1100,7 +1175,7 @@ test.describe("signed in", () => {
     // The test user trains 3 days a week, which used to change the target by weekday.
     const target = await savedTarget();
     await open(page, "/dashboard");
-    await expect(page.getByText(`of ${target} kcal`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`of ${target} eaten`, { exact: true })).toBeVisible();
     await open(page, "/meals");
     await expect(page.getByText(`of ${target} kcal`, { exact: true })).toBeVisible();
     await open(page, "/progress");
@@ -1147,7 +1222,8 @@ test.describe("signed in", () => {
     const user = readTestUser();
     const admin = adminClient();
     const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(Date.now() + offset * 86_400_000));
-    const { data: food } = await admin.from("foods").select("id").limit(1).single();
+    const { data: food } = await admin.from("foods").select("id, name").limit(1).single();
+    const shortName = (food!.name as string).split(",")[0];
     const { data: meals, error } = await admin.from("meals").insert([
       { user_id: user.id, meal_date: day(0), label: "Food test today", eaten: false },
       { user_id: user.id, meal_date: day(1), label: "Food test tomorrow", eaten: false },
@@ -1183,6 +1259,8 @@ test.describe("signed in", () => {
       await page.getByRole("link", { name: "History" }).click();
       await expect(page.getByRole("link", { name: "History" })).toHaveAttribute("aria-current", "page");
       await page.locator("summary").first().click();
+      // The meal is named after its food; the label is under it.
+      await expect(row("Food test yesterday").getByText(shortName, { exact: true })).toBeVisible();
       const copy = row("Food test yesterday").getByRole("button", { name: "Log again today" });
       expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -1272,7 +1350,7 @@ test.describe("signed in", () => {
       expect(await targets()).toHaveLength(1);
       await card.getByRole("button", { name: "Yes" }).click();
       await expect(card.getByText("New target saved: 1,900 kcal a day.")).toBeVisible();
-      await expect(page.getByText("of 1,900 kcal", { exact: true })).toBeVisible();
+      await expect(page.getByText("of 1,900 eaten", { exact: true })).toBeVisible();
       expect((await targets()).map((row) => Number(row.target_kcal))).toEqual([1900, 2100]);
     } finally {
       await page.context().setOffline(false);

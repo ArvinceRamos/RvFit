@@ -61,7 +61,7 @@ export function WeekView({ result }: { result: WeekResult }) {
                           : `${day.eaten_count} of ${day.meal_count} eaten`}
                       </span>
                     </p>
-                    {day.target_kcal !== null && <Bar over={over} percent={progressPercent(day.totals.kcal, day.target_kcal)} />}
+                    {day.target_kcal !== null && <div className="mt-2"><Bar over={over} percent={progressPercent(day.totals.kcal, day.target_kcal)} /></div>}
                   </>
                 )}
               </div>

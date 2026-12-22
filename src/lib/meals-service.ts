@@ -73,17 +73,20 @@ export async function saveMeal({ supabase }: ServiceContext, rawMeal: unknown): 
   return { ok: true, mealId };
 }
 
-export type CopyMealResult = { ok: true; label: string } | { ok: false; error: string };
+export type CopyMealResult = { ok: true; label: string; warning?: string } | { ok: false; error: string };
+type CopyItems = { food_id: string; grams: number | string }[];
 
 // "Log again": copies a saved meal's foods and grams to a date as a new logged meal, under the first
-// free label. Row-level security means only the owner's meal can be read.
-export async function copyMealToDate(context: ServiceContext, mealId: unknown, date: unknown): Promise<CopyMealResult> {
+// free label. Row-level security means only the owner's meal can be read. eaten: true is "Log again" on
+// Today: it is ticked at once, and pressed again after a lost reply it finds the copy it already saved. Otherwise the
+// copy starts unticked, like every other copy.
+export async function copyMealToDate(context: ServiceContext, mealId: unknown, date: unknown, eaten?: unknown): Promise<CopyMealResult> {
   const { supabase } = context;
   if (!isUuid(mealId) || typeof date !== "string" || !isCalendarDate(date)) return { ok: false, error: "Meal details are invalid." };
 
   const [{ data: meal, error: mealError }, { data: sameDay, error: dayError }] = await Promise.all([
     supabase.from("meals").select("meal_items(food_id, grams)").eq("id", mealId).maybeSingle(),
-    supabase.from("meals").select("label").eq("meal_date", date),
+    supabase.from("meals").select("label, meal_items(food_id, grams)").eq("meal_date", date),
   ]);
   if (mealError || dayError) {
     logError("meals.copy", mealError, dayError);
@@ -91,13 +94,16 @@ export async function copyMealToDate(context: ServiceContext, mealId: unknown, d
   }
   if (!meal) return { ok: false, error: "That meal was not found." };
 
+  const savedCopy = eaten === true && sameDay?.find((row) => itemsKey(row.meal_items as CopyItems) === itemsKey(meal.meal_items as CopyItems));
+  if (savedCopy) return { ok: true, label: savedCopy.label as string };
+
   const label = firstFreeMealLabel((sameDay ?? []).map((row) => row.label as string));
   if (!label) return { ok: false, error: "All six meal labels are used on that day." };
 
-  const items = (meal.meal_items as { food_id: string; grams: number | string }[]).map((item) => ({ foodId: item.food_id, grams: Number(item.grams) }));
-  const saved = await saveMeal(context, { mealId: null, date, label, items });
+  const items = (meal.meal_items as CopyItems).map((item) => ({ foodId: item.food_id, grams: Number(item.grams) }));
+  const saved = await saveMeal(context, { mealId: null, date, label, items, eaten: eaten === true ? true : null });
   if (!saved.ok) return { ok: false, error: saved.error };
-  return { ok: true, label };
+  return saved.warning ? { ok: true, label, warning: saved.warning } : { ok: true, label };
 }
 
 export type CopyMealDayResult = { ok: true; count: number } | { ok: false; error: string };

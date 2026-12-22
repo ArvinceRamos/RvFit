@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeRemaining, formatGrams, formatKcal, formatWeeklyRate, progressPercent } from "./remaining-format";
+import { describeFiber, describeMacroLeft, describeRemaining, formatGrams, formatKcal, formatWeeklyRate, progressPercent } from "./remaining-format";
 
 describe("formatKcal", () => {
   it("rounds to a whole number with a thousands comma", () => {
@@ -53,6 +53,24 @@ describe("progressPercent", () => {
     expect(progressPercent(100, -5)).toBe(0);
     expect(progressPercent(Number.NaN, 100)).toBe(0);
     expect(progressPercent(-10, 100)).toBe(0);
+  });
+});
+
+describe("describeMacroLeft", () => {
+  it("says what is left, reached or over in whole grams", () => {
+    expect(describeMacroLeft(35.4)).toBe("35 g left");
+    expect(describeMacroLeft(-0.4)).toBe("Reached");
+    expect(describeMacroLeft(-12)).toBe("12 g over");
+  });
+});
+
+describe("describeFiber", () => {
+  it("shows the total against the target when every food lists its fiber", () => {
+    expect(describeFiber({ fiber_g: 20.6, fiber_incomplete: false }, 33)).toBe("21 g of 33 g");
+  });
+
+  it("says at least when a food lists none, and never more than is known", () => {
+    expect(describeFiber({ fiber_g: 20.6, fiber_incomplete: true }, 33)).toBe("at least 20 g of 33 g");
   });
 });
 

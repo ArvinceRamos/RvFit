@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { type TextInput } from "react-native";
+import { Pressable, type TextInput } from "react-native";
 import { formatMeasures, stateLabels } from "@/lib/food-catalog";
 import { addTotals, describeItemNutrition, describeNutrition, isCalendarDate, itemNutrition, mealFormEaten, mealTotals } from "@/lib/meal";
 import type { SuggestionContext } from "@/lib/meal-context";
@@ -30,11 +30,14 @@ import { remainingTargets, suggestFoodsByRole, type SuggestionRole } from "@/lib
 import { formatCalendarDate } from "@/lib/calendar-date";
 import { DateStepper } from "~/components/date-stepper";
 import { FoodPicker } from "~/components/food-picker";
+import { Icon } from "~/components/icon";
 import { Screen } from "~/components/screen";
 import { Alert, Button, Card, Checkbox, Chip, Field, IconButton, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
 import { clockNow } from "~/lib/clock";
 import { refreshAll } from "~/lib/query";
 import { fetchDayTotals, saveMeal } from "~/services/meals";
+import { useTheme } from "~/theme/theme";
+import { radius } from "~/theme/tokens";
 
 // The Add food form (web: src/components/meal-builder.tsx): one food search, recent foods with their last
 // amount, the meal's details in one line, live totals, and what is left for the day with suggested foods.
@@ -90,6 +93,25 @@ function ItemCard({ item, focus, onChange, onRemove }: { item: MealFormItem; foc
         <Txt accessibilityRole="alert" tone="danger" variant="small">{grams.error}</Txt>
       ) : null}
     </Card>
+  );
+}
+
+// A food from the latest meals: its name, and its last amount under it. One tap adds both.
+function RecentFood({ food, grams, onPress }: { food: BuilderFood; grams: number; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityLabel={`Add ${food.name}, ${grams} g`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({ flexBasis: "46%", flexGrow: 1, maxWidth: "49%", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, borderRadius: radius.control, borderWidth: 1, borderColor: pressed ? colors.selectedEdge : colors.edge, backgroundColor: colors.field, paddingHorizontal: 12, paddingVertical: 8 })}
+    >
+      <Stack gap={0} style={{ flex: 1 }}>
+        <Txt weight="semibold">{food.name}</Txt>
+        <Txt tone="muted" variant="small">{grams} g</Txt>
+      </Stack>
+      <Icon color={colors.accentText} name="plus" size={16} />
+    </Pressable>
   );
 }
 
@@ -226,9 +248,9 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
           <Tile style={{ flex: 1, gap: 4 }}><Txt tone="muted" variant="small">Protein</Txt><Txt variant="h2">{describeRemaining(remaining.protein_g, "g")}</Txt></Tile>
         </Row>
         <Txt tone="muted" variant="small">
-          Carbs {describeRemaining(remaining.carbs_g, "g")} · Fat {describeRemaining(remaining.fat_g, "g")} · Fiber {remaining.fiber_g === null ? "Incomplete" : describeRemaining(remaining.fiber_g, "g")}
+          Carbs {describeRemaining(remaining.carbs_g, "g")} · Fat {describeRemaining(remaining.fat_g, "g")}
         </Txt>
-        {remaining.fiber_g === null ? <Txt tone="muted" variant="small">Some foods have no fiber listed, so the remaining fiber is not shown.</Txt> : null}
+        <Row style={{ marginLeft: -8, marginVertical: -12 }}><TextLink onPress={() => router.push({ pathname: "/glossary", params: { term: "Macros" } })} tall tone="muted">What are macros?</TextLink></Row>
         <Row style={{ justifyContent: "space-between", marginTop: 8 }} wrap>
           <Txt variant="section">Suggested foods</Txt>
           <Button onPress={() => setShowSuggestions((shown) => !shown)} size="sm" variant="secondary">{showSuggestions ? "Hide suggestions" : "Show suggestions"}</Button>
@@ -274,10 +296,12 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
     <Stack gap={12}>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <Row gap={12}>
-        <Stack gap={0} style={{ flex: 1 }}>
-          <Txt variant="label">{formatKcal(totals.kcal)}</Txt>
-          <Txt tone="muted" variant="small">{formatGrams(totals.protein_g)} protein</Txt>
-        </Stack>
+        {items.length > 0 ? (
+          <Stack gap={0} style={{ flex: 1 }}>
+            <Txt variant="label">{formatKcal(totals.kcal)}</Txt>
+            <Txt tone="muted" variant="small">{formatGrams(totals.protein_g)} protein</Txt>
+          </Stack>
+        ) : null}
         <Button disabled={items.length === 0} loading={saving} loadingText="Saving…" onPress={submit} style={{ flex: 2 }}>Save meal</Button>
       </Row>
     </Stack>
@@ -328,8 +352,8 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
       {recentFoods.length > 0 ? (
         <Stack gap={8}>
           <Txt variant="label">Recent foods</Txt>
-          <Row gap={8} wrap>
-            {recentFoods.map((food) => <Chip accessibilityHint={`Adds ${food.name}`} key={food.id} label={`+ ${food.name} · ${lastGrams[food.id]} g`} onPress={() => addFood(food)} />)}
+          <Row align="stretch" gap={8} wrap>
+            {recentFoods.map((food) => <RecentFood food={food} grams={lastGrams[food.id]} key={food.id} onPress={() => addFood(food)} />)}
           </Row>
         </Stack>
       ) : null}
@@ -349,19 +373,20 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
         </Stack>
       ) : null}
 
-      <Card>
-        <Stack gap={12}>
-          <Txt variant="section">Meal totals</Txt>
-          <Row align="flex-start" gap={12}>
-            <Stack gap={0} style={{ flex: 1 }}><Txt tone="muted" variant="small">Calories</Txt><Txt style={{ fontSize: 24, lineHeight: 32 }} weight="medium">{formatKcal(totals.kcal)}</Txt></Stack>
-            <Stack gap={0} style={{ flex: 1 }}><Txt tone="muted" variant="small">Protein</Txt><Txt style={{ fontSize: 24, lineHeight: 32 }} weight="medium">{formatGrams(totals.protein_g)}</Txt></Stack>
-          </Row>
-          <Txt tone="muted" variant="small">Carbs {formatGrams(totals.carbs_g)} · Fat {formatGrams(totals.fat_g)} · Fiber {totals.fiber_g === null ? "Incomplete" : formatGrams(totals.fiber_g)}</Txt>
-          {totals.fiber_incomplete ? <Txt tone="muted" variant="small">Some foods have no fiber listed, so the fiber total is not shown.</Txt> : null}
-          {hasUnusableItem ? <Txt tone="muted">Foods with an unfinished amount are left out of these totals.</Txt> : null}
-          <Txt tone="muted" variant="small">Fiber is included in carbohydrates.</Txt>
-        </Stack>
-      </Card>
+      {/* Totals of nothing say nothing, so they wait for the first food. */}
+      {items.length > 0 ? (
+        <Card>
+          <Stack gap={12}>
+            <Txt variant="section">Meal totals</Txt>
+            <Row align="flex-start" gap={12}>
+              <Stack gap={0} style={{ flex: 1 }}><Txt tone="muted" variant="small">Calories</Txt><Txt style={{ fontSize: 24, lineHeight: 32 }} weight="medium">{formatKcal(totals.kcal)}</Txt></Stack>
+              <Stack gap={0} style={{ flex: 1 }}><Txt tone="muted" variant="small">Protein</Txt><Txt style={{ fontSize: 24, lineHeight: 32 }} weight="medium">{formatGrams(totals.protein_g)}</Txt></Stack>
+            </Row>
+            <Txt tone="muted" variant="small">Carbs {formatGrams(totals.carbs_g)} · Fat {formatGrams(totals.fat_g)}</Txt>
+            {hasUnusableItem ? <Txt tone="muted">Foods with an unfinished amount are left out of these totals.</Txt> : null}
+          </Stack>
+        </Card>
+      ) : null}
 
       <Card>
         <Stack gap={12}>

@@ -34,10 +34,10 @@ export function MealPreviewBody() {
   return (
     <>
       <ul className="space-y-2">
-        {DEMO_MEAL.slots.map((s) => (
-          <li key={s.slot} className="flex items-baseline justify-between gap-3 rounded-xl border border-line px-3 py-2 text-sm">
-            <span className="text-muted">{s.slot}</span>
-            <span className="text-right font-semibold">{s.food} · {s.grams} g</span>
+        {DEMO_MEAL.foods.map((food) => (
+          <li key={food.name} className="flex items-baseline justify-between gap-3 rounded-xl border border-line px-3 py-2 text-sm">
+            <span className="font-semibold">{food.name}</span>
+            <span className="text-muted">{food.grams} g</span>
           </li>
         ))}
       </ul>

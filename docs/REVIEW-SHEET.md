@@ -118,6 +118,7 @@ Added 2026-10-28 (AC-2, `docs/ACTIVITY.md`). Burned calories are shown for infor
 | 8.1 | Allergy tags of the 79 everyday foods | Set by hand from the usual ingredients of each food | `docs/phase2-usda-mapping.csv`, the 79 rows marked "Added by UX-8" | Added 2026-12-22 (UX-8). Mixed foods (pizza, burgers, ramen, sauces) differ by brand, so tags cannot cover every recipe. | |
 | 8.2 | Sweets, drinks and fast food | Role "Other", so they are never suggested or planned | same file | Added 2026-12-22 (UX-8). | |
 | 8.3 | Mayonnaise | "Mayonnaise" is USDA's regular mayonnaise (FDC 171009: 680 kcal per 100 g, tags egg and soy). The tofu kind (FDC 167695, 322 kcal, tag soy) is named "Tofu mayonnaise". | `docs/phase2-usda-mapping.csv`, migration `20261222020000_ux15_tofu_mayonnaise_name` | Added 2026-12-22 (UX-15). Before, "Mayonnaise" was the tofu kind with no egg tag, so the planner could offer it to someone avoiding egg. | |
+| 8.4 | Fiber of 25 foods | Their USDA records list no fiber, so it comes from another USDA record of the same food in the same state (meat, fish and dairy 0 g; for example avocado 6.8 g, raspberries 6.5 g). Four foods stay blank. | migration `20261222030000_rd3_fiber_values`, which names each source; `docs/phase2-usda-mapping.csv` | Added 2026-12-22 (RD-3). Raw sweet potato uses 3.0 g ("Fiber, total dietary", as every other food), not the 4.4 g that its own record gives by a newer lab method. | |
 
 ## Not for this review
 
