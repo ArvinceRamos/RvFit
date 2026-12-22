@@ -5,7 +5,7 @@ import type { MissingFields } from "@/lib/target-fields";
 
 // Marks missing answers after a first try, and moves to the first one. A mark goes away once its field
 // is filled. Put `ref` on the form. A text box is marked with aria-invalid, a group of choices with data-missing.
-export function useMissingFields<T extends HTMLElement>(missing: MissingFields) {
+export function useMissingFields<T extends HTMLElement, F extends Partial<Record<string, string>> = MissingFields>(missing: F) {
   const ref = useRef<T>(null);
   const [tries, setTries] = useState(0);
 
@@ -19,7 +19,7 @@ export function useMissingFields<T extends HTMLElement>(missing: MissingFields) 
 
   return {
     ref,
-    errors: tries > 0 ? missing : {},
+    errors: (tries > 0 ? missing : {}) as F,
     /** True when nothing is missing. Otherwise the fields are marked. */
     complete(): boolean {
       if (Object.keys(missing).length === 0) return true;

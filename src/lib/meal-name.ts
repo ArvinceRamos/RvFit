@@ -6,14 +6,16 @@ const shownFoods = 3;
 
 /** The everyday part of a food's name: "Chicken breast, roasted" is "Chicken breast", "Milkfish (bangus), cooked" is "Milkfish". */
 export function shortFoodName(name: string): string {
-  return name.split(",")[0].replace(/\s*\(.*$/, "").trim();
+  // A user's own food can be called anything, also "(leftovers)".
+  return name.split(",")[0].replace(/\s*\(.*$/, "").trim() || name;
 }
 
-/** Empty when the meal has no foods; the caller then shows its label. */
-export function mealName(items: readonly { name: string }[]): string {
+/** Empty when the meal has no foods; the caller then shows its label. own: the user's own food keeps the user's capitals. */
+export function mealName(items: readonly { name: string; own?: boolean }[]): string {
   // "Rice, white" and "Rice, brown" are both "Rice", so it is said once.
+  const own = new Set(items.filter((item) => item.own).map((item) => shortFoodName(item.name)));
   const names = [...new Set(items.map((item) => shortFoodName(item.name)))].map((name, index) =>
-    index === 0 || properWord.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1),
+    index === 0 || own.has(name) || properWord.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1),
   );
   const more = names.length - shownFoods;
   // One food more is named: "and 1 more" is no shorter.

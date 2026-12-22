@@ -25,7 +25,7 @@ export type MealDayMeal = {
   from_plan: boolean;
   eaten: boolean;
   totals: MealTotals;
-  items: { name: string; grams: number }[];
+  items: { name: string; grams: number; own?: boolean }[];
 };
 
 export type MealDay = {

@@ -22,8 +22,9 @@ type AvoidableFood = { id: string; name: string; role: FoodRole; preparation_sta
 const savedMessage = "Food settings saved.";
 
 async function load() {
+  // Own foods are left out: they are never suggested, so there is nothing to avoid.
   const [catalog, saved, avoided] = await Promise.all([
-    supabase.from("foods").select("id, name, role, preparation_state, diet_tags").order("name"),
+    supabase.from("foods").select("id, name, role, preparation_state, diet_tags").is("owner_id", null).order("name"),
     supabase.from("user_preferences").select("allergy_tags").maybeSingle(),
     supabase.from("user_avoided_foods").select("food_id"),
   ]);

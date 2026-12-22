@@ -11,7 +11,7 @@ export default function Privacy() {
         <Bullets
           items={[
             "Your email address and, if you use Google sign-in, your name and profile picture from Google.",
-            "The details you enter: age, sex, height, weight, activity level, goal, food preferences, meals, workouts, steps, sleep, other activity and weigh-ins.",
+            "The details you enter: age, sex, height, weight, activity level, goal, food preferences, foods you add yourself, meals, workouts, steps, sleep, other activity and weigh-ins.",
             "Your confirmation that you are 18 or older.",
           ]}
         />
@@ -34,7 +34,7 @@ export default function Privacy() {
         />
       </LegalSection>
       <LegalSection title="How long we keep it">
-        <Paragraph>We keep your data while your account exists. Past calorie targets are kept as a history and are not changed after they are saved. Our providers may keep backups for a limited time, so deleted data can stay in a backup until that backup expires.</Paragraph>
+        <Paragraph>We keep your data while your account exists. Past calorie targets are kept as a history and are not changed after they are saved. If you delete a food you added while a saved meal has it, we hide it and keep it for that meal until you delete your account. Our providers may keep backups for a limited time, so deleted data can stay in a backup until that backup expires.</Paragraph>
       </LegalSection>
       <LegalSection title="Deleting your data">
         <Paragraph>Use <Txt weight="bold">Delete my account and data</Txt> on the Me tab. This removes your account and the data linked to it from the live database straight away. You can also email us and we will do it for you.</Paragraph>

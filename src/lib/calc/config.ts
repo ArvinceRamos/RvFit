@@ -51,6 +51,10 @@ export const calculationConfig = {
   // Placeholder: "Log again" on Today offers meals eaten on at least min_days of the last window_days. It shows up to
   // max_shown, and fewer once the day's meals and these fill max_rows, so Today stays short.
   usual_meals: { window_days: 14, min_days: 2, max_shown: 2, max_rows: 4 },
+  // Placeholder limits for a user's own foods (RD-6), as saved per 100 g. Keep in step with foods_own_check and
+  // enforce_row_limit in the database. The form hints when the calories are further from the macros than hint_kcal
+  // and hint_fraction, whichever is more.
+  own_foods: { max_foods: 500, max_name_length: 80, max_kcal_per_100g: 1000, max_g_per_100g: 100, hint_kcal: 40, hint_fraction: 0.2 },
   // Placeholder meal planner limits and portion ranges (docs/MEAL-PLANNER.md "Realistic portions").
   meal_planner: {
     max_days: 7,

@@ -10,6 +10,12 @@ describe("mealName", () => {
     expect(meal("Milkfish (bangus), cooked", "Rice, white, long-grain, cooked")).toBe("Milkfish, rice");
   });
 
+  it("keeps the capitals of a user's own food, and always has a name for it", () => {
+    const own = (name: string) => ({ name, own: true });
+    expect(mealName([{ name: "Rice, white" }, own("Lola's Adobo"), own("McDonald's Fries (large)"), { name: "Banana, raw" }])).toBe("Rice, Lola's Adobo, McDonald's Fries, banana");
+    expect(mealName([{ name: "Rice, white" }, own("(leftovers)"), own(", x")])).toBe("Rice, (leftovers), , x");
+  });
+
   it("says the same food once", () => {
     expect(meal("Rice, white, long-grain, cooked", "Rice, brown, long-grain, cooked", "Egg, fried")).toBe("Rice, egg");
   });

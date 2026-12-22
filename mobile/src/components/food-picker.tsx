@@ -1,9 +1,9 @@
 import { Pressable, View } from "react-native";
-import { nearestFoods, roleLabels, stateLabels, suggestFoods, type FoodRole, type PreparationState } from "@/lib/food-catalog";
+import { foodKind, nearestFoods, suggestFoods, type FoodRole, type PreparationState } from "@/lib/food-catalog";
 import { useTheme } from "~/theme/theme";
-import { Field, Txt } from "./ui";
+import { Button, Field, Txt } from "./ui";
 
-export type PickableFood = { id: string; name: string; role: FoodRole; preparation_state: PreparationState };
+export type PickableFood = { id: string; name: string; role: FoodRole; preparation_state: PreparationState; own?: boolean };
 
 // A food search with its matches listed right under the field (web: FoodAutocomplete). On a phone a
 // floating dropdown hides behind the keyboard, so matches sit in the page and scroll with it.
@@ -12,6 +12,7 @@ export function FoodPicker<T extends PickableFood>({
   value,
   onValueChange,
   onSelect,
+  onAddOwn,
   label,
   placeholder,
 }: {
@@ -19,6 +20,8 @@ export function FoodPicker<T extends PickableFood>({
   value: string;
   onValueChange: (value: string) => void;
   onSelect: (food: T) => void;
+  /** Offers the typed text as a food of the user's own, under the matches. */
+  onAddOwn?: () => void;
   label: string;
   placeholder?: string;
 }) {
@@ -32,7 +35,7 @@ export function FoodPicker<T extends PickableFood>({
     <View style={{ gap: 8 }}>
       <Field autoCapitalize="none" label={label} maxLength={60} onChangeText={onValueChange} placeholder={placeholder} returnKeyType="search" value={value} />
       {typed && matches.length === 0 ? (
-        <Txt tone="muted">{`No foods match “${value.trim()}”. Try a shorter word, or add its main ingredients.`}</Txt>
+        <Txt tone="muted">{`No foods match “${value.trim()}”.`}</Txt>
       ) : null}
       {matches.length > 0 ? (
         <View accessibilityLabel={`${label} matches`} style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field, overflow: "hidden" }}>
@@ -46,10 +49,13 @@ export function FoodPicker<T extends PickableFood>({
               style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 12, minHeight: 48, borderTopWidth: index === 0 && nearest.length === 0 ? 0 : 1, borderTopColor: colors.line, backgroundColor: pressed ? colors.selected : "transparent" })}
             >
               <Txt weight="semibold">{food.name}</Txt>
-              <Txt tone="muted" variant="small">{roleLabels[food.role]} · {stateLabels[food.preparation_state]}</Txt>
+              <Txt tone="muted" variant="small">{foodKind(food)}</Txt>
             </Pressable>
           ))}
         </View>
+      ) : null}
+      {onAddOwn ? (
+        <Button icon="plus" onPress={onAddOwn} size="sm" style={{ alignSelf: "flex-start", marginLeft: -12 }} variant="ghost">{typed ? `Add “${value.trim()}” as your own food` : "Not in the list? Add your own food"}</Button>
       ) : null}
     </View>
   );

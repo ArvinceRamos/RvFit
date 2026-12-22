@@ -19,6 +19,18 @@ export const stateLabels: Record<PreparationState, string> = {
   other: "Other",
 };
 
+type FoodKind = { preparation_state: PreparationState; own?: boolean };
+
+/** "Raw" or "Cooked". An own food has no such record, so it says whose it is. */
+export function foodState(food: FoodKind): string {
+  return food.own ? "Your food" : stateLabels[food.preparation_state];
+}
+
+/** The line under a food's name in a list: "Protein · Cooked", or "Your food". */
+export function foodKind(food: FoodKind & { role: FoodRole }): string {
+  return food.own ? foodState(food) : `${roleLabels[food.role]} · ${foodState(food)}`;
+}
+
 export type FoodFilters = {
   q: string;
   role: FoodRole | null;

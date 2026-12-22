@@ -1,8 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { FlatList, View } from "react-native";
-import { escapeLikePattern, foodPageSize, foodRoles, formatFiber, formatMeasures, preparationStates, roleLabels, searchStem, stateLabels, type FoodRole, type PreparationState } from "@/lib/food-catalog";
-import { Alert, Button, Card, Chip, Field, Row, Stack, Txt } from "~/components/ui";
+import { escapeLikePattern, foodKind, foodPageSize, foodRoles, formatFiber, formatMeasures, preparationStates, roleLabels, searchStem, stateLabels, type FoodRole, type PreparationState } from "@/lib/food-catalog";
+import { Alert, Button, Card, Chip, Field, IconButton, Row, Stack, Txt } from "~/components/ui";
+import { useNoticeParam } from "~/lib/use-notice-param";
 import { supabase } from "~/lib/supabase";
 import { useTheme } from "~/theme/theme";
 
@@ -16,6 +18,8 @@ type FoodRow = {
   carbs_g_per_100g: number | string;
   fat_g_per_100g: number | string;
   fiber_g_per_100g: number | string | null;
+  // Null for a catalog food.
+  owner_id: string | null;
   food_measures: { label: string; grams: number | string }[];
 };
 
@@ -23,7 +27,10 @@ type FoodRow = {
 async function loadFoods(q: string, role: FoodRole | null, state: PreparationState | null, limit: number) {
   let query = supabase
     .from("foods")
-    .select("id, name, role, preparation_state, kcal_per_100g, protein_g_per_100g, carbs_g_per_100g, fat_g_per_100g, fiber_g_per_100g, food_measures(label, grams)", { count: "exact" })
+    .select("id, name, role, preparation_state, kcal_per_100g, protein_g_per_100g, carbs_g_per_100g, fat_g_per_100g, fiber_g_per_100g, owner_id, food_measures(label, grams)", { count: "exact" })
+    .eq("deleted", false)
+    // The user's own foods first: catalog foods have no owner.
+    .order("owner_id", { nullsFirst: false })
     .order("name")
     .range(0, limit - 1);
   if (q) query = query.ilike("name", `%${escapeLikePattern(searchStem(q))}%`);
@@ -37,6 +44,7 @@ async function loadFoods(q: string, role: FoodRole | null, state: PreparationSta
 // Browse foods (web: /foods). The list filters as you type; nutrition is per 100 g.
 export default function Foods() {
   const { colors } = useTheme();
+  const saved = useNoticeParam("saved");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [role, setRole] = useState<FoodRole | null>(null);
@@ -58,7 +66,9 @@ export default function Foods() {
 
   const header = (
     <Stack gap={16} style={{ paddingBottom: 12 }}>
-      <Txt tone="muted" variant="small">Nutrition values are per 100 g, from USDA FoodData Central.</Txt>
+      {saved === "food" || saved === "deleted" ? <Alert tone="success">{saved === "food" ? "Food saved." : "Food deleted."}</Alert> : null}
+      <Txt tone="muted" variant="small">Nutrition values are per 100 g, from USDA FoodData Central. Your own foods come first, with your numbers.</Txt>
+      <Button icon="plus" onPress={() => router.push("/own-food")} variant="secondary">Add your own food</Button>
       <Field label="Search by name" maxLength={60} onChangeText={setText} placeholder="For example, chicken" returnKeyType="search" value={text} />
       <Stack gap={8}>
         <Txt variant="label">Role</Txt>
@@ -75,7 +85,7 @@ export default function Foods() {
         </Row>
       </Stack>
       {query.isError ? <Alert tone="danger">The food library could not be loaded. Please try again.</Alert> : null}
-      {query.data && foods.length === 0 ? <Txt tone="muted">No foods match your search.</Txt> : null}
+      {query.data && foods.length === 0 ? <Txt tone="muted">No foods match your search. You can add your own.</Txt> : null}
       {foods.length > 0 ? <Txt accessibilityRole="summary" tone="muted" variant="small">Showing {foods.length} of {total} {total === 1 ? "food" : "foods"}</Txt> : null}
       {query.isPending ? <Txt tone="muted" variant="small">Loading foods…</Txt> : null}
     </Stack>
@@ -91,6 +101,7 @@ export default function Foods() {
       ListFooterComponent={total > foods.length ? <Button loading={query.isFetching} onPress={() => setLimit((current) => current + foodPageSize)} variant="secondary">Show more</Button> : null}
       ListHeaderComponent={header}
       renderItem={({ item: food }) => {
+        const own = food.owner_id !== null;
         const measures = formatMeasures(food.food_measures.map((measure) => ({ label: measure.label, grams: Number(measure.grams) })));
         const facts = [
           ["Calories", `${Math.round(Number(food.kcal_per_100g))} kcal`],
@@ -102,10 +113,13 @@ export default function Foods() {
         return (
           <Card>
             <Stack gap={8}>
-              <Stack gap={4}>
-                <Txt weight="medium">{food.name}</Txt>
-                <Txt tone="muted" variant="small">{roleLabels[food.role]} · {stateLabels[food.preparation_state]}</Txt>
-              </Stack>
+              <Row align="flex-start" gap={8}>
+                <Stack gap={4} style={{ flex: 1 }}>
+                  <Txt weight="medium">{food.name}</Txt>
+                  <Txt tone="muted" variant="small">{foodKind({ ...food, own })}</Txt>
+                </Stack>
+                {own ? <IconButton icon="edit" label={`Edit ${food.name}`} onPress={() => router.push({ pathname: "/own-food", params: { id: food.id } })} style={{ marginRight: -12, marginVertical: -8 }} /> : null}
+              </Row>
               <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
                 {facts.map(([name, value]) => (
                   <View key={name} style={{ width: "33.3%" }}>
@@ -114,7 +128,7 @@ export default function Foods() {
                   </View>
                 ))}
               </View>
-              <Txt tone="muted" variant="small">{measures ? `Common measures: ${measures}` : "No common measures listed. Use grams."}</Txt>
+              {own ? null : <Txt tone="muted" variant="small">{measures ? `Common measures: ${measures}` : "No common measures listed. Use grams."}</Txt>}
             </Stack>
           </Card>
         );

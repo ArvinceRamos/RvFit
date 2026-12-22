@@ -32,6 +32,17 @@ Resolve nutrient IDs from each downloaded release's nutrient lookup file by nutr
 - Use USDA common measures only when a measure has a usable gram weight. Grams remain the storage and calculation base.
 - Keep raw and cooked records distinct and label the state clearly. Store the USDA source type and source ID with each catalog food for traceability.
 
+### Own foods (RD-6, 2026-12-22)
+
+A user can add foods of their own. They sit in `public.foods` beside the catalog, with `owner_id` set and `source_type` `own`.
+
+- **Private.** Row-level security shows an own food only to its owner. Meals and avoided foods refuse another user's food id, also through `save_meal` and `save_meal_plan`. A refused id gets the same answer as one that does not exist.
+- **Never suggested or planned.** An own food has no allergy tags, so the database fixes its role to `other`, with no tags and no portion class. The form says it in one sentence. "Log again" on Today offers a meal with an own food only while the user has saved no allergy.
+- **Numbers.** Typed for any amount (100 g to start with, because many labels only list a serving) and saved per 100 g. Calories, protein, carbs and fat are required; a blank is asked for, never saved as 0. Blank fiber is not known. A hint shows when the calories do not fit the macros; it never stops the save or changes a number.
+- **A change reaches past meals.** A fix is nearly always a typing mistake, and the meals that have it should be right too. The form says so, and says to add a new food for a different recipe.
+- **A deleted food stays in its meals.** It is hidden (`deleted`) while a meal has it, so the meal keeps its name and numbers and can still be edited or logged again. A food that no meal has is removed for good at once. A hidden food whose meals are deleted later stays hidden until the account is deleted; the privacy page says so.
+- **Limits (placeholders).** 500 per user, hidden ones included; names up to 80 characters and unique per user; at most 1,000 kcal and 100 g of each nutrient per 100 g.
+
 RvFit assigns these roles because USDA does not provide them:
 
 - `protein`, `carb`, `fat`, `vegetable`, `fruit`, `other`.

@@ -19,6 +19,13 @@ function meal(date: string, label: string, ids: (keyof typeof foods)[], { grams 
 describe("usualMeals", () => {
   const oats = [meal("2026-12-19", "Meal 1", ["oats", "milk"]), meal("2026-12-21", "Meal 1", ["milk", "oats"], { grams: 150 })];
 
+  it("offers a meal with an own food only while no allergy is saved, because the app cannot check it", () => {
+    const own = oats.map((usual) => ({ ...usual, items: usual.items.map((item) => (item.food_id === "oats" ? { ...item, name: "Lola's Oats", own: true } : { ...item, diet_tags: [] })) }));
+    expect(usualMeals(own, today, none).map((usual) => usual.name)).toEqual(["Milk, Lola's Oats"]);
+    expect(usualMeals(own, today, { allergyTags: ["soy"], avoidedFoodIds: [] })).toEqual([]);
+    expect(usualMeals(own, today, { allergyTags: [], avoidedFoodIds: ["oats"] })).toEqual([]);
+  });
+
   it("offers a meal eaten on two days, with its latest amounts", () => {
     expect(usualMeals(oats, today, none)).toEqual([{ mealId: "2026-12-21 Meal 1", name: "Milk, oats", kcal: 300 }]);
   });

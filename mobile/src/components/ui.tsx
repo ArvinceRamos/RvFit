@@ -348,7 +348,7 @@ export function Field({
           ref={inputRef}
           returnKeyType={returnKeyType}
           secureTextEntry={secureTextEntry}
-          style={{ flex: 1, color: colors.ink, fontFamily: fonts.regular, fontSize: 16, minHeight: 44, paddingVertical: 8 }}
+          style={{ flex: 1, minWidth: 0, color: colors.ink, fontFamily: fonts.regular, fontSize: 16, minHeight: 44, paddingVertical: 8 }}
           textContentType={textContentType}
           value={value}
         />

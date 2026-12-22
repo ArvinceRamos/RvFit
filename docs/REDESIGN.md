@@ -121,6 +121,7 @@ and "record" wording. The strip and recap contain no streaks or scores, but they
 
 Looks are not what will lose people first. **There are 260 foods and no way to add your own.** Someone who cannot find
 their lunch cannot finish the day. This has been an open question since UX-5. It should come before the habit features.
+(RD-6 added own foods; the rules are in `docs/PHASE2.md`, "Own foods".)
 
 Still required before launch, and not replaced by this redesign: the expert review (`docs/REVIEW-SHEET.md`), 3 to 5
 beginner tests (`docs/BEGINNER-TEST.md`), a real phone, and a staging site. The app also has no way to see whether people

@@ -62,7 +62,7 @@ async function savedTarget(): Promise<string> {
 }
 
 const publicPages = ["/", "/login", "/signup", "/forgot-password", "/start", "/calculate", "/manual", "/privacy", "/terms", "/glossary"];
-const signedInPages = ["/dashboard", "/week", "/meals", "/meals/new", "/foods", "/workouts", "/progress", "/profile", "/profile/target", "/meals/settings", "/workouts/plan", "/account"];
+const signedInPages = ["/dashboard", "/week", "/meals", "/meals/new", "/foods", "/foods/new", "/workouts", "/progress", "/profile", "/profile/target", "/meals/settings", "/workouts/plan", "/account"];
 
 test.describe("guest", () => {
   for (const path of publicPages) {
@@ -247,7 +247,7 @@ test.describe("target setup", () => {
 });
 
 test.describe("account deletion", () => {
-  test("Delete everything removes the account with its steps, sleep and other activity", async ({ page }) => {
+  test("Delete everything removes the account with its steps, sleep, other activity and own foods", async ({ page }) => {
     const { email, password } = newTestUser();
     const admin = adminClient();
     const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
@@ -261,6 +261,10 @@ test.describe("account deletion", () => {
       await admin.from("activity_logs").insert({ user_id: userId, performed_on: today, activity_key: "cycling", minutes: 20 });
       expect(await rowCount("daily_activity")).toBe(1);
       expect(await rowCount("activity_logs")).toBe(1);
+      // An own food that is in a meal, so the food cannot go before the meal.
+      const { data: food } = await admin.from("foods").insert({ owner_id: userId, name: "Lumpia", kcal_per_100g: 250, protein_g_per_100g: 9, carbs_g_per_100g: 22, fat_g_per_100g: 14 }).select("id").single();
+      const { data: meal } = await admin.from("meals").insert({ user_id: userId, meal_date: today, label: "Meal 1" }).select("id").single();
+      expect((await admin.from("meal_items").insert({ meal_id: meal!.id, food_id: food!.id, grams: 100 })).error).toBeNull();
 
       await page.goto("/login");
       await page.getByLabel("Email").fill(email);
@@ -270,13 +274,15 @@ test.describe("account deletion", () => {
 
       await open(page, "/profile");
       await page.getByRole("button", { name: "Delete my account and data" }).click();
-      await expect(page.getByText("steps, sleep, and other activity", { exact: false })).toBeVisible();
+      await expect(page.getByText("steps, sleep, and other activity", { exact: false })).toContainText("your own foods");
       await page.getByRole("button", { name: "Delete everything" }).click();
       await expect(page).toHaveURL(/\?account=deleted/);
 
       expect((await admin.auth.admin.getUserById(userId)).data.user).toBeNull();
       expect(await rowCount("daily_activity")).toBe(0);
       expect(await rowCount("activity_logs")).toBe(0);
+      expect((await admin.from("foods").select("id").eq("owner_id", userId)).data).toEqual([]);
+      expect((await admin.from("meal_items").select("id").eq("food_id", food!.id)).data).toEqual([]);
     } finally {
       await admin.auth.admin.deleteUser(userId).catch(() => undefined);
     }
@@ -924,6 +930,145 @@ test.describe("signed in", () => {
       expect(await page.evaluate(() => window.localStorage.getItem("rvfit-meal-drafts"))).toBeNull();
     } finally {
       await admin.auth.admin.deleteUser(userId);
+    }
+  });
+
+  test("an own food is added from the search, logged, fixed and deleted, and nobody else can use it", async ({ page }) => {
+    // Its own account, so its foods and today's meals are known, and a second one that tries to use the food.
+    const admin = adminClient();
+    const newUser = async () => {
+      const user = newTestUser();
+      const { data, error } = await admin.auth.admin.createUser({ ...user, email_confirm: true });
+      expect(error).toBeNull();
+      return { ...user, id: data.user!.id };
+    };
+    const [owner, other] = await Promise.all([newUser(), newUser()]);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const ownFoods = async () => (await admin.from("foods").select("id, name, role, diet_tags, kcal_per_100g, fiber_g_per_100g, deleted").eq("owner_id", owner.id).order("name")).data!;
+    try {
+      expect((await admin.from("calorie_targets").insert({
+        user_id: owner.id, guest_draft_id: randomUUID(), source: "manual", target_kcal: 2000, protein_g: 120, carbs_g: 230, fat_g: 67, fiber_g: 28,
+        floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 75 },
+      })).error).toBeNull();
+      await page.context().clearCookies();
+      await open(page, "/login");
+      await page.getByLabel("Email").fill(owner.email);
+      await page.getByLabel("Password", { exact: true }).fill(owner.password);
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      // The search finds nothing, and its last option adds the food. The keyboard reaches it too.
+      await open(page, "/meals/new");
+      const search = page.getByLabel("Add a food");
+      const addOwn = page.getByRole("option", { name: "Add “zzlumpia” as your own food" });
+      await expect(async () => {
+        await search.fill("");
+        await search.fill("zzlumpia");
+        await expect(addOwn).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await expect(page.getByText("No foods match “zzlumpia”.")).toBeVisible();
+      await search.press("ArrowDown");
+      await search.press("Enter");
+      await expect(page.getByLabel("Name")).toHaveValue("Zzlumpia");
+      await expect(page.getByText("cannot check your own foods for allergies")).toHaveCount(1);
+      await expect(page.locator("main .btn-primary")).toHaveCount(1);
+
+      // Blank numbers are asked for, never saved as 0. Fiber may stay blank.
+      await page.getByRole("button", { name: "Save food" }).click();
+      await expect(page.getByText("Enter the calories. Use 0 if there is none.")).toBeVisible();
+      await expect(page.getByLabel("Calories (kcal)")).toBeFocused();
+      await expectNoAxeViolations(page);
+      expect(await ownFoods()).toEqual([]);
+
+      // Numbers for a 50 g piece. Calories that do not fit the rest get a hint, and can still be saved.
+      await page.getByLabel("Name").fill("Lola's Lumpia");
+      await page.getByLabel("Grams these numbers are for").fill("50");
+      await page.getByLabel("Calories (kcal)").fill("500");
+      await page.getByLabel("Protein (g)").fill("4.5");
+      await page.getByLabel("Carbs (g)").fill("11");
+      await page.getByLabel("Fat (g)").fill("7");
+      await expect(page.getByText("usually about 125 kcal")).toBeVisible();
+      await expectNoAxeViolations(page);
+      await page.getByLabel("Calories (kcal)").fill("125");
+      await expect(page.getByText("usually about")).toHaveCount(0);
+      await expect(page.getByText("Per 100 g: 250 kcal")).toBeVisible();
+      await page.getByRole("button", { name: "Save food" }).click();
+
+      // It is in the meal, waiting for its amount, like any food.
+      await expect(page.getByLabel("Amount")).toBeFocused();
+      await page.getByLabel("Amount").fill("200");
+      await page.getByRole("button", { name: "Save meal" }).click();
+      await expect(page.getByText("Meal saved.")).toBeVisible();
+      await expect(page.getByText("Lola's Lumpia", { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Meal 1 · 500 kcal/)).toBeVisible();
+      const [food] = await ownFoods();
+      expect(food).toMatchObject({ name: "Lola's Lumpia", role: "other", diet_tags: [], kcal_per_100g: 250, fiber_g_per_100g: null, deleted: false });
+
+      // Another signed-in user, straight at the API with the food's id.
+      const stranger = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+      expect((await stranger.auth.signInWithPassword(other)).error).toBeNull();
+      expect((await stranger.from("foods").select("id").eq("id", food.id)).data).toEqual([]);
+      const items = [{ food_id: food.id, grams: 100 }];
+      expect((await stranger.rpc("save_meal", { p_meal_id: null, p_meal_date: today, p_label: "Meal 1", p_items: items })).error?.code).toBe("42501");
+      expect((await stranger.rpc("save_meal_plan", { p_meals: [{ meal_date: today, label: "Meal 1", items }] })).error?.code).toBe("42501");
+      expect((await stranger.from("user_avoided_foods").insert({ user_id: other.id, food_id: food.id })).error?.code).toBe("42501");
+      await stranger.from("foods").update({ name: "Taken" }).eq("id", food.id);
+      await stranger.from("foods").delete().eq("id", food.id);
+      expect(await ownFoods()).toEqual([food]);
+
+      // Browse foods lists it first. A fix also corrects the meal that has it.
+      await open(page, "/foods");
+      await expect(page.locator("main li h2").first()).toHaveText("Lola's Lumpia");
+      await page.getByRole("link", { name: "Edit Lola's Lumpia" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Edit food" })).toBeVisible();
+      await expectNoAxeViolations(page);
+      await expect(async () => {
+        await page.getByLabel("Calories (kcal)").fill("");
+        await page.getByLabel("Calories (kcal)").fill("240");
+        await page.getByRole("button", { name: "Save food" }).click({ timeout: 1000 });
+        await expect(page.getByText("Food saved.")).toBeVisible({ timeout: 3000 });
+      }).toPass();
+      await open(page, "/meals");
+      await expect(page.getByText(/^Meal 1 · 480 kcal/)).toBeVisible();
+
+      // Deleted, it is offered nowhere, but the meal keeps its name and numbers, also when the meal is saved again.
+      await open(page, `/foods/${food.id}`);
+      await expect(async () => {
+        await page.getByRole("button", { name: "Delete", exact: true }).click({ timeout: 1000 });
+        await expect(page.getByText("Delete this food?")).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await page.getByRole("button", { name: "Yes", exact: true }).click();
+      await expect(page.getByText("Food deleted.")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Edit Lola's Lumpia" })).toHaveCount(0);
+      expect(await ownFoods()).toMatchObject([{ id: food.id, deleted: true }]);
+      await page.goto(`/foods/${food.id}`);
+      await expect(page.getByRole("heading", { name: "We could not find that page" })).toBeVisible();
+      await open(page, "/meals/new");
+      await expect(page.getByRole("button", { name: /^Add Lola's Lumpia/ })).toHaveCount(0);
+      await open(page, "/meals");
+      await expect(page.getByText(/^Meal 1 · 480 kcal/)).toBeVisible();
+      await page.getByRole("link", { name: "Edit Meal 1" }).click();
+      await expect(page.getByRole("listitem", { name: "Lola's Lumpia" })).toBeVisible();
+      await expect(page.getByLabel("Amount")).toHaveValue("200");
+      await expect(async () => {
+        await page.getByRole("button", { name: "Save meal" }).click({ timeout: 1000 });
+        await expect(page.getByText("Meal saved.")).toBeVisible({ timeout: 3000 });
+      }).toPass();
+      await expect(page.getByText("Lola's Lumpia", { exact: true })).toBeVisible();
+
+      // A food that no meal has is really removed.
+      expect((await admin.from("foods").insert({ owner_id: owner.id, name: "Unused", kcal_per_100g: 1, protein_g_per_100g: 0, carbs_g_per_100g: 0, fat_g_per_100g: 0 })).error).toBeNull();
+      const unused = (await ownFoods()).find((row) => row.name === "Unused")!;
+      await open(page, `/foods/${unused.id}`);
+      await expect(async () => {
+        await page.getByRole("button", { name: "Delete", exact: true }).click({ timeout: 1000 });
+        await expect(page.getByText("Delete this food?")).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await page.getByRole("button", { name: "Yes", exact: true }).click();
+      await expect(page.getByText("Food deleted.")).toBeVisible();
+      expect((await ownFoods()).map((row) => row.name)).toEqual(["Lola's Lumpia"]);
+    } finally {
+      for (const user of [owner, other]) await admin.auth.admin.deleteUser(user.id);
     }
   });
 

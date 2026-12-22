@@ -13,17 +13,19 @@ const foodsKey = (meal: DayMeal) => [...new Set(meal.items.map((item) => item.fo
 /**
  * "Log again" on Today: meals eaten on several of the last days and not saved for today yet, the most usual first.
  * Meals with the same foods are the same meal, whatever the amounts. A meal with a food the user now avoids or is
- * allergic to is never offered. meals may include today and must be sorted by date, oldest first.
+ * allergic to is never offered. An own food has no allergy tags, so once the user has saved an allergy a meal with one is
+ * not offered either: nobody can say it is safe. meals may include today and must be sorted by date, oldest first.
  */
 export function usualMeals(meals: readonly DayMeal[], today: string, exclusions: Exclusions): UsualMeal[] {
   const todays = meals.filter((meal) => meal.meal_date === today);
   const onToday = new Set(todays.map(foodsKey));
 
+  const unsure = exclusions.allergyTags.length > 0;
   const usual = new Map<string, { days: Set<string>; latest: DayMeal }>();
   for (const meal of meals) {
     const key = foodsKey(meal);
     if (!meal.eaten || key === "" || meal.meal_date >= today || onToday.has(key)) continue;
-    if (meal.items.some((item) => isExcluded({ id: item.food_id, diet_tags: item.diet_tags }, exclusions))) continue;
+    if (meal.items.some((item) => (item.own && unsure) || isExcluded({ id: item.food_id, diet_tags: item.diet_tags }, exclusions))) continue;
     const days = usual.get(key)?.days ?? new Set<string>();
     usual.set(key, { days: days.add(meal.meal_date), latest: meal });
   }

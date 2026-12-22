@@ -2,8 +2,8 @@
 
 Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/handoffs/redesign.md; each job has its own docs/handoffs/RD-<n>.md.
 
-- Done: RD-1, RD-2, RD-3, RD-4, RD-5 (see git log).
-- Next: RD-6.
+- Done: RD-1, RD-2, RD-3, RD-4, RD-5, RD-6 (see git log).
+- Next: RD-7, the last one.
 - Blocked: nothing.
 
 ## Rules for each job session
@@ -28,7 +28,9 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - Phone app pictures: `SCREENS_APP=1 node scripts/screens.mjs <folder> [today,food]` with the preview on 8081 running.
 - When copying the repo for a build, exclude the root `data` folder by its full path. `/XD data` also drops `node_modules/caniuse-lite/data`, and the build fails.
 - Phone preview: launch config `mobile` (port 8081) at 390 px. Start it when no tests run; the first load takes over a minute.
-- Meals (RD-3): a meal is named after its foods with `mealName` (src/lib/meal-name.ts). It lowercases names after the first, except Greek and Brussels, so RD-6 must keep the capitals of a user's own foods. `usualMeals` (src/lib/usual-meals.ts) picks "Log again" on Today and must never offer a food the user avoids or is allergic to; own foods have no tags, so RD-6 must decide about them there.
+- Meals (RD-3): a meal is named after its foods with `mealName` (src/lib/meal-name.ts). It lowercases names after the first, except Greek and Brussels and the user's own foods. `usualMeals` (src/lib/usual-meals.ts) picks "Log again" on Today and must never offer a food the user avoids or is allergic to; a meal with an own food is offered only while no allergy is saved.
+- Own foods (RD-6): rows of `public.foods` with `owner_id`; rules in docs/PHASE2.md, "Own foods". Every read that lists foods needs `.eq("deleted", false)`, or must keep hidden foods for the meals that have them (`loadMealContext` returns them with `deleted`). A list of the catalog only needs `.is("owner_id", null)`. Saves are in `src/lib/own-foods-service.ts`, form rules in `src/lib/own-food.ts`.
+- New phone screens: after adding a route file, run `npx expo customize tsconfig.json` in `mobile` to refresh the route types (it leaves tsconfig.json as it is), or `tsc` says the route does not exist. A phone preview that is running can write the old types back when a file changes, so run it right before `tsc`.
 - Fiber (RD-3): totals keep the known sum and `fiber_incomplete`; show them only with `describeFiber`. Four foods have no value: Coconut milk (canned), Pancakes (plain), Tempeh, Vinegar (balsamic).
 - Today must stay under 1,266 px at 390 x 844 (tested). RD-7 adds the week strip in the title row, where "This week" is now.
 - Workout log (RD-4): `src/lib/workouts/log-sets.ts` holds the tick, hint and Use last time rules for web and phone. Hints are placeholders only. Ticks live in the draft and are never saved. `bestSetText` (src/lib/workouts/strength.ts) puts a workout's best set in words. Delete is on `/workouts/log/[id]` and opens `/workouts?saved=deleted`.
@@ -37,7 +39,7 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - `scripts/screens.mjs` has a third user who just finished setup: `ready-phone`, `ready-desk`, `progress-empty`; also `progress-open`, `progress-phone-light`, `progress-tablet`, `week-light` (app: `ready`, `progress-open`, `progress-light`, `progress-empty`, `week-light`).
 - `scripts/screens.mjs` also takes `log-hints`, `log-edit`, `train-light`, `log-light` (web: also `train-phone-light`, `log-phone-light`). In the phone app's browser preview `accessibilityState` does not become `aria-checked`, so check ticks by eye there.
 - Keep error text outside the `<label>`.
-- Hosted databases still need: the food seed, and migrations `20261222010000_ux11_optional_training_answers.sql` and `20261222030000_rd3_fiber_values.sql`, before the new code goes live (`docs/RUNBOOK.md`).
+- Hosted databases still need: the food seed, and migrations `20261222010000_ux11_optional_training_answers.sql`, `20261222030000_rd3_fiber_values.sql` and `20261222040000_rd6_own_foods.sql`, before the new code goes live (`docs/RUNBOOK.md`).
 
 ## Earlier run: UX-11 to UX-15
 

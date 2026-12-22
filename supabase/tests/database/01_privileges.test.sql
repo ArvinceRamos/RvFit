@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(43);
 
 -- A new table or function must be added to these tests on purpose.
 select is(
@@ -41,8 +41,9 @@ select table_privs_are('public', 'profiles', 'authenticated', array['SELECT', 'I
 select table_privs_are('public', 'calorie_targets', 'authenticated', array['SELECT', 'INSERT'],
   'calorie_targets is append-only for authenticated');
 select table_privs_are('public', 'body_logs', 'authenticated', array['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
-select table_privs_are('public', 'foods', 'authenticated', array['SELECT'],
-  'the food catalog is read-only for authenticated');
+-- Own foods (RD-6) are added and changed through column grants, listed in 09_own_foods. Row-level security keeps the catalog read-only.
+select table_privs_are('public', 'foods', 'authenticated', array['SELECT', 'DELETE'],
+  'authenticated has no table-wide insert or update on foods');
 select table_privs_are('public', 'food_measures', 'authenticated', array['SELECT'],
   'food measures are read-only for authenticated');
 select table_privs_are('public', 'user_preferences', 'authenticated', array['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
@@ -113,9 +114,9 @@ select is(
   (select array_agg(c.conrelid::regclass::text order by c.conrelid::regclass::text) from pg_constraint c
     where c.contype = 'f' and c.confrelid = 'auth.users'::regclass
       and c.connamespace = 'public'::regnamespace and c.confdeltype = 'c'),
-  array['activity_logs', 'body_logs', 'calorie_targets', 'daily_activity', 'meals', 'profiles', 'user_avoided_foods',
+  array['activity_logs', 'body_logs', 'calorie_targets', 'daily_activity', 'foods', 'meals', 'profiles', 'user_avoided_foods',
     'user_exercise_swaps', 'user_preferences', 'workout_logs'],
-  'every table with a user_id cascades when the user is deleted'
+  'every table that belongs to a user cascades when the user is deleted'
 );
 
 select is(
@@ -132,7 +133,10 @@ select throws_ok($$insert into public.foods (fdc_id, source_type, name, role, pr
     kcal_per_100g, protein_g_per_100g, carbs_g_per_100g, fat_g_per_100g)
   values (990000099, 'foundation', 'Fake', 'other', 'raw', 1, 1, 1, 1)$$,
   '42501', null, 'authenticated cannot add foods');
-select throws_ok($$update public.foods set name = 'Changed'$$, '42501', null, 'authenticated cannot change foods');
+select results_eq($$with changed as (update public.foods set name = 'Changed' returning 1) select count(*)::int from changed$$,
+  array[0], 'authenticated cannot change catalog foods');
+select results_eq($$with removed as (delete from public.foods returning 1) select count(*)::int from removed$$,
+  array[0], 'authenticated cannot delete catalog foods');
 select throws_ok($$delete from public.food_measures$$, '42501', null, 'authenticated cannot delete food measures');
 select throws_ok($$truncate public.body_logs$$, '42501', null, 'authenticated cannot truncate body logs');
 reset role;

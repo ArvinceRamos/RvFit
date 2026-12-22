@@ -78,6 +78,8 @@ One slim row: logo on the left, nav items, Log out on the right. Active item has
 
 **RD-5 (docs/REDESIGN.md, 2026-12-22):** Progress is the answer, the weight chart and the weigh-in form (its button is the only `.btn-primary`), then the check-in, one Your weight card with History folded in it, and the 7 days of calories. Training and Activity are closed `<details>`: the row is a `.card` and the cards sit under it, never inside it. A list with nothing in it is left out. Chart words are normal 12 px text over a plot that stretches (`vector-effect="non-scaling-stroke"`), and the latest value sits right of the last point. Bars: now is `--accent`, earlier is `--accent-text` at 60%, empty is a 2 px `--track` line, the target is a dashed `--ink` line, and numbers go under the bars. Week is one card of seven rows (`divide-y`), today with `--selected`. This replaces the UI-7 Fit Green weight tile.
 
+**RD-6 (docs/REDESIGN.md, 2026-12-22):** The own-food form is one `.card`, at most `max-w-xl`: name, grams, then the numbers two by two. In Add food it takes the place of the meal, which keeps its state. A food's second line comes from `foodKind` ("Protein · Cooked", or "Your food"). In a search list, an action such as "Add “lumpia” as your own food" is the last option, with a plus.
+
 ## Layout per page
 
 All pages: one column on phones. Keep every existing form, field, action and safety wording. Move things, do not remove them.

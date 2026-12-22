@@ -12,7 +12,7 @@ export default function PrivacyPage() {
         <h2>What we collect</h2>
         <ul>
           <li>Your email address and, if you use Google sign-in, your name and profile picture from Google.</li>
-          <li>The details you enter: age, sex, height, weight, activity level, goal, food preferences, meals, workouts, steps, sleep, other activity and weigh-ins.</li>
+          <li>The details you enter: age, sex, height, weight, activity level, goal, food preferences, foods you add yourself, meals, workouts, steps, sleep, other activity and weigh-ins.</li>
           <li>Your confirmation that you are 18 or older.</li>
         </ul>
       </section>
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
       </section>
       <section>
         <h2>How long we keep it</h2>
-        <p>We keep your data while your account exists. Past calorie targets are kept as a history and are not changed after they are saved. Our providers may keep backups for a limited time, so deleted data can stay in a backup until that backup expires.</p>
+        <p>We keep your data while your account exists. Past calorie targets are kept as a history and are not changed after they are saved. If you delete a food you added while a saved meal has it, we hide it and keep it for that meal until you delete your account. Our providers may keep backups for a limited time, so deleted data can stay in a backup until that backup expires.</p>
       </section>
       <section>
         <h2>Deleting your data</h2>

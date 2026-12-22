@@ -21,7 +21,7 @@ export function testClient() {
   function query(table: string) {
     let reply: Reply | undefined;
     const chain: Record<string, unknown> = {};
-    const methods = ["select", "insert", "update", "upsert", "delete", "eq", "neq", "in", "gte", "lte", "lt", "not", "order", "limit", "maybeSingle"];
+    const methods = ["select", "insert", "update", "upsert", "delete", "eq", "neq", "in", "gte", "lte", "lt", "not", "ilike", "order", "limit", "maybeSingle"];
     for (const method of methods) {
       chain[method] = (...args: unknown[]) => {
         calls.push({ table, method, args });

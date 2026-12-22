@@ -11,7 +11,7 @@ export const config = {
   // Keep this list in step with the pages that call requireUser or use SetupFrame (checked in src/proxy.test.ts).
   matcher: [
     "/dashboard",
-    "/foods",
+    "/foods/:path*",
     "/meals/:path*",
     "/profile/:path*",
     "/progress",

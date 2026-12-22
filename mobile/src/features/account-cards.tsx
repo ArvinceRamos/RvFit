@@ -132,7 +132,7 @@ export function DeleteAccountSection() {
         <Txt variant="section">Delete my account and data</Txt>
         <View accessibilityRole="alert" style={{ borderRadius: 12, backgroundColor: colors.dangerBg, padding: 16, gap: 12 }}>
           <Txt tone="danger" weight="semibold">Delete everything?</Txt>
-          <Txt>This deletes your account and all your saved data: profile, calorie targets, weigh-ins, preferences, meals, workouts, steps, sleep, and other activity. It cannot be undone.</Txt>
+          <Txt>This deletes your account and all your saved data: profile, calorie targets, weigh-ins, preferences, your own foods, meals, workouts, steps, sleep, and other activity. It cannot be undone.</Txt>
           {error ? <Txt tone="danger" weight="semibold">{error}</Txt> : null}
           <Row gap={12} wrap>
             <Button loading={deleting} loadingText="Deleting…" onPress={confirmDelete} variant="danger">Delete everything</Button>

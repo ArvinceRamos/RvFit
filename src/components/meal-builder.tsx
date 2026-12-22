@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { loadDayTotalsAction, saveMealAction } from "@/app/meals/actions";
 import type { DayTotalsResult } from "@/lib/meal-days-data";
 import { FoodAutocomplete } from "@/components/food-autocomplete";
+import { OwnFoodForm } from "@/components/own-food-form";
 import { SuggestionsPanel, type SuggestionsView } from "@/components/suggestions-panel";
-import { stateLabels } from "@/lib/food-catalog";
+import { foodState } from "@/lib/food-catalog";
 import { addTotals, describeItemNutrition, isCalendarDate, itemNutrition, mealFormEaten, mealTotals } from "@/lib/meal";
 import type { SuggestionContext } from "@/lib/meal-context";
 import type { BuilderFood } from "@/lib/meal-foods";
@@ -71,7 +72,7 @@ function ItemCard({ item, focus, onChange, onRemove }: {
   return (
     <li aria-label={item.food.name} className="card scroll-mb-32" ref={card} tabIndex={-1}>
       <div className="flex items-start justify-between gap-3">
-        <p className="font-semibold">{item.food.name} <span className="side-note">({stateLabels[item.food.preparation_state]})</span></p>
+        <p className="font-semibold">{item.food.name} <span className="side-note">({foodState(item.food)})</span></p>
         <button aria-label={`Remove ${item.food.name}`} className="btn-icon btn-icon-danger -my-2 -mr-2" onClick={onRemove} title="Remove" type="button"><Icon className="size-5" name="close" /></button>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
@@ -118,10 +119,16 @@ export function MealBuilder(props: MealBuilderProps) {
   return <MealForm key={inBrowser ? "browser" : "server"} {...props} inBrowser={inBrowser} />;
 }
 
-function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext, inBrowser }: MealBuilderProps & { inBrowser: boolean }) {
+function MealForm({ foods: loadedFoods, initial, recentFoodIds, lastGrams, suggestionContext, inBrowser }: MealBuilderProps & { inBrowser: boolean }) {
   const router = useRouter();
   const today = localToday();
-  const foodsById = new Map(foods.map((food) => [food.id, food]));
+  // Own foods added while this form is open, until the page's own list has them too.
+  const [addedFoods, setAddedFoods] = useState<BuilderFood[]>([]);
+  // The search text while the "add your own food" form is open, otherwise null.
+  const [ownFoodText, setOwnFoodText] = useState<string | null>(null);
+  const foodsById = new Map([...addedFoods, ...loadedFoods].map((food) => [food.id, food]));
+  // A deleted own food stays in the meals that have it, but is not offered again.
+  const foods = [...foodsById.values()].filter((food) => !food.deleted);
   const draftKey = mealDraftKey(initial.mealId);
   // What the form shows with no draft: the saved meal when editing, otherwise an empty one.
   const [baseline] = useState<MealDraft>(() => mealBaseline(initial, today, foodsById));
@@ -171,7 +178,7 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
   const inMeal = new Set(items.map((item) => item.food.id));
   const recentFoods = recentFoodIds.flatMap((id) => {
     const food = foodsById.get(id);
-    return food && !inMeal.has(id) ? [food] : [];
+    return food && !food.deleted && !inMeal.has(id) ? [food] : [];
   });
 
   // Saved meals on the chosen date (not counting this one), fetched again when the date changes.
@@ -267,6 +274,25 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
     router.push(`/meals?${query}`);
   }
 
+  // In place of the meal, which keeps its state and comes back with the food in it.
+  if (ownFoodText !== null) {
+    return (
+      <section className="mt-6 grid gap-4">
+        <h2 className="section-title">Add your own food</h2>
+        <OwnFoodForm
+          food={null}
+          onCancel={() => setOwnFoodText(null)}
+          onSaved={(food) => {
+            setAddedFoods((current) => [...current, food]);
+            addFood(food);
+            setOwnFoodText(null);
+          }}
+          searchText={ownFoodText}
+        />
+      </section>
+    );
+  }
+
   return (
     <form className="mt-6 grid gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6" onSubmit={submit}>
       <div className="grid min-w-0 gap-6 lg:col-start-1 lg:row-start-1">
@@ -326,17 +352,21 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
         </section>
 
         <section className="grid gap-4">
-          <FoodAutocomplete
-            foods={foods}
-            label="Add a food"
-            onSelect={(food) => {
-              const found = foodsById.get(food.id);
-              if (found) addFood(found);
-            }}
-            onValueChange={setSearch}
-            placeholder="Start typing a food name"
-            value={search}
-          />
+          <div>
+            <FoodAutocomplete
+              foods={foods}
+              label="Add a food"
+              onAddOwn={() => setOwnFoodText(search)}
+              onSelect={(food) => {
+                const found = foodsById.get(food.id);
+                if (found) addFood(found);
+              }}
+              onValueChange={setSearch}
+              placeholder="Start typing a food name"
+              value={search}
+            />
+            <button className="btn-ghost btn-sm -ml-3 mt-1" onClick={() => setOwnFoodText(search)} type="button">Not in the list? Add your own food</button>
+          </div>
           {recentFoods.length > 0 && (
             <div>
               <h2 className="font-semibold">Recent foods</h2>

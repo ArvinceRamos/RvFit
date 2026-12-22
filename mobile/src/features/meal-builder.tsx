@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, type TextInput } from "react-native";
-import { formatMeasures, stateLabels } from "@/lib/food-catalog";
+import { foodState, formatMeasures, stateLabels } from "@/lib/food-catalog";
 import { addTotals, describeItemNutrition, describeNutrition, isCalendarDate, itemNutrition, mealFormEaten, mealTotals } from "@/lib/meal";
 import type { SuggestionContext } from "@/lib/meal-context";
 import type { BuilderFood } from "@/lib/meal-foods";
@@ -36,6 +36,7 @@ import { Alert, Button, Card, Checkbox, Chip, Field, IconButton, Row, Stack, Tex
 import { clockNow } from "~/lib/clock";
 import { refreshAll } from "~/lib/query";
 import { fetchDayTotals, saveMeal } from "~/services/meals";
+import { OwnFoodForm } from "./own-food-form";
 import { useTheme } from "~/theme/theme";
 import { radius } from "~/theme/tokens";
 
@@ -70,7 +71,7 @@ function ItemCard({ item, focus, onChange, onRemove }: { item: MealFormItem; foc
     <Card style={{ gap: 12 }}>
       <Row align="flex-start" style={{ justifyContent: "space-between" }}>
         <Txt style={{ flex: 1 }} weight="semibold">
-          {item.food.name} <Txt tone="muted" variant="small">({stateLabels[item.food.preparation_state]})</Txt>
+          {item.food.name} <Txt tone="muted" variant="small">({foodState(item.food)})</Txt>
         </Txt>
         <IconButton icon="close" label={`Remove ${item.food.name}`} onPress={onRemove} style={{ marginRight: -12, marginVertical: -8 }} />
       </Row>
@@ -121,9 +122,15 @@ const roleHeadings: Record<SuggestionRole, { title: string; macro: string }> = {
   fat: { title: "Fat foods", macro: "fat" },
 };
 
-export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggestionContext }: { foods: BuilderFood[]; initial: MealBuilderInitial; recentFoodIds: string[]; lastGrams: Record<string, number>; suggestionContext: SuggestionContext }) {
+export function MealBuilder({ foods: loadedFoods, initial, recentFoodIds, lastGrams, suggestionContext }: { foods: BuilderFood[]; initial: MealBuilderInitial; recentFoodIds: string[]; lastGrams: Record<string, number>; suggestionContext: SuggestionContext }) {
   const today = clockNow().today;
-  const foodsById = new Map(foods.map((food) => [food.id, food]));
+  // Own foods added while this form is open, until the screen's own list has them too.
+  const [addedFoods, setAddedFoods] = useState<BuilderFood[]>([]);
+  // The search text while the "add your own food" form is open, otherwise null.
+  const [ownFoodText, setOwnFoodText] = useState<string | null>(null);
+  const foodsById = new Map([...addedFoods, ...loadedFoods].map((food) => [food.id, food]));
+  // A deleted own food stays in the meals that have it, but is not offered again.
+  const foods = [...foodsById.values()].filter((food) => !food.deleted);
   const draftKey = mealDraftKey(initial.mealId);
   const [baseline] = useState<MealDraft>(() => mealBaseline(initial, today, foodsById));
   const [restored, setRestored] = useState(() => readDraft(draftKey, foodsById));
@@ -171,7 +178,7 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
   const inMeal = new Set(items.map((item) => item.food.id));
   const recentFoods = recentFoodIds.flatMap((id) => {
     const food = foodsById.get(id);
-    return food && !inMeal.has(id) ? [food] : [];
+    return food && !food.deleted && !inMeal.has(id) ? [food] : [];
   });
 
   const validDate = isCalendarDate(date);
@@ -230,6 +237,23 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
     void refreshAll();
     const view = savedMealView(date, today);
     router.dismissTo({ pathname: "/food", params: { saved: result.warning ? "meal-unticked" : view === "today" ? "meal" : `meal-${view}` } });
+  }
+
+  // In place of the meal, which keeps its state and comes back with the food in it.
+  if (ownFoodText !== null) {
+    return (
+      <OwnFoodForm
+        food={null}
+        onCancel={() => setOwnFoodText(null)}
+        onSaved={(food) => {
+          setAddedFoods((current) => [...current, food]);
+          addFood(food);
+          setOwnFoodText(null);
+        }}
+        searchText={ownFoodText}
+        title="Add your own food"
+      />
+    );
   }
 
   let remainingView: React.ReactNode;
@@ -347,7 +371,7 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
         ) : null}
       </Card>
 
-      <FoodPicker foods={foods} label="Add a food" onSelect={addFood} onValueChange={setSearch} placeholder="Start typing a food name" value={search} />
+      <FoodPicker foods={foods} label="Add a food" onAddOwn={() => setOwnFoodText(search)} onSelect={addFood} onValueChange={setSearch} placeholder="Start typing a food name" value={search} />
 
       {recentFoods.length > 0 ? (
         <Stack gap={8}>

@@ -49,7 +49,7 @@ export async function loadMealDays(supabase: ServerClient, dayView: MealDayView,
   const [{ data, error }, yesterday] = await Promise.all([
     supabase
       .from("meals")
-      .select(`id, label, meal_date, from_plan, eaten, created_at, meal_items(food_id, grams, foods(name, ${nutritionColumns}))`)
+      .select(`id, label, meal_date, from_plan, eaten, created_at, meal_items(food_id, grams, foods(name, owner_id, ${nutritionColumns}))`)
       .gte("meal_date", range.from)
       .lte("meal_date", range.to)
       .order("meal_date")
@@ -62,7 +62,7 @@ export async function loadMealDays(supabase: ServerClient, dayView: MealDayView,
   if (error || !data) return { ok: false };
 
   const meals = data.map((meal) => {
-    const items = meal.meal_items as unknown as { grams: number | string; foods: NutritionRow & { name: string } }[];
+    const items = meal.meal_items as unknown as { grams: number | string; foods: NutritionRow & { name: string; owner_id: string | null } }[];
     return {
       id: meal.id as string,
       label: meal.label as string,
@@ -70,7 +70,7 @@ export async function loadMealDays(supabase: ServerClient, dayView: MealDayView,
       from_plan: meal.from_plan as boolean,
       eaten: meal.eaten as boolean,
       totals: itemRowsTotals(items),
-      items: items.map((item) => ({ name: item.foods.name, grams: Number(item.grams) })),
+      items: items.map((item) => ({ name: item.foods.name, grams: Number(item.grams), ...(item.foods.owner_id ? { own: true } : {}) })),
     };
   });
   // If yesterday cannot be read, the page just leaves out "Copy yesterday". In the Today view, data is today's meals.
