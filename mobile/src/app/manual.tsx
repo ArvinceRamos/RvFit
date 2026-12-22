@@ -49,7 +49,7 @@ export default function Manual() {
   }
 
   return (
-    <Screen footer={<Stack gap={10}><FormError message={error} /><Button full onPress={submit}>See my target</Button></Stack>}>
+    <Screen footer={<Stack gap={12}><FormError message={error} /><Button full onPress={submit}>See my target</Button></Stack>}>
       <Txt tone="muted">We will use your current weight to set starting macros. Sex is not needed for this path.</Txt>
       <NumberField decimal={false} error={errors.targetKcal} label="Calorie target (kcal)" onChangeText={setTargetKcal} value={targetKcal} />
       <UnitsPicker onChange={setUnits} value={units} />

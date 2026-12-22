@@ -52,7 +52,7 @@ export function FoodAutocomplete({ foods, value, onValueChange, onSelect, label,
 
   return (
     <div className="relative grid gap-1">
-      <label className="text-sm font-semibold" htmlFor={inputId}>{label}</label>
+      <label className="font-semibold" htmlFor={inputId}>{label}</label>
       <input
         aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
         aria-autocomplete="list"
@@ -79,11 +79,11 @@ export function FoodAutocomplete({ foods, value, onValueChange, onSelect, label,
       />
       {showList && (
         <ul className="surface-float absolute left-0 right-0 top-full z-10 mt-1 max-h-72 overflow-auto rounded-xl" id={listId} role="listbox">
-          {nearest.length > 0 && <li className="px-3 py-2 text-xs text-muted" role="presentation">Closest foods</li>}
+          {nearest.length > 0 && <li className="px-3 py-2 side-note" role="presentation">Closest foods</li>}
           {suggestions.map((food, index) => (
             <li
               aria-selected={index === active}
-              className={`cursor-pointer px-3 py-2 text-sm font-normal ${index === active ? "bg-selected" : "hover:bg-line"}`}
+              className={`cursor-pointer px-3 py-2 font-normal ${index === active ? "bg-selected" : "hover:bg-line"}`}
               id={`${listId}-${index}`}
               key={food.id}
               // mousedown runs before the input loses focus, so the list is still there to click.
@@ -94,13 +94,13 @@ export function FoodAutocomplete({ foods, value, onValueChange, onSelect, label,
               role="option"
             >
               <span className="block font-semibold">{food.name}</span>
-              <span className="block text-xs text-muted">{roleLabels[food.role]} · {stateLabels[food.preparation_state]}</span>
+              <span className="block side-note">{roleLabels[food.role]} · {stateLabels[food.preparation_state]}</span>
             </li>
           ))}
         </ul>
       )}
       {showEmpty && (
-        <p className="surface-float absolute left-0 right-0 top-full z-10 mt-1 rounded-xl px-3 py-2 text-sm text-muted" role="status">
+        <p className="surface-float absolute left-0 right-0 top-full z-10 mt-1 rounded-xl px-3 py-2 text-muted" role="status">
           No foods match &ldquo;{value.trim()}&rdquo;. Try a shorter word, or add its main ingredients.
         </p>
       )}

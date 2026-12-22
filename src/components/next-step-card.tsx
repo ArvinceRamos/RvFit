@@ -41,7 +41,7 @@ export function NextStepCard({ setup, checkIn, className = "" }: { setup: SetupF
         {next.kind === "setup" ? (
           <>
             <p className="mt-3 font-semibold">{next.step.title}</p>
-            <p className="mt-1 text-sm text-muted">{next.step.detail}</p>
+            <p className="mt-1 text-muted">{next.step.detail}</p>
           </>
         ) : (
           <p className="mt-3">{next.message}</p>
@@ -52,7 +52,7 @@ export function NextStepCard({ setup, checkIn, className = "" }: { setup: SetupF
             <button className="btn-secondary" disabled={saving} onClick={() => accept(next.suggestedKcal)} type="button">{saving ? "Saving…" : "Yes"}</button>
           )}
           <button className="btn-ghost" disabled={saving} onClick={() => notNow(next.key)} type="button">Not now</button>
-          {next.kind !== "setup" && <Link className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline" href="/progress#check-in">See why</Link>}
+          {next.kind !== "setup" && <Link className="btn-ghost" href="/progress#check-in">See why</Link>}
         </div>
         {error && <p className="alert-danger mt-3" role="alert">{error}</p>}
       </>

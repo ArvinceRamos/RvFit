@@ -87,7 +87,7 @@ export default function Calculate() {
   }
 
   return (
-    <Screen footer={<Stack gap={10}><FormError message={error ?? (Object.keys(errors).length > 0 ? "Fill in the marked fields." : undefined)} /><Button full onPress={submit}>See my estimate</Button></Stack>} scrollRef={scrollRef}>
+    <Screen footer={<Stack gap={12}><FormError message={error ?? (Object.keys(errors).length > 0 ? "Fill in the marked fields." : undefined)} /><Button full onPress={submit}>See my estimate</Button></Stack>} scrollRef={scrollRef}>
       <Txt tone="muted">Use your current details for a starting estimate.</Txt>
       <View onLayout={place("age")}><NumberField decimal={false} error={errors.age} label="Age" onChangeText={setAge} returnKeyType="done" value={age} /></View>
       <UnitsPicker onChange={setUnits} value={units} />

@@ -27,7 +27,7 @@ export default function Start() {
           <Checkbox checked={confirmed} label="I am 18 or older" onChange={setAdultConfirmed} />
           <Button disabled={!confirmed} full onPress={() => router.push("/calculate")}>Calculate my estimate</Button>
           <Button disabled={!confirmed} full onPress={() => router.push("/manual")} variant="secondary">Enter my own target</Button>
-          {!confirmed ? <Txt tone="muted" variant="small">Confirm your age to continue.</Txt> : null}
+          {!confirmed ? <Txt tone="muted">Confirm your age to continue.</Txt> : null}
         </Stack>
       </Card>
       <LegalFooter />

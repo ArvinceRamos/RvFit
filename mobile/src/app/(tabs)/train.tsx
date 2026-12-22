@@ -10,7 +10,7 @@ import { applySwaps, resolveTemplate, resolveTemplateByKey, swapOptions } from "
 import { weekStart } from "@/lib/week";
 import { Icon } from "~/components/icon";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
-import { Alert, Button, Card, Row, Stack, TextLink, Txt } from "~/components/ui";
+import { Alert, Badge, Button, Card, IconButton, Row, Stack, TextLink, Txt } from "~/components/ui";
 import { confirmAction, useAction } from "~/lib/actions";
 import { clockNow } from "~/lib/clock";
 import { keys } from "~/lib/query";
@@ -63,10 +63,13 @@ export default function Train() {
 
   return (
     <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} topInset>
-      <Txt variant="title">Train</Txt>
+      <Row style={{ justifyContent: "space-between" }}>
+        <Txt variant="title">Train</Txt>
+        {template ? <Button onPress={() => router.push("/training-plan")} variant="secondary">Change plan</Button> : null}
+      </Row>
       {saved === "new" || saved === "updated" ? (
         <Alert tone="success">
-          <Txt variant="small">{saved === "updated" ? "Workout updated." : "Workout saved. Nice work."} <TextLink onPress={() => router.navigate("/progress")}>See your progress</TextLink></Txt>
+          <Txt>{saved === "updated" ? "Workout updated." : "Workout saved. Nice work."} <TextLink onPress={() => router.navigate("/progress")}>See your progress</TextLink></Txt>
         </Alert>
       ) : null}
 
@@ -75,15 +78,14 @@ export default function Train() {
       ) : !template ? (
         <Card>
           <Stack gap={12}>
-            <Txt tone="muted" variant="small">Save your experience, equipment, and training days to see your workout plan.</Txt>
+            <Txt tone="muted">Save your experience, equipment, and training days to see your workout plan.</Txt>
             <Button onPress={() => router.push("/training-plan")}>Set up training plan</Button>
           </Stack>
         </Card>
       ) : (
         <>
           <Txt tone="muted" variant="small">
-            {planSummary(template.level, template.days.length, template.equipment)} · {nextUp ? `${nextUp.done} of ${nextUp.planned} done this week · ` : ""}
-            <TextLink onPress={() => router.push("/training-plan")}>Change plan</TextLink>
+            {planSummary(template.level, template.days.length, template.equipment)}{nextUp ? ` · ${nextUp.done} of ${nextUp.planned} done this week` : ""}
           </Txt>
           {scheduleSummary(template.days) ? <Txt tone="muted" variant="small">{scheduleSummary(template.days)}</Txt> : null}
           {nextUp?.status === "done" ? <Txt weight="semibold">All {nextUp.planned} workouts are done this week.</Txt> : null}
@@ -107,7 +109,7 @@ export default function Train() {
         {recent === null ? (
           <Alert tone="danger">Your recent workouts could not be loaded. Please try again.</Alert>
         ) : recent.length === 0 ? (
-          <Txt tone="muted" variant="small">No workouts logged yet.</Txt>
+          <Txt tone="muted">No workouts logged yet.</Txt>
         ) : (
           recent.map((log) => <RecentWorkout key={log.id} log={log} />)
         )}
@@ -127,16 +129,14 @@ function DayPlan({ day, weekday, template, isNext, isOpen, restDay, defaultExerc
   const title = <Txt variant="section">{weekday ? <Txt tone="muted" variant="small">{weekday} </Txt> : null}{day.name}</Txt>;
   return (
     <Card compact={!isOpen}>
-      <Stack gap={14}>
+      <Stack gap={16}>
         {isOpen ? (
           <>
-            {restDay ? <Txt tone="muted" variant="small">Today is a rest day. This one is for {restDay}.</Txt> : null}
+            {restDay ? <Txt tone="muted">Today is a rest day. This one is for {restDay}.</Txt> : null}
             <Row gap={8}>
               {title}
               {isNext ? (
-                <View style={{ borderRadius: 999, backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 2 }}>
-                  <Txt tone="onAccent" variant="xs" weight="bold">Next up</Txt>
-                </View>
+                <Badge>Next up</Badge>
               ) : null}
             </Row>
             <Button full onPress={log} variant={restDay ? "secondary" : "primary"}>{restDay ? "Train today instead" : "Log this workout"}</Button>
@@ -152,9 +152,9 @@ function DayPlan({ day, weekday, template, isNext, isOpen, restDay, defaultExerc
         {(isOpen || unfolded) && day.slots.map((slot) => {
           const defaultKey = defaultExerciseBySlot.get(slot.key);
           return (
-            <Stack gap={2} key={slot.key}>
+            <Stack gap={4} key={slot.key}>
               <Txt weight="semibold">{slot.exercise.name}</Txt>
-              <Txt tone="muted" variant="small">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</Txt>
+              <Txt tone="muted">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</Txt>
               {slot.exercise.cue ? <Txt accessibilityLabel={`Form tip: ${slot.exercise.cue}`} accessibilityRole="text" style={{ fontStyle: "italic" }} tone="muted" variant="small">{slot.exercise.cue}</Txt> : null}
               <SwapControl
                 choices={swapOptions(template, slot.key).filter((option) => option.key !== defaultKey).map((option) => ({ key: option.key, label: choiceLabel(option) }))}
@@ -179,16 +179,17 @@ function SwapControl({ templateKey, slotKey, choices, isSwapped }: { templateKey
   if (choices.length === 0 && !isSwapped) return null;
 
   return (
-    <Stack gap={6}>
+    <Stack gap={8}>
       <Row gap={8}>
         {choices.length > 0 ? (
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingRight: 8 }}>
-            <Txt style={{ textDecorationLine: "underline" }} variant="label">Swap</Txt>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingRight: 8 }}>
+            <Icon color={colors.muted} name="swap" size={16} />
+            <Txt tone="muted" variant="label">Swap</Txt>
             <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}><Icon color={colors.muted} name="chevron-down" size={16} /></View>
           </Pressable>
         ) : null}
         {isSwapped ? (
-          <TextLink onPress={async () => { if (!busy && (await reset.run({ templateKey, slotKey })).ok) setOpen(false); }} tall>Reset to default</TextLink>
+          <Button disabled={busy} onPress={async () => { if ((await reset.run({ templateKey, slotKey })).ok) setOpen(false); }} size="sm" variant="ghost">Reset to default</Button>
         ) : null}
       </Row>
       {open ? (
@@ -202,14 +203,14 @@ function SwapControl({ templateKey, slotKey, choices, isSwapped }: { templateKey
               onPress={async () => {
                 if ((await swap.run({ templateKey, slotKey, exerciseKey: choice.key })).ok) setOpen(false);
               }}
-              style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 12, minHeight: 46, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, backgroundColor: pressed ? colors.selected : "transparent", opacity: busy ? 0.6 : 1 })}
+              style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 12, minHeight: 44, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, backgroundColor: pressed ? colors.selected : "transparent", opacity: busy ? 0.6 : 1 })}
             >
-              <Txt variant="small">{choice.label}</Txt>
+              <Txt>{choice.label}</Txt>
             </Pressable>
           ))}
         </View>
       ) : null}
-      {swap.error || reset.error ? <Txt tone="danger" variant="small">{swap.error ?? reset.error}</Txt> : null}
+      {swap.error || reset.error ? <Txt tone="danger">{swap.error ?? reset.error}</Txt> : null}
     </Stack>
   );
 }
@@ -224,17 +225,17 @@ function RecentWorkout({ log }: { log: { id: string; template_key: string; day_k
   }
   return (
     <Card compact>
-      <Row align="flex-start" style={{ justifyContent: "space-between" }}>
-        <Stack gap={2} style={{ flex: 1 }}>
-          <Txt weight="bold">{dayName(log.template_key, log.day_key)}</Txt>
+      <Row style={{ justifyContent: "space-between" }}>
+        <Stack gap={4} style={{ flex: 1 }}>
+          <Txt weight="semibold">{dayName(log.template_key, log.day_key)}</Txt>
           <Txt tone="muted" variant="small">{formatCalendarDate(log.performed_on)} · {setCount} {setCount === 1 ? "set" : "sets"}</Txt>
         </Stack>
-        <Row gap={4} style={{ marginRight: -8, marginTop: -6 }}>
-          <TextLink accessibilityLabel={`Edit ${dayName(log.template_key, log.day_key)}, ${formatCalendarDate(log.performed_on)}`} onPress={() => router.push(`/workout/${log.id}`)} tall>Edit</TextLink>
-          <TextLink onPress={removeWorkout} tall tone="danger">{remove.pending ? "Deleting…" : "Delete"}</TextLink>
+        <Row gap={0} style={{ marginRight: -12 }}>
+          <IconButton icon="edit" label={`Edit ${dayName(log.template_key, log.day_key)}, ${formatCalendarDate(log.performed_on)}`} onPress={() => router.push(`/workout/${log.id}`)} />
+          <IconButton disabled={remove.pending} icon="trash" label={`Delete ${dayName(log.template_key, log.day_key)}, ${formatCalendarDate(log.performed_on)}`} onPress={removeWorkout} />
         </Row>
       </Row>
-      {remove.error ? <Txt tone="danger" variant="small">{remove.error}</Txt> : null}
+      {remove.error ? <Txt tone="danger">{remove.error}</Txt> : null}
     </Card>
   );
 }

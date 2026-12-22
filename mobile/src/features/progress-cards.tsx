@@ -15,7 +15,7 @@ import { formatLengthCm, formatWeightKg, type PreferredUnits, type WeighInFields
 import { formatCalendarDate } from "@/lib/calendar-date";
 import { strengthChangeText, strengthLimitNote, strengthListNote, strengthListShown, strengthSetText, type StrengthEntry } from "@/lib/workouts/strength";
 import { Icon } from "~/components/icon";
-import { Alert, Button, Card, NumberField, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
+import { Alert, Button, Card, IconButton, NumberField, Row, Segmented, Stack, Txt } from "~/components/ui";
 import { confirmAction, useAction } from "~/lib/actions";
 import { fonts } from "~/theme/tokens";
 import { saveWeighIn } from "~/services/account";
@@ -60,11 +60,11 @@ export function AnswerCard({ answer, goalLabel, unitsFailed, onCheckIn, onWeighI
       <Stack gap={4}>
         {goalLabel ? <Txt tone="muted" variant="small">Goal: <Txt variant="small" weight="semibold">{goalLabel}</Txt></Txt> : null}
         <Txt variant="section">{answer.text}</Txt>
-        {answer.detail ? <Txt tone="muted" variant="small">{answer.detail}</Txt> : null}
+        {answer.detail ? <Txt tone="muted">{answer.detail}</Txt> : null}
         {unitsFailed ? <Alert tone="warn">Your units could not be loaded, so weights are in kg for now.</Alert> : null}
-        <Row gap={12} style={{ marginLeft: -8, marginBottom: -8 }} wrap>
-          {onCheckIn ? <TextLink onPress={onCheckIn} tall>See your check-in</TextLink> : null}
-          {onWeighIn ? <TextLink onPress={onWeighIn} tall>Add a weigh-in</TextLink> : null}
+        <Row gap={8} style={{ marginTop: 8 }} wrap>
+          {onCheckIn ? <Button onPress={onCheckIn} variant="secondary">See your check-in</Button> : null}
+          {onWeighIn ? <Button onPress={onWeighIn} variant="secondary">Add a weigh-in</Button> : null}
         </Row>
       </Stack>
     </Card>
@@ -95,7 +95,7 @@ export function WeighInForm({ preferredUnits }: { preferredUnits: PreferredUnits
         <Txt variant="section">Add a weigh-in</Txt>
         <NumberField label={`Weight (${weightUnit})`} onChangeText={update("weight")} value={fields.weight} />
         <Fold title={<Txt variant="label">Body measurements (optional)</Txt>}>
-          <Row align="flex-start" gap={10}>
+          <Row align="flex-start" gap={12}>
             <NumberField label={`Waist (${lengthUnit})`} onChangeText={update("waist")} style={{ flex: 1 }} value={fields.waist} />
             <NumberField label={`Chest (${lengthUnit})`} onChangeText={update("chest")} style={{ flex: 1 }} value={fields.chest} />
             <NumberField label={`Hips (${lengthUnit})`} onChangeText={update("hips")} style={{ flex: 1 }} value={fields.hips} />
@@ -125,8 +125,8 @@ export function LatestWeightTile({ history, units, now }: { history: WeighInRow[
       <Row gap={8} wrap>
         <Txt tone="onAccent" variant="small">{latest ? dateFormat.format(new Date(latest.logged_at)) : "No weigh-ins yet"}</Txt>
         {chip ? (
-          <View style={{ borderRadius: 999, backgroundColor: colors.onAccent, paddingHorizontal: 10, paddingVertical: 2 }}>
-            <Txt style={{ color: colors.accent }} variant="xs" weight="semibold">{chip}</Txt>
+          <View style={{ borderRadius: 999, backgroundColor: colors.onAccent, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Txt style={{ color: colors.accent }} weight="semibold">{chip}</Txt>
           </View>
         ) : null}
       </Row>
@@ -176,7 +176,7 @@ export function WeightChartCard({ hasWeighIns, initialPoints, units, now }: { ha
           <Polyline fill="none" points="70,200 160,170 250,185 340,130 430,150 520,90 610,70" stroke={colors.muted} strokeDasharray="6 8" strokeLinecap="round" strokeWidth={3} />
         </Svg>
         <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 }}>
-          <Txt center tone="muted" variant="small">{loading ? "Loading your chart…" : hasWeighIns ? "No weigh-ins in this range. Try a longer one." : "Add your first weigh-in to start your chart."}</Txt>
+          <Txt center tone="muted">{loading ? "Loading your chart…" : hasWeighIns ? "No weigh-ins in this range. Try a longer one." : "Add your first weigh-in to start your chart."}</Txt>
         </View>
       </View>
     );
@@ -242,7 +242,7 @@ export function WeighInHistory({ history, units }: { history: WeighInRow[]; unit
   return (
     <Card>
       <Fold note={history.length === 0 ? "No weigh-ins yet" : history.length === 1 ? "Last weigh-in" : `Last ${history.length} weigh-ins`} title={<Txt variant="section">History</Txt>}>
-        {history.length === 0 ? <Txt tone="muted" variant="small">No weigh-ins saved yet.</Txt> : null}
+        {history.length === 0 ? <Txt tone="muted">No weigh-ins saved yet.</Txt> : null}
         {history.map((row, index) => {
           const measurements = [
             row.waist_cm !== null && `Waist ${formatLengthCm(row.waist_cm, units)}`,
@@ -250,13 +250,13 @@ export function WeighInHistory({ history, units }: { history: WeighInRow[]; unit
             row.hips_cm !== null && `Hips ${formatLengthCm(row.hips_cm, units)}`,
           ].filter(Boolean);
           return (
-            <View key={row.id} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 10, gap: 2 }}>
-              <Row style={{ justifyContent: "space-between" }}>
-                <Txt variant="small">{dateFormat.format(new Date(row.logged_at))}</Txt>
-                <Txt variant="small" weight="semibold">{row.weight_kg === null ? "No weight" : formatWeightKg(row.weight_kg, units)}</Txt>
+            <View key={row.id} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 4 }}>
+              <Row>
+                <Txt style={{ flex: 1 }}>{dateFormat.format(new Date(row.logged_at))}</Txt>
+                <Txt weight="semibold">{row.weight_kg === null ? "No weight" : formatWeightKg(row.weight_kg, units)}</Txt>
+                <IconButton icon="trash" label="Delete" onPress={() => removeRow(row)} style={{ marginRight: -12 }} />
               </Row>
               {measurements.length > 0 ? <Txt tone="muted" variant="small">{measurements.join(" · ")}</Txt> : null}
-              <TextLink onPress={() => removeRow(row)} tone="danger">Delete</TextLink>
             </View>
           );
         })}
@@ -272,17 +272,17 @@ export function KcalStrip({ days, targetKcal }: { days: KcalDay[]; targetKcal: n
   const most = Math.max(1, typeof targetKcal === "number" ? targetKcal : 0, ...days.map((day) => day.kcal));
   return (
     <Card>
-      <Stack gap={14}>
-        <Stack gap={2}>
+      <Stack gap={16}>
+        <Stack gap={4}>
           <Txt variant="section">Calories, last 7 days</Txt>
           <Txt tone="muted" variant="small">{targetKcal === "error" ? "Your target could not be loaded." : targetKcal === null ? "Meals ticked as eaten" : <>Target <Txt variant="small" weight="semibold">{formatKcal(targetKcal)}</Txt> a day</>}</Txt>
         </Stack>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6, height: 150 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, height: 150 }}>
           {days.map((day, index) => {
             const today = index === days.length - 1;
             return (
               <View accessibilityLabel={`${formatCalendarDate(day.date)}: ${day.logged ? formatKcal(day.kcal) : "nothing ticked as eaten"}`} accessible key={day.date} style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4, height: "100%" }}>
-                <Txt numberOfLines={1} style={{ fontSize: 10 }} tone={today ? "ink" : "muted"} variant="xs" weight={today ? "semibold" : "regular"}>{day.logged ? day.kcal.toLocaleString("en-US") : "—"}</Txt>
+                <Txt numberOfLines={1} style={{ fontSize: 12 }} tone={today ? "ink" : "muted"} variant="xs" weight={today ? "semibold" : "regular"}>{day.logged ? day.kcal.toLocaleString("en-US") : "—"}</Txt>
                 <View style={{ width: "100%", borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: today ? colors.accent : colors.track, height: day.logged ? Math.max(4, (day.kcal / most) * 100) : 4 }} />
                 <Txt tone="muted" variant="xs">{today ? "Today" : weekdayFormat.format(plainDate(day.date))}</Txt>
               </View>
@@ -299,14 +299,14 @@ export function ActivityListCard({ title, block, format }: { title: string; bloc
   const { colors } = useTheme();
   return (
     <Card>
-      <Stack gap={6}>
+      <Stack gap={8}>
         <Txt variant="section">{title}</Txt>
         <Txt tone="muted" variant="small">7-day average</Txt>
         {block.average.status === "ok" ? <Txt variant="metric">{format(block.average.value)}</Txt> : <Txt tone="muted">Not enough data yet.</Txt>}
         {block.days.map((day, index) => (
           <Row key={day.date} style={{ justifyContent: "space-between", borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 8 }}>
-            <Txt variant="small">{formatCalendarDate(day.date)}</Txt>
-            <Txt tone={day.value === null ? "muted" : "ink"} variant="small" weight={day.value === null ? "regular" : "semibold"}>{day.value === null ? "—" : format(day.value)}</Txt>
+            <Txt>{formatCalendarDate(day.date)}</Txt>
+            <Txt tone={day.value === null ? "muted" : "ink"} weight={day.value === null ? "regular" : "semibold"}>{day.value === null ? "—" : format(day.value)}</Txt>
           </Row>
         ))}
       </Stack>
@@ -320,16 +320,17 @@ export function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
   const most = Math.max(1, ...ordered.map((week) => week.count));
   return (
     <Card>
-      <Stack gap={14}>
+      <Stack gap={16}>
         <Txt variant="section">Workouts per week</Txt>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6, height: 160 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, height: 160 }}>
           {ordered.map((week, index) => {
             const current = index === ordered.length - 1;
             return (
               <View accessibilityLabel={`Week of ${formatCalendarDate(week.week_start)}: ${week.count} ${week.count === 1 ? "workout" : "workouts"}${current ? " (this week)" : ""}`} accessible key={week.week_start} style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4, height: "100%" }}>
-                <Txt tone={current ? "ink" : "muted"} variant="small" weight={current ? "semibold" : "regular"}>{week.count}</Txt>
+                <Txt tone={current ? "ink" : "muted"} weight={current ? "semibold" : "regular"}>{week.count}</Txt>
                 <View style={{ width: "100%", borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: current ? colors.accent : colors.track, height: Math.max(4, (week.count / most) * 100) }} />
-                <Txt numberOfLines={1} style={{ fontSize: 10 }} tone="muted" variant="xs">{shortDateFormat.format(plainDate(week.week_start))}</Txt>
+                {/* Every second week, ending with this one: eight dates do not fit side by side at 12 px. */}
+                <Txt center style={{ width: 56 }} tone="muted" variant="xs">{(ordered.length - index) % 2 === 1 ? shortDateFormat.format(plainDate(week.week_start)) : " "}</Txt>
               </View>
             );
           })}
@@ -344,10 +345,10 @@ function StrengthRows({ entries, units }: { entries: StrengthEntry[]; units: Pre
   return (
     <View>
       {entries.map((entry, index) => (
-        <View key={entry.key} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 10, gap: 4 }}>
+        <View key={entry.key} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 12, gap: 4 }}>
           <Row align="flex-start" gap={12} style={{ justifyContent: "space-between" }}>
-            <Txt style={{ flex: 1 }} variant="small" weight="semibold">{entry.name}</Txt>
-            <Txt tone={entry.first ? "ink" : "muted"} variant="small" weight={entry.first ? "semibold" : "regular"}>{strengthChangeText(entry, units)}</Txt>
+            <Txt style={{ flex: 1 }} weight="semibold">{entry.name}</Txt>
+            <Txt tone={entry.first ? "ink" : "muted"} weight={entry.first ? "semibold" : "regular"}>{strengthChangeText(entry, units)}</Txt>
           </Row>
           {([["First", entry.first], ["Latest", entry.latest]] as const).map(([label, best]) => best ? (
             <Row align="flex-start" gap={8} key={label}>
@@ -391,7 +392,7 @@ export function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plann
   const circumference = 2 * Math.PI * ring;
   const share = planned ? Math.min(week.count / planned, 1) : 0;
   return (
-    <Card compact>
+    <Card>
       <Row gap={16}>
         {planned ? (
           <View accessibilityLabel={`${week.count} of ${planned} planned workouts this week`} accessibilityRole="image" accessible>
@@ -401,10 +402,10 @@ export function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plann
             </Svg>
           </View>
         ) : null}
-        <Stack gap={2} style={{ flex: 1 }}>
+        <Stack gap={4} style={{ flex: 1 }}>
           <Txt tone="muted" variant="small">Workouts this week</Txt>
           <Txt variant="metric">{week.count}{planned ? <Txt tone="muted" variant="h2"> / {planned}</Txt> : null}</Txt>
-          {failed ? <Txt tone="muted" variant="small">Your training days could not be loaded.</Txt> : planned ? <Txt tone="muted" variant="small">Week of {formatCalendarDate(week.week_start)}</Txt> : <TextLink onPress={() => router.push("/training-plan")}>Set training days</TextLink>}
+          {failed ? <Txt tone="muted" variant="small">Your training days could not be loaded.</Txt> : planned ? <Txt tone="muted" variant="small">Week of {formatCalendarDate(week.week_start)}</Txt> : <Button onPress={() => router.push("/training-plan")} size="sm" variant="secondary">Set training days</Button>}
         </Stack>
       </Row>
     </Card>

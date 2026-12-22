@@ -23,7 +23,7 @@ export function WeekView({ result }: { result: WeekResult }) {
   const { today, target, days, plan } = result;
   return (
     <>
-      <ul className="mt-8 grid gap-[30px] md:grid-cols-2 lg:grid-cols-3">
+      <ul className="card-grid mt-6 md:grid-cols-2 lg:grid-cols-3">
         {days.map((day) => {
           const { weekday, short } = dayParts(day.date);
           const isToday = day.date === today;
@@ -31,17 +31,17 @@ export function WeekView({ result }: { result: WeekResult }) {
           return (
             <li
               aria-current={isToday ? "date" : undefined}
-              className={`card ${isToday ? "border-accent ring-1 ring-accent" : ""}`}
+              className={`card ${isToday ? "border-accent-text ring-1 ring-accent-text" : ""}`}
               key={day.date}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h2 className="text-lg font-medium">
-                  {weekday} <span className="text-sm font-normal text-muted">{short}</span>
+                  {weekday} <span className="side-note">{short}</span>
                 </h2>
-                {isToday && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">Today</span>}
+                {isToday && <span className="badge">Today</span>}
               </div>
 
-              <div className="mt-3 text-sm">
+              <div className="mt-3">
                 {day.meal_count === 0 ? (
                   <p className="text-muted">No meals saved</p>
                 ) : day.date > today ? (
@@ -52,7 +52,7 @@ export function WeekView({ result }: { result: WeekResult }) {
                 ) : (
                   <>
                     <p>
-                      <span className="text-base font-bold">{kcal(day.totals.kcal)} kcal</span>
+                      <span className="text-base font-medium">{kcal(day.totals.kcal)} kcal</span>
                       <span className="text-muted"> eaten{day.target_kcal !== null ? ` of ${kcal(day.target_kcal)} kcal` : ""}</span>
                       <span className="text-muted">
                         {" · "}
@@ -67,19 +67,19 @@ export function WeekView({ result }: { result: WeekResult }) {
               </div>
 
               {day.suggested && (
-                <p className="mt-1 text-sm text-muted">
+                <p className="mt-2 side-note">
                   {day.suggested.kind === "training" ? <>Suggested: <span className="font-semibold text-ink">{day.suggested.name}</span></> : "Rest day"}
                 </p>
               )}
 
-              <div className="mt-3 text-sm">
+              <div className="mt-3">
                 {day.workouts.length === 0 ? (
                   <p className="text-muted">No workout logged</p>
                 ) : (
                   <ul className="grid gap-1">
                     {day.workouts.map((workout) => (
                       <li key={workout.id}>
-                        <Link className="underline" href={`/workouts/log/${workout.id}`}>
+                        <Link className="inline-flex min-h-11 items-center underline" href={`/workouts/log/${workout.id}`}>
                           <span className="font-semibold">{workout.day_name}</span>
                         </Link>
                         <span className="text-muted"> · {workout.set_count} {workout.set_count === 1 ? "set" : "sets"}</span>
@@ -94,22 +94,22 @@ export function WeekView({ result }: { result: WeekResult }) {
       </ul>
 
       {!target && (
-        <p className="mt-4 text-sm text-muted">
+        <p className="mt-4 text-muted">
           Add a saved calorie target to compare each day. <Link className="font-semibold text-ink underline" href="/start">Set up a target</Link>
         </p>
       )}
 
-      <section className="card mt-[30px]">
+      <section className="card mt-6">
         <h2 className="section-title">This week&apos;s plan</h2>
         {plan === null ? (
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 text-muted">
             Save your experience, equipment, and training days to see your workout days here.{" "}
             <Link className="font-semibold text-ink underline" href="/workouts/plan">Set up training plan</Link>
           </p>
         ) : (
-          <ul className="mt-3 grid gap-2 md:grid-cols-2 md:gap-x-[30px] lg:grid-cols-3">
+          <ul className="mt-3 grid gap-2 md:grid-cols-2 md:gap-x-6 lg:grid-cols-3">
             {plan.days.map((day) => (
-              <li className="flex items-center justify-between gap-3 text-sm" key={day.key}>
+              <li className="flex items-center justify-between gap-3" key={day.key}>
                 <span className="font-semibold">{day.name}</span>
                 <span className={day.count > 0 ? "font-semibold text-accent-text" : "text-muted"}>
                   {day.count > 0 ? `Logged ${day.count} ${day.count === 1 ? "time" : "times"}` : "Not logged yet"}

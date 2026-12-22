@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { View, type TextInput } from "react-native";
+import { type TextInput } from "react-native";
 import { formatMeasures, stateLabels } from "@/lib/food-catalog";
 import { addTotals, describeItemNutrition, describeNutrition, isCalendarDate, itemNutrition, mealFormEaten, mealTotals } from "@/lib/meal";
 import type { SuggestionContext } from "@/lib/meal-context";
@@ -31,11 +31,10 @@ import { formatCalendarDate } from "@/lib/calendar-date";
 import { DateStepper } from "~/components/date-stepper";
 import { FoodPicker } from "~/components/food-picker";
 import { Screen } from "~/components/screen";
-import { Alert, Button, Card, Checkbox, Chip, Field, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
+import { Alert, Button, Card, Checkbox, Chip, Field, IconButton, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
 import { clockNow } from "~/lib/clock";
 import { refreshAll } from "~/lib/query";
 import { fetchDayTotals, saveMeal } from "~/services/meals";
-import { useTheme } from "~/theme/theme";
 
 // The Add food form (web: src/components/meal-builder.tsx): one food search, recent foods with their last
 // amount, the meal's details in one line, live totals, and what is left for the day with suggested foods.
@@ -59,22 +58,21 @@ function readDraft(key: string, foodsById: Map<string, BuilderFood>): MealDraft 
 
 // focus: a food just added with no amount yet, so the keyboard opens on its amount.
 function ItemCard({ item, focus, onChange, onRemove }: { item: MealFormItem; focus: boolean; onChange: (changes: Partial<Pick<MealFormItem, "amount" | "unit">>) => void; onRemove: () => void }) {
-  const { colors } = useTheme();
   const amount = useRef<TextInput>(null);
   useEffect(() => {
     if (focus) amount.current?.focus();
   }, [focus]);
   const grams = formItemGrams(item);
   return (
-    <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, padding: 14, gap: 10 }}>
+    <Card style={{ gap: 12 }}>
       <Row align="flex-start" style={{ justifyContent: "space-between" }}>
-        <Txt style={{ flex: 1 }} weight="bold">
+        <Txt style={{ flex: 1 }} weight="semibold">
           {item.food.name} <Txt tone="muted" variant="small">({stateLabels[item.food.preparation_state]})</Txt>
         </Txt>
-        <TextLink accessibilityLabel={`Remove ${item.food.name}`} onPress={onRemove} tone="muted">Remove</TextLink>
+        <IconButton icon="close" label={`Remove ${item.food.name}`} onPress={onRemove} style={{ marginRight: -12, marginVertical: -8 }} />
       </Row>
       <Field inputRef={amount} keyboardType="decimal-pad" label="Amount" onChangeText={(value) => onChange({ amount: value })} returnKeyType="done" value={item.amount} />
-      <Stack gap={6}>
+      <Stack gap={8}>
         <Txt variant="label">Unit</Txt>
         <Row gap={8} wrap>
           <Chip label="grams" onPress={() => onChange({ unit: gramsUnit })} selected={item.unit === gramsUnit} />
@@ -85,13 +83,13 @@ function ItemCard({ item, focus, onChange, onRemove }: { item: MealFormItem; foc
       </Stack>
       {grams.ok ? (
         <Txt tone="muted" variant="small">
-          {item.unit !== gramsUnit ? <Txt variant="small" weight="semibold">{grams.data} g · </Txt> : null}
+          {item.unit !== gramsUnit ? <Txt weight="semibold">{grams.data} g · </Txt> : null}
           {describeItemNutrition(itemNutrition(item.food.nutrition, grams.data))}
         </Txt>
       ) : item.amount !== "" ? (
         <Txt accessibilityRole="alert" tone="danger" variant="small">{grams.error}</Txt>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
@@ -102,7 +100,6 @@ const roleHeadings: Record<SuggestionRole, { title: string; macro: string }> = {
 };
 
 export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggestionContext }: { foods: BuilderFood[]; initial: MealBuilderInitial; recentFoodIds: string[]; lastGrams: Record<string, number>; suggestionContext: SuggestionContext }) {
-  const { colors } = useTheme();
   const today = clockNow().today;
   const foodsById = new Map(foods.map((food) => [food.id, food]));
   const draftKey = mealDraftKey(initial.mealId);
@@ -215,8 +212,8 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
 
   let remainingView: React.ReactNode;
   if (suggestionContext.status === "error") remainingView = <Alert tone="danger">Suggestions are not available right now. Please try again.</Alert>;
-  else if (!target) remainingView = <Txt tone="muted" variant="small">Suggestions need a saved calorie target. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then save it to your account.</Txt>;
-  else if (!dayResult) remainingView = <Txt tone="muted" variant="small">{"Loading the day's totals…"}</Txt>;
+  else if (!target) remainingView = <Txt tone="muted">Suggestions need a saved calorie target. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then save it to your account.</Txt>;
+  else if (!dayResult) remainingView = <Txt tone="muted">{"Loading the day's totals…"}</Txt>;
   else if (!dayResult.ok) remainingView = <Alert tone="danger">Suggestions are not available right now. Please try again.</Alert>;
   else {
     // Every saved meal on the date, eaten or still planned, plus the foods currently in this unsaved meal.
@@ -224,9 +221,9 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
     const suggestions = suggestFoodsByRole(foods.filter((food) => !inMeal.has(food.id)), remaining, { allergyTags: suggestionContext.allergyTags, avoidedFoodIds: suggestionContext.avoidedFoodIds });
     remainingView = (
       <Stack gap={12}>
-        <Row align="flex-start" gap={10}>
-          <Tile style={{ flex: 1, gap: 2 }}><Txt tone="muted" variant="small">Calories</Txt><Txt variant="h2">{describeRemaining(remaining.kcal, "kcal")}</Txt></Tile>
-          <Tile style={{ flex: 1, gap: 2 }}><Txt tone="muted" variant="small">Protein</Txt><Txt variant="h2">{describeRemaining(remaining.protein_g, "g")}</Txt></Tile>
+        <Row align="flex-start" gap={12}>
+          <Tile style={{ flex: 1, gap: 4 }}><Txt tone="muted" variant="small">Calories</Txt><Txt variant="h2">{describeRemaining(remaining.kcal, "kcal")}</Txt></Tile>
+          <Tile style={{ flex: 1, gap: 4 }}><Txt tone="muted" variant="small">Protein</Txt><Txt variant="h2">{describeRemaining(remaining.protein_g, "g")}</Txt></Tile>
         </Row>
         <Txt tone="muted" variant="small">
           Carbs {describeRemaining(remaining.carbs_g, "g")} · Fat {describeRemaining(remaining.fat_g, "g")} · Fiber {remaining.fiber_g === null ? "Incomplete" : describeRemaining(remaining.fiber_g, "g")}
@@ -237,15 +234,15 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
           <Button onPress={() => setShowSuggestions((shown) => !shown)} size="sm" variant="secondary">{showSuggestions ? "Hide suggestions" : "Show suggestions"}</Button>
         </Row>
         {showSuggestions ? (
-          <Stack gap={14}>
-            <Txt tone="muted" variant="small">These are foods to consider, not amounts. Add one, then enter how much you eat.</Txt>
+          <Stack gap={16}>
+            <Txt tone="muted">These are foods to consider, not amounts. Add one, then enter how much you eat.</Txt>
             {suggestions.map((group) => (
               <Stack gap={8} key={group.role}>
-                <Txt weight="bold">{roleHeadings[group.role].title}</Txt>
+                <Txt weight="semibold">{roleHeadings[group.role].title}</Txt>
                 {group.status === "met" ? (
-                  <Txt tone="muted" variant="small">{group.remaining_g === 0 ? `Your ${roleHeadings[group.role].macro} target is reached.` : `You are over your ${roleHeadings[group.role].macro} target, so none are suggested.`}</Txt>
+                  <Txt tone="muted">{group.remaining_g === 0 ? `Your ${roleHeadings[group.role].macro} target is reached.` : `You are over your ${roleHeadings[group.role].macro} target, so none are suggested.`}</Txt>
                 ) : null}
-                {group.status === "none_available" ? <Txt tone="muted" variant="small">No matching suggestion is available.</Txt> : null}
+                {group.status === "none_available" ? <Txt tone="muted">No matching suggestion is available.</Txt> : null}
                 {group.status === "suggestions"
                   ? group.foods.map(({ food, macro_g_per_kcal }) => {
                       const measures = formatMeasures(food.measures);
@@ -274,12 +271,12 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
   }
 
   const footer = (
-    <Stack gap={10}>
+    <Stack gap={12}>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <Row gap={12}>
         <Stack gap={0} style={{ flex: 1 }}>
           <Txt variant="label">{formatKcal(totals.kcal)}</Txt>
-          <Txt tone="muted" variant="xs">{formatGrams(totals.protein_g)} protein</Txt>
+          <Txt tone="muted" variant="small">{formatGrams(totals.protein_g)} protein</Txt>
         </Stack>
         <Button disabled={items.length === 0} loading={saving} loadingText="Saving…" onPress={submit} style={{ flex: 2 }}>Save meal</Button>
       </Row>
@@ -291,19 +288,19 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
       {restored ? (
         <Alert tone="warn">
           <Row style={{ justifyContent: "space-between" }} wrap>
-            <Txt tone="warn" variant="small">Restored your unsaved meal.</Txt>
+            <Txt tone="warn">Restored your unsaved meal.</Txt>
             <Button onPress={discardDraft} size="sm" variant="secondary">Discard draft</Button>
           </Row>
         </Alert>
       ) : null}
 
-      <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 6, gap: 12 }}>
+      <Card compact style={{ gap: 12 }}>
         <Row style={{ justifyContent: "space-between" }}>
           <Txt style={{ flex: 1 }} weight="semibold">{mealLine({ label, date, today, eaten })}</Txt>
-          <TextLink accessibilityLabel={showDetails ? "Close meal details" : "Change meal details"} onPress={() => setShowDetails((shown) => !shown)} tall>{showDetails ? "Close" : "Change"}</TextLink>
+          <Button accessibilityLabel={showDetails ? "Close meal details" : "Change meal details"} onPress={() => setShowDetails((shown) => !shown)} size="sm" style={{ marginRight: -12 }} variant="ghost">{showDetails ? "Close" : "Change"}</Button>
         </Row>
         {showDetails ? (
-          <Stack gap={14} style={{ paddingBottom: 8 }}>
+          <Stack gap={16} style={{ paddingBottom: 8 }}>
             <Stack gap={8}>
               <Txt variant="label">Meal</Txt>
               <Row gap={8} wrap>
@@ -319,12 +316,12 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
             ) : (
               <Stack gap={4}>
                 <Checkbox checked={eaten} label="I ate this" onChange={setEatenChoice} />
-                <Txt tone="muted" variant="xs">{"Only meals ticked as eaten count toward the day's totals."}</Txt>
+                <Txt tone="muted" variant="small">{"Only meals ticked as eaten count toward the day's totals."}</Txt>
               </Stack>
             )}
           </Stack>
         ) : null}
-      </View>
+      </Card>
 
       <FoodPicker foods={foods} label="Add a food" onSelect={addFood} onValueChange={setSearch} placeholder="Start typing a food name" value={search} />
 
@@ -353,21 +350,21 @@ export function MealBuilder({ foods, initial, recentFoodIds, lastGrams, suggesti
       ) : null}
 
       <Card>
-        <Stack gap={10}>
+        <Stack gap={12}>
           <Txt variant="section">Meal totals</Txt>
-          <Row align="flex-start" gap={10}>
-            <Stack gap={0} style={{ flex: 1 }}><Txt tone="muted" variant="small">Calories</Txt><Txt style={{ fontSize: 22 }} weight="bold">{formatKcal(totals.kcal)}</Txt></Stack>
-            <Stack gap={0} style={{ flex: 1 }}><Txt tone="muted" variant="small">Protein</Txt><Txt style={{ fontSize: 22 }} weight="bold">{formatGrams(totals.protein_g)}</Txt></Stack>
+          <Row align="flex-start" gap={12}>
+            <Stack gap={0} style={{ flex: 1 }}><Txt tone="muted" variant="small">Calories</Txt><Txt style={{ fontSize: 24, lineHeight: 32 }} weight="medium">{formatKcal(totals.kcal)}</Txt></Stack>
+            <Stack gap={0} style={{ flex: 1 }}><Txt tone="muted" variant="small">Protein</Txt><Txt style={{ fontSize: 24, lineHeight: 32 }} weight="medium">{formatGrams(totals.protein_g)}</Txt></Stack>
           </Row>
           <Txt tone="muted" variant="small">Carbs {formatGrams(totals.carbs_g)} · Fat {formatGrams(totals.fat_g)} · Fiber {totals.fiber_g === null ? "Incomplete" : formatGrams(totals.fiber_g)}</Txt>
           {totals.fiber_incomplete ? <Txt tone="muted" variant="small">Some foods have no fiber listed, so the fiber total is not shown.</Txt> : null}
-          {hasUnusableItem ? <Txt tone="muted" variant="small">Foods with an unfinished amount are left out of these totals.</Txt> : null}
+          {hasUnusableItem ? <Txt tone="muted">Foods with an unfinished amount are left out of these totals.</Txt> : null}
           <Txt tone="muted" variant="small">Fiber is included in carbohydrates.</Txt>
         </Stack>
       </Card>
 
       <Card>
-        <Stack gap={10}>
+        <Stack gap={12}>
           <Txt variant="section">{dayResult?.ok && dayResult.planned.kcal > 0 ? "Left after planned meals" : "Left for the day"}</Txt>
           <Txt tone="muted" variant="small">Your target for {isCalendarDate(date) ? formatCalendarDate(date) : "this date"}, minus every meal saved for it (planned ones too) and the foods in this meal.</Txt>
           {remainingView}

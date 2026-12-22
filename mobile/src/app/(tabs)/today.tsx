@@ -5,7 +5,7 @@ import { formatKcal } from "@/lib/remaining-format";
 import { isFirstVisit } from "@/lib/setup-steps";
 import { Icon, type IconName } from "~/components/icon";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
-import { Button, Card, Row, Stack, TextLink, Txt } from "~/components/ui";
+import { Button, Card, IconButton, Row, Stack, TextLink, Txt } from "~/components/ui";
 import { CaloriesLeft } from "~/features/day-totals";
 import { FailedBlock } from "~/features/failed-block";
 import { MealEatenToggle } from "~/features/meal-eaten-toggle";
@@ -39,7 +39,7 @@ export default function Today() {
     <Stack gap={4}>
       <Row style={{ justifyContent: "space-between" }}>
         <Txt variant="title">Today</Txt>
-        {firstVisit ? null : <TextLink onPress={() => router.push("/week")}>This week</TextLink>}
+        {firstVisit ? null : <Button onPress={() => router.push("/week")} variant="secondary">This week</Button>}
       </Row>
       <Txt tone="muted" variant="small">{greeting(user.user_metadata)}</Txt>
     </Stack>
@@ -80,24 +80,24 @@ export default function Today() {
       </Card>
 
       <Card>
-        <Stack gap={8}>
+        <Stack gap={4}>
           {/* The button sits beside the heading, so a long list of meals never pushes it off the screen. */}
           <Row style={{ justifyContent: "space-between" }}>
             <CardTitle icon="meals">Meals</CardTitle>
             {addFood}
           </Row>
           {meals.length === 0 ? (
-            <Txt tone="muted" variant="small">No meals saved today.</Txt>
+            <Txt tone="muted">No meals saved today.</Txt>
           ) : (
             meals.map((meal) => (
               <Row key={meal.id} style={{ justifyContent: "space-between" }}>
                 <MealEatenToggle eaten={meal.eaten} future={false} label={meal.label} mealId={meal.id}>
-                  <Txt style={{ flex: 1 }} variant="small">
-                    <Txt variant="small" weight="bold">{meal.label}</Txt>
-                    <Txt tone="muted" variant="small"> · {formatKcal(meal.totals.kcal)}{meal.eaten ? "" : " · planned"}</Txt>
+                  <Txt style={{ flex: 1 }}>
+                    <Txt weight="semibold">{meal.label}</Txt>
+                    <Txt tone="muted"> · {formatKcal(meal.totals.kcal)}{meal.eaten ? "" : " · planned"}</Txt>
                   </Txt>
                 </MealEatenToggle>
-                <Button accessibilityLabel={`Edit ${meal.label}`} onPress={() => router.push(`/meal/${meal.id}`)} variant="ghost">Edit</Button>
+                <IconButton icon="edit" label={`Edit ${meal.label}`} onPress={() => router.push(`/meal/${meal.id}`)} style={{ marginRight: -12 }} />
               </Row>
             ))
           )}
@@ -108,23 +108,23 @@ export default function Today() {
       {workout === "error" ? <FailedBlock title="Workout" what="Your workout" /> : null}
       {nextUp || logged.length > 0 ? (
         <Card>
-          <Stack gap={10}>
+          <Stack gap={12}>
             <CardTitle icon="workouts">Workout</CardTitle>
             {logged.length > 0 ? (
               logged.map((log) => (
                 <Row key={log.id} style={{ justifyContent: "space-between" }}>
-                  <Txt style={{ flex: 1 }} variant="small">
-                    <Txt variant="small" weight="bold">{log.day_name}</Txt>
-                    <Txt tone="muted" variant="small"> · {log.set_count} {log.set_count === 1 ? "set" : "sets"}</Txt>
+                  <Txt style={{ flex: 1 }}>
+                    <Txt weight="semibold">{log.day_name}</Txt>
+                    <Txt tone="muted"> · {log.set_count} {log.set_count === 1 ? "set" : "sets"}</Txt>
                   </Txt>
-                  <Button accessibilityLabel={`Edit ${log.day_name}`} onPress={() => router.push(`/workout/${log.id}`)} variant="ghost">Edit</Button>
+                  <IconButton icon="edit" label={`Edit ${log.day_name}`} onPress={() => router.push(`/workout/${log.id}`)} style={{ marginRight: -12 }} />
                 </Row>
               ))
             ) : nextUp?.status === "next" && restUntil ? (
               <Stack gap={4}>
                 <Txt weight="semibold">Rest day</Txt>
                 <Txt tone="muted" variant="small">Next: {nextUp.dayName} on {restUntil} · {nextUp.done} of {nextUp.planned} done this week</Txt>
-                <TextLink onPress={() => router.push(`/workout/new?day=${nextUp.dayKey}`)}>Train today instead</TextLink>
+                <Button onPress={() => router.push(`/workout/new?day=${nextUp.dayKey}`)} variant="secondary">Train today instead</Button>
               </Stack>
             ) : nextUp?.status === "next" ? (
               <Stack gap={8}>
@@ -132,7 +132,7 @@ export default function Today() {
                 <Button onPress={() => router.push(`/workout/new?day=${nextUp.dayKey}`)} variant="secondary">{`Log ${nextUp.dayName}`}</Button>
               </Stack>
             ) : (
-              <Txt tone="muted" variant="small">All {nextUp?.planned} planned workouts are done this week. Rest well. <TextLink onPress={() => router.push("/train")}>See your plan</TextLink></Txt>
+              <Txt tone="muted">All {nextUp?.planned} planned workouts are done this week. Rest well. <TextLink onPress={() => router.push("/train")}>See your plan</TextLink></Txt>
             )}
           </Stack>
         </Card>

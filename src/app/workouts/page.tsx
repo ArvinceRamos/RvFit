@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthFrame } from "@/components/auth-frame";
+import { Icon } from "@/components/icon";
 import { DeleteWorkoutButton } from "@/components/delete-workout-button";
 import { SwapControl } from "@/components/swap-control";
 import { requestClock } from "@/lib/request-clock";
@@ -68,19 +69,19 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
   type PlanDay = NonNullable<typeof template>["days"][number];
   const dayTitle = (day: PlanDay) => (
     <>
-      {weekdayByDay.has(day.key) && <span className="text-sm font-normal text-muted">{weekdayByDay.get(day.key)}</span>}
+      {weekdayByDay.has(day.key) && <span className="side-note">{weekdayByDay.get(day.key)}</span>}
       {day.name}
     </>
   );
   const exercises = (day: PlanDay) => template && (
-    <ul className="mt-3 grid gap-4">
+    <ul className="mt-3 grid gap-2">
       {day.slots.map((slot) => {
         const defaultKey = defaultExerciseBySlot.get(slot.key);
         return (
           <li key={slot.key}>
             <p className="font-semibold">{slot.exercise.name}</p>
-            <p className="text-sm text-muted">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</p>
-            {slot.exercise.cue && <p className="mt-0.5 text-sm italic text-muted"><span className="sr-only">Form tip: </span>{slot.exercise.cue}</p>}
+            <p className="text-muted">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</p>
+            {slot.exercise.cue && <p className="mt-1 side-note italic"><span className="sr-only">Form tip: </span>{slot.exercise.cue}</p>}
             <SwapControl
               choices={swapOptions(template, slot.key)
                 .filter((option) => option.key !== defaultKey)
@@ -99,7 +100,10 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
 
   return (
     <AuthFrame showNav>
-      <h1 className="page-title">Train</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="page-title">Train</h1>
+        {template && <Link className="btn-secondary" href="/workouts/plan">Change plan</Link>}
+      </div>
       {savedNotice && (
         <p className="alert-success mt-4" role="status">
           {savedNotice === "updated" ? "Workout updated." : "Workout saved. Nice work."}{" "}
@@ -111,25 +115,24 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
         <p className="alert-danger mt-6" role="alert">Your workout plan could not be loaded. Please try again.</p>
       ) : !template ? (
         <div className="mt-6 grid gap-3">
-          <p className="text-sm text-muted">Save your experience, equipment, and training days to see your workout plan.</p>
+          <p className="text-muted">Save your experience, equipment, and training days to see your workout plan.</p>
           <Link className="btn-primary w-fit" href="/workouts/plan">Set up training plan</Link>
         </div>
       ) : (
         <>
-          <p className="mt-3 text-sm text-muted">
-            {planSummary(template.level, template.days.length, template.equipment)} ·{" "}
-            {nextUp && <>{nextUp.done} of {nextUp.planned} done this week ·{" "}</>}
-            <Link className="font-semibold text-ink underline" href="/workouts/plan">Change plan</Link>
+          <p className="mt-3 side-note">
+            {planSummary(template.level, template.days.length, template.equipment)}
+            {nextUp && <> · {nextUp.done} of {nextUp.planned} done this week</>}
           </p>
-          {suggestedWeek && <p className="mt-1 text-sm text-muted">{suggestedWeek}</p>}
+          {suggestedWeek && <p className="mt-1 side-note">{suggestedWeek}</p>}
           {nextUp?.status === "done" && <p className="mt-6 font-semibold">All {nextUp.planned} workouts are done this week.</p>}
           {openDay && (
             <section className="card mt-6">
-              {restDay && <p className="mb-3 text-sm text-muted">Today is a rest day. This one is for {restDay}.</p>}
+              {restDay && <p className="mb-3 text-muted">Today is a rest day. This one is for {restDay}.</p>}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="section-title flex items-center gap-2">
                   {dayTitle(openDay)}
-                  {nextUp && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">Next up</span>}
+                  {nextUp && <span className="badge">Next up</span>}
                 </h2>
                 <Link className={restDay ? "btn-secondary" : "btn-primary"} href={`/workouts/log/new?day=${openDay.key}`}>
                   {restDay ? "Train today instead" : "Log this workout"}
@@ -139,18 +142,18 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
             </section>
           )}
           {otherDays.length > 0 && (
-            <ul className="mt-4 grid gap-3">
+            <ul className="card-grid mt-4 md:mt-6">
               {otherDays.map((day) => (
                 <li key={day.key}>
                   <details className="card group !py-0">
                     <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                       <span className="flex flex-wrap items-baseline gap-x-2 text-lg font-medium">{dayTitle(day)}</span>
-                      <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
+                      <span className="flex shrink-0 items-center gap-2 side-note">
                         {day.slots.length} exercises
                         <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
                       </span>
                     </summary>
-                    <div className="pb-5">
+                    <div className="pb-4">
                       <Link className="btn-secondary btn-sm" href={`/workouts/log/new?day=${day.key}`}>Log this workout</Link>
                       {exercises(day)}
                     </div>
@@ -162,28 +165,28 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
         </>
       )}
 
-      <section className="mt-10">
-        <h2 className="text-2xl font-medium tracking-tight">Recent workouts</h2>
+      <section className="mt-8">
+        <h2 className="group-title">Recent workouts</h2>
         {recentError ? (
           <p className="alert-danger mt-4" role="alert">Your recent workouts could not be loaded. Please try again.</p>
         ) : !recent || recent.length === 0 ? (
-          <p className="mt-4 text-sm text-muted">No workouts logged yet.</p>
+          <p className="mt-4 text-muted">No workouts logged yet.</p>
         ) : (
-          <ul className="mt-4 grid gap-[30px] md:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-4 grid gap-4 md:gap-6 md:grid-cols-2 lg:grid-cols-3">
             {recent.map((log) => {
               // PostgREST returns the set count as a one-item list.
               const setCount = (log.workout_log_sets as unknown as { count: number }[])[0]?.count ?? 0;
               return (
-                <li className="card grid gap-3 !p-4" key={log.id}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-bold">{dayName(log.template_key, log.day_key)}</p>
-                      <p className="text-sm text-muted">{formatCalendarDate(log.performed_on)} · {setCount} {setCount === 1 ? "set" : "sets"}</p>
+                <li className="card !py-3" key={log.id}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{dayName(log.template_key, log.day_key)}</p>
+                      <p className="side-note">{formatCalendarDate(log.performed_on)} · {setCount} {setCount === 1 ? "set" : "sets"}</p>
                     </div>
-                    <Link className="shrink-0 text-sm font-semibold underline" href={`/workouts/log/${log.id}`}>Edit</Link>
-                  </div>
-                  <div className="flex justify-end">
-                    <DeleteWorkoutButton logId={log.id} />
+                    <div className="-mr-3 flex shrink-0 items-center">
+                      <Link aria-label="Edit" className="btn-icon" href={`/workouts/log/${log.id}`} title="Edit"><Icon className="size-5" name="edit" /></Link>
+                      <DeleteWorkoutButton logId={log.id} />
+                    </div>
                   </div>
                 </li>
               );

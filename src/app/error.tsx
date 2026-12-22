@@ -13,7 +13,7 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
   return (
     <PlainFrame>
       <p className="text-sm font-semibold uppercase tracking-wide text-accent-text">Something went wrong</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight">This page could not load</h1>
+      <h1 className="mt-2 page-title">This page could not load</h1>
       <p className="mt-3 text-muted">
         This is usually a brief connection problem. Your saved data is safe. Try again, or go back to Today.
       </p>
@@ -21,7 +21,7 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
         <button className="btn-primary" onClick={() => retry()} type="button">Try again</button>
         <Link className="btn-secondary" href="/dashboard">Go to Today</Link>
       </div>
-      {error.digest && <p className="mt-6 font-mono text-xs text-muted">Error code: {error.digest}</p>}
+      {error.digest && <p className="mt-6 font-mono side-note">Error code: {error.digest}</p>}
     </PlainFrame>
   );
 }

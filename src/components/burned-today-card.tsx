@@ -26,8 +26,8 @@ export function BurnedTodayCard({ burn, serverMinutes, className = "" }: { burn:
   const result = burnedToday({ ...burn, minutesSinceMidnight });
 
   // The weigh-in form is higher on the same page.
-  const weighInLink = <Link className="font-semibold text-ink underline" href="#weigh-in">Log a weigh-in</Link>;
-  const restingMissing = burn.hasDetails ? weighInLink : <Link className="font-semibold text-ink underline" href="/profile/target">Add your details in Me</Link>;
+  const weighInLink = <Link className="inline-flex min-h-11 items-center font-semibold text-ink underline" href="#weigh-in">Log a weigh-in</Link>;
+  const restingMissing = burn.hasDetails ? weighInLink : <Link className="inline-flex min-h-11 items-center font-semibold text-ink underline" href="/profile/target">Add your details in Me</Link>;
   const parts = [
     { name: "Resting", value: result.resting, missing: restingMissing },
     { name: "Workouts", value: result.workouts, missing: weighInLink },
@@ -44,19 +44,19 @@ export function BurnedTodayCard({ burn, serverMinutes, className = "" }: { burn:
           <span className="ml-2 text-base text-muted">kcal</span>
         </p>
       )}
-      {result.endOfDay !== null && <p className="mt-1 text-sm text-muted">About {formatKcal(result.endOfDay)} by end of day</p>}
+      {result.endOfDay !== null && <p className="mt-1 side-note">About {formatKcal(result.endOfDay)} by end of day</p>}
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {parts.map((part) => (
           <div className="tile p-3" key={part.name}>
-            <dt className="text-sm text-muted">{part.name}</dt>
-            <dd className={part.value === null ? "mt-1 text-sm" : "mt-1 text-lg font-bold tabular-nums"}>
+            <dt className="side-note">{part.name}</dt>
+            <dd className={part.value === null ? "mt-1" : "mt-1 text-lg font-medium tabular-nums"}>
               {part.value === null ? part.missing : formatKcal(part.value)}
             </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-4 text-sm text-muted">Burned calories are rough estimates. They do not change your calorie target.</p>
+      <p className="mt-4 side-note">Burned calories are rough estimates. They do not change your calorie target.</p>
     </section>
   );
 }

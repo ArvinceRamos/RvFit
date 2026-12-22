@@ -57,17 +57,17 @@ export default function Foods() {
   const total = query.data?.total ?? 0;
 
   const header = (
-    <Stack gap={14} style={{ paddingBottom: 12 }}>
+    <Stack gap={16} style={{ paddingBottom: 12 }}>
       <Txt tone="muted" variant="small">Nutrition values are per 100 g, from USDA FoodData Central.</Txt>
       <Field label="Search by name" maxLength={60} onChangeText={setText} placeholder="For example, chicken" returnKeyType="search" value={text} />
-      <Stack gap={6}>
+      <Stack gap={8}>
         <Txt variant="label">Role</Txt>
         <Row gap={8} wrap>
           <Chip label="All roles" onPress={() => { setRole(null); setLimit(foodPageSize); }} selected={role === null} />
           {foodRoles.map((value) => <Chip key={value} label={roleLabels[value]} onPress={() => { setRole(value); setLimit(foodPageSize); }} selected={role === value} />)}
         </Row>
       </Stack>
-      <Stack gap={6}>
+      <Stack gap={8}>
         <Txt variant="label">Raw or cooked</Txt>
         <Row gap={8} wrap>
           <Chip label="All" onPress={() => { setState(null); setLimit(foodPageSize); }} selected={state === null} />
@@ -75,7 +75,7 @@ export default function Foods() {
         </Row>
       </Stack>
       {query.isError ? <Alert tone="danger">The food library could not be loaded. Please try again.</Alert> : null}
-      {query.data && foods.length === 0 ? <Txt tone="muted" variant="small">No foods match your search.</Txt> : null}
+      {query.data && foods.length === 0 ? <Txt tone="muted">No foods match your search.</Txt> : null}
       {foods.length > 0 ? <Txt accessibilityRole="summary" tone="muted" variant="small">Showing {foods.length} of {total} {total === 1 ? "food" : "foods"}</Txt> : null}
       {query.isPending ? <Txt tone="muted" variant="small">Loading foods…</Txt> : null}
     </Stack>
@@ -100,17 +100,17 @@ export default function Foods() {
           ["Fiber", formatFiber(food.fiber_g_per_100g === null ? null : Number(food.fiber_g_per_100g))],
         ];
         return (
-          <Card compact>
+          <Card>
             <Stack gap={8}>
-              <Stack gap={2}>
+              <Stack gap={4}>
                 <Txt weight="medium">{food.name}</Txt>
                 <Txt tone="muted" variant="small">{roleLabels[food.role]} · {stateLabels[food.preparation_state]}</Txt>
               </Stack>
               <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
                 {facts.map(([name, value]) => (
                   <View key={name} style={{ width: "33.3%" }}>
-                    <Txt tone="muted" variant="xs">{name}</Txt>
-                    <Txt variant="small" weight="bold">{value}</Txt>
+                    <Txt tone="muted" variant="small">{name}</Txt>
+                    <Txt weight="semibold">{value}</Txt>
                   </View>
                 ))}
               </View>

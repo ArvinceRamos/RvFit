@@ -219,7 +219,7 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
   }
 
   return (
-    <form className="mt-6 grid grid-cols-1 gap-4" onSubmit={submit}>
+    <form className="mt-4 grid grid-cols-1 gap-4" onSubmit={submit}>
       {restored && (
         <div className="alert-warn flex flex-wrap items-center justify-between gap-3" role="status">
           <span>Restored your unsaved workout.</span>
@@ -227,13 +227,13 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
         </div>
       )}
       <div className="grid grid-cols-2 items-end gap-4 sm:grid-cols-3">
-        <label className="grid grid-cols-1 gap-1 text-sm font-semibold">
+        <label className="grid grid-cols-1 gap-1 font-semibold">
           Date
           <input className={fieldClass} onChange={(event) => setDate(event.target.value)} required suppressHydrationWarning type="date" value={date} />
         </label>
-        <div className="order-last col-span-2 flex items-center gap-3 text-sm font-semibold sm:col-span-1 sm:grid sm:gap-1">
+        <div className="order-last col-span-2 flex items-center gap-3 font-semibold sm:col-span-1 sm:grid sm:gap-1">
           <span id="weight-units-label">Weight units</span>
-          <div aria-labelledby="weight-units-label" className="segmented w-fit text-base" role="group">
+          <div aria-labelledby="weight-units-label" className="segmented w-fit" role="group">
             {(["metric", "imperial"] as const).map((option) => (
               <button
                 aria-pressed={units === option}
@@ -246,15 +246,15 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
             ))}
           </div>
         </div>
-        <label className="grid grid-cols-1 gap-1 text-sm font-semibold">
+        <label className="grid grid-cols-1 gap-1 font-semibold">
           Duration (minutes)
           <input autoComplete="off" className={fieldClass} inputMode="numeric" name="duration" onChange={(event) => setDuration(event.target.value)} type="text" value={duration} />
         </label>
       </div>
 
-      <p className="text-sm text-muted">Fill in the sets you did. Leave a set empty to skip it.</p>
+      <p className="text-muted">Fill in the sets you did. Leave a set empty to skip it.</p>
       {/* Placeholder effort guidance pending qualified review (docs/PHASE3.md). */}
-      <p className="tile px-3 py-2 text-sm"><span className="font-semibold">How hard?</span> <span className="text-muted">End each set when you could do about 1–3 more good reps. Stop if form breaks down or anything hurts.</span></p>
+      <p className="tile px-3 py-2"><span className="font-semibold">How hard?</span> <span className="text-muted">End each set when you could do about 1–3 more good reps. Stop if form breaks down or anything hurts.</span></p>
 
       {slots.map((slot) => {
         const entry = entries[slot.slotKey];
@@ -262,22 +262,22 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
         const amountLabel = choice.measure === "seconds" ? "Seconds" : "Reps";
         const weightLabel = `${choice.perDumbbell ? "Weight per dumbbell" : "Weight"} (${weightUnit(units)})`;
         return (
-          <section aria-label={choice.label} className="rounded-xl border border-line bg-card p-4" key={slot.slotKey} tabIndex={-1}>
-            <label className="grid grid-cols-1 text-sm font-semibold">
+          <section aria-label={choice.label} className="card" key={slot.slotKey} tabIndex={-1}>
+            <label className="grid grid-cols-1 font-semibold">
               <span className="sr-only">Exercise</span>
               <select className={fieldClass} onChange={(event) => chooseExercise(slot, event.target.value)} value={entry.exerciseKey}>
                 {slot.choices.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
               </select>
             </label>
-            <p className="mt-2 text-sm text-muted">Plan: {slot.planText}</p>
-            {choice.cue && <p className="mt-1 text-sm italic text-muted"><span className="sr-only">Form tip: </span>{choice.cue}</p>}
+            <p className="mt-2 text-muted">Plan: {slot.planText}</p>
+            {choice.cue && <p className="mt-1 side-note italic"><span className="sr-only">Form tip: </span>{choice.cue}</p>}
             {sessions && (() => {
               const last = sessions[entry.exerciseKey];
               // One suggestion at most: reaching the top of the range comes before the stuck tip.
               const prompt = last ? progressionPrompt(last, choice, slot.plannedSets, units) ?? (earlier?.stuck.includes(entry.exerciseKey) ? stuckTip(choice) : null) : null;
               return (
                 <>
-                  <p className="mt-1 text-sm text-muted">Last time: {last ? lastTimeText(last, choice.measure, units) : "not logged yet"}</p>
+                  <p className="mt-1 text-muted">Last time: {last ? lastTimeText(last, choice.measure, units) : "not logged yet"}</p>
                   {last && (
                     <button
                       aria-label={`Use last time for ${choice.label}`}
@@ -288,13 +288,13 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
                       Use last time
                     </button>
                   )}
-                  {prompt && <p className="mt-1 text-sm font-semibold text-ink">{prompt}</p>}
+                  {prompt && <p className="mt-1 font-semibold text-ink">{prompt}</p>}
                 </>
               );
             })()}
 
             {/* The column names show once. Each field keeps its full name for screen readers. */}
-            <div aria-hidden className={`mt-3 ${setRow} items-end text-sm`}>
+            <div aria-hidden className={`mt-3 ${setRow} items-end`}>
               <span>Set</span>
               <span>{amountLabel}</span>
               {choice.loaded && <span>{weightLabel}</span>}
@@ -304,7 +304,7 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
                 const plates = choice.loaded && isBarbellExercise(choice.key) ? plateText(set.weight, units) : null;
                 return (
                   <li className={`${setRow} items-center`} key={index}>
-                    <span className="text-sm font-semibold"><span className="sr-only">Set </span>{index + 1}</span>
+                    <span className="font-semibold"><span className="sr-only">Set </span>{index + 1}</span>
                     <input aria-label={`Set ${index + 1} ${amountLabel.toLowerCase()}`} className={fieldClass} inputMode="numeric" onChange={(event) => updateSet(slot.slotKey, index, { amount: event.target.value })} type="text" value={set.amount} />
                     {choice.loaded && (
                       <input aria-label={`Set ${index + 1} ${weightLabel.toLowerCase()}`} className={fieldClass} inputMode="decimal" onChange={(event) => updateSet(slot.slotKey, index, { weight: event.target.value })} type="text" value={set.weight} />
@@ -312,7 +312,7 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
                     {entry.sets.length > 1 && (
                       <button
                         aria-label={`Remove set ${index + 1}`}
-                        className="col-start-4 inline-flex size-11 items-center justify-center text-muted hover:text-ink"
+                        className="btn-icon col-start-4"
                         onClick={(event) => {
                           // The button goes away, so the focus moves to its exercise.
                           event.currentTarget.closest("section")?.focus({ preventScroll: true });
@@ -323,17 +323,18 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
                         <Icon className="size-4" name="close" />
                       </button>
                     )}
-                    {plates && <p className="col-span-full text-sm text-muted">{plates}</p>}
+                    {plates && <p className="col-span-full side-note">{plates}</p>}
                   </li>
                 );
               })}
             </ol>
             {entry.sets.length < maxSetsPerExercise && (
               <button
-                className="mt-1 min-h-11 text-sm font-semibold underline"
+                className="btn-ghost btn-sm -ml-3 mt-1"
                 onClick={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: [...current.sets, { ...blankSet }] }))}
                 type="button"
               >
+                <Icon name="add" />
                 Add set
               </button>
             )}

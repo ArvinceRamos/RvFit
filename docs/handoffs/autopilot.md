@@ -2,8 +2,8 @@
 
 Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/handoffs/redesign.md; each job has its own docs/handoffs/RD-<n>.md.
 
-- Done: RD-1 (see git log).
-- Next: RD-2.
+- Done: RD-1, RD-2 (see git log).
+- Next: RD-3.
 - Blocked: nothing.
 
 ## Rules for each job session
@@ -23,7 +23,10 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - A web form that calls a server action needs `.catch(...)` (src/lib/not-sent.ts).
 - Use Node 22: `%LOCALAPPDATA%/nvm/v22.23.4`. The default `node` is older. No Python. Most files use CRLF; `globals.css` uses LF.
 - `npm run build` and the full checks only with no dev server running. Local Supabase needs Docker.
-- e2e: after one build, run `E2E_PORT=3101 npx playwright test --project=phone --output=<folder>` and `E2E_PORT=3102 ... --project=desktop` side by side (about 5 minutes). Never four at once. Tests share one user; a click before the page is live is lost, so use `toPass`.
+- e2e: after one build, run `E2E_PORT=3101 npx playwright test --project=phone --output=<folder>` and `E2E_PORT=3102 ... --project=desktop` side by side (about 5 minutes). Never four at once. If log-ins take over 10 seconds (little free memory), run one size after the other: 3 minutes each. Tests share one user; a click before the page is live is lost, so use `toPass`.
+- Sizes and classes (RD-2): see "Text and gaps" and "Taps" in docs/UI-REFRESH.md. Phone twins are in `mobile/src/components/ui.tsx`: `Txt` variants (`metricMain`, `title`, `h1`, `section`, `small` for side notes, `xs` for charts only), `IconButton`, `Badge`, `Card`.
+- Phone app pictures: `SCREENS_APP=1 node scripts/screens.mjs <folder> [today,food]` with the preview on 8081 running.
+- When copying the repo for a build, exclude the root `data` folder by its full path. `/XD data` also drops `node_modules/caniuse-lite/data`, and the build fails.
 - Phone preview: launch config `mobile` (port 8081) at 390 px. Start it when no tests run; the first load takes over a minute.
 - Keep error text outside the `<label>`.
 - Hosted databases still need: the food seed, and migration `20261222010000_ux11_optional_training_answers.sql` before the new code goes live.

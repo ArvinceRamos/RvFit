@@ -64,7 +64,7 @@ function Choice({ name, checked, onChange, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <label className={`chip cursor-pointer px-4 py-2 ${checked ? "!border-accent !bg-accent text-on-accent" : ""}`}>
+    <label className={"chip cursor-pointer !px-4"}>
       <input checked={checked} className="sr-only" name={name} onChange={onChange} type="radio" />
       {children}
     </label>
@@ -80,19 +80,19 @@ function DayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Logged
   return (
     <article className="card grid content-start gap-4">
       <header>
-        <h3 className="text-lg font-bold">{formatShortDay(day.date)}</h3>
+        <h3 className="text-lg font-medium">{formatShortDay(day.date)}</h3>
         {logged && day.status === "planned" && (
-          <p className="text-sm text-muted">Planned for what is left after {logged.labels.length} logged {logged.labels.length === 1 ? "meal" : "meals"}.</p>
+          <p className="side-note">Planned for what is left after {logged.labels.length} logged {logged.labels.length === 1 ? "meal" : "meals"}.</p>
         )}
       </header>
 
-      {day.status === "met" && <p className="text-sm font-semibold">Already met. No meals planned.</p>}
-      {day.status === "meals_logged" && day.notes.map((note) => <p className="text-sm font-semibold" key={note}>{note}</p>)}
+      {day.status === "met" && <p className="font-semibold">Already met. No meals planned.</p>}
+      {day.status === "meals_logged" && day.notes.map((note) => <p className="font-semibold" key={note}>{note}</p>)}
 
       {day.meals.map((meal) => (
         <section key={meal.label}>
           <h4 className="font-semibold">{meal.label}{meal.kind === "shake" && <span className="font-normal text-muted"> · Shake</span>}</h4>
-          <ul className="mt-1 grid gap-0.5 text-sm">
+          <ul className="mt-1 grid gap-1">
             {meal.items.map((item) => (
               <li className="flex justify-between gap-3" key={item.food.id}>
                 <span className="min-w-0">{item.food.name}</span>
@@ -100,12 +100,12 @@ function DayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Logged
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-xs text-muted">{describeTotals(meal.totals)}</p>
+          <p className="mt-1 side-note">{describeTotals(meal.totals)}</p>
         </section>
       ))}
 
       {day.status === "planned" && (
-        <div className="border-t border-line pt-3 text-sm">
+        <div className="border-t border-line pt-3">
           <p className="font-semibold">Day plan: {formatKcal(day.totals.kcal)}</p>
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
             {rows.map((row) => (
@@ -214,22 +214,22 @@ export function MealPlannerForm({ foods, recentFoodIds, target, exclusions }: {
   }
 
   return (
-    <div className="mt-6 grid gap-8">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <section className="card grid content-start gap-5">
+    <div className="mt-6 grid gap-6">
+      <div className="card-grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <section className="card grid content-start gap-4">
           <h2 className="section-title">Plan</h2>
           <fieldset className="grid gap-2">
-            <legend className="mb-2 text-sm font-semibold">Length</legend>
+            <legend className="mb-2 font-semibold">Length</legend>
             <div className="flex flex-wrap gap-2">
               <Choice checked={length === "day"} name="length" onChange={() => { setLength("day"); changed(); }}>Day</Choice>
               <Choice checked={length === "week"} name="length" onChange={() => { setLength("week"); changed(); }}>Week</Choice>
             </div>
           </fieldset>
-          <label className="grid gap-1 text-sm font-semibold">
+          <label className="grid gap-1 font-semibold">
             {length === "day" ? "Date" : "Start date (7 days)"}
             <input className="field" onChange={(event) => { setStartDate(event.target.value); changed(); }} suppressHydrationWarning type="date" value={startDate} />
           </label>
-          <label className="grid gap-1 text-sm font-semibold">
+          <label className="grid gap-1 font-semibold">
             Meals per day
             <select className="field" onChange={(event) => { setMealsPerDay(Number(event.target.value)); changed(); }} value={mealsPerDay}>
               {mealCounts.map((count) => <option key={count} value={count}>{count}</option>)}
@@ -237,9 +237,9 @@ export function MealPlannerForm({ foods, recentFoodIds, target, exclusions }: {
           </label>
           {length === "week" ? (
             <fieldset className="grid gap-3">
-              <legend className="mb-1 text-sm font-semibold">Week rotation</legend>
+              <legend className="mb-1 font-semibold">Week rotation</legend>
               {plannerGroups.map((group) => (
-                <label className="grid gap-1 text-sm" key={group}>
+                <label className="grid gap-1" key={group}>
                   <span className="font-semibold">{groupLabels[group]}</span>
                   <select
                     className="field"
@@ -248,19 +248,19 @@ export function MealPlannerForm({ foods, recentFoodIds, target, exclusions }: {
                   >
                     {rotationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
-                  <span className="text-xs text-muted">{rotationOptions.find((option) => option.value === rotations[group])?.hint}</span>
+                  <span className="side-note">{rotationOptions.find((option) => option.value === rotations[group])?.hint}</span>
                 </label>
               ))}
             </fieldset>
           ) : (
-            <p className="text-sm text-muted">A day plan spreads all picked foods over its meals.</p>
+            <p className="side-note">A day plan spreads all picked foods over its meals.</p>
           )}
         </section>
 
         <section className="card grid content-start gap-6">
           <div>
             <h2 className="section-title">Foods you have</h2>
-            <p className="mt-1 text-sm text-muted">Up to {limits.max_foods_per_group} per group. Each meal uses one protein, one carb, and one fat food, plus a second one when a portion is full. Portions stay within normal sizes.</p>
+            <p className="mt-1 side-note">Up to {limits.max_foods_per_group} per group. Each meal uses one protein, one carb, and one fat food, plus a second one when a portion is full. Portions stay within normal sizes.</p>
           </div>
           {plannerGroups.map((group) => {
             const picked = picks[group];
@@ -270,7 +270,7 @@ export function MealPlannerForm({ foods, recentFoodIds, target, exclusions }: {
             return (
               <div className="grid gap-2" key={group}>
                 {full ? (
-                  <p className="text-sm font-semibold">{groupLabels[group]} <span className="font-normal text-muted">(the most for this group)</span></p>
+                  <p className="font-semibold">{groupLabels[group]} <span className="font-normal text-muted">(the most for this group)</span></p>
                 ) : (
                   <FoodAutocomplete
                     foods={foods.filter((food) => food.role === group && !pickedIds.has(food.id))}
@@ -287,21 +287,21 @@ export function MealPlannerForm({ foods, recentFoodIds, target, exclusions }: {
                 {picked.length > 0 && (
                   <ul aria-label={`Picked ${groupLabels[group]} foods`} className="flex flex-wrap gap-2">
                     {picked.map((food) => (
-                      <li className="inline-flex items-center gap-2 rounded-full border border-selected-edge bg-selected px-3 py-1 text-sm" key={food.id}>
+                      <li className="inline-flex items-center rounded-full border border-selected-edge bg-selected pl-3" key={food.id}>
                         {food.name}
-                        <button aria-label={`Remove ${food.name}`} className="font-bold text-muted hover:text-ink" onClick={() => removePick(group, food.id)} type="button"><Icon className="size-3.5" name="close" /></button>
+                        <button aria-label={`Remove ${food.name}`} className="btn-icon !rounded-full" onClick={() => removePick(group, food.id)} type="button"><Icon className="size-4" name="close" /></button>
                       </li>
                     ))}
                   </ul>
                 )}
                 {picked.some((food) => food.portion_class === "powder") && (
-                  <p className="text-xs text-muted">Whey is planned as a separate shake, in whole scoops, only when meals leave protein short.</p>
+                  <p className="side-note">Whey is planned as a separate shake, in whole scoops, only when meals leave protein short.</p>
                 )}
                 {!full && quick.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-muted">Quick picks:</span>
+                    <span className="side-note">Quick picks:</span>
                     {quick.map((food) => (
-                      <button className="chip !py-1 text-xs" key={food.id} onClick={() => addPick(group, food)} type="button">
+                      <button className="chip text-left" key={food.id} onClick={() => addPick(group, food)} type="button">
                         + {food.name}
                       </button>
                     ))}
@@ -317,21 +317,21 @@ export function MealPlannerForm({ foods, recentFoodIds, target, exclusions }: {
         <button className="btn-primary w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={busy || pickedCount === 0} onClick={makePreview} type="button">
           {busy && !preview ? "Planning…" : "Preview plan"}
         </button>
-        {pickedCount === 0 && <p className="text-sm text-muted">Pick at least one food to preview a plan.</p>}
-        {message && <p className="text-sm text-danger" role="alert">{message}</p>}
+        {pickedCount === 0 && <p className="text-muted">Pick at least one food to preview a plan.</p>}
+        {message && <p className="text-danger" role="alert">{message}</p>}
       </div>
 
       {preview && (
         <section className="grid gap-4">
           <h2 className="section-title">Preview</h2>
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="card-grid md:grid-cols-2 lg:grid-cols-3">
             {preview.days.map((day) => <DayCard day={day} key={day.date} logged={preview.logged[day.date]} />)}
           </div>
 
           {plannedMeals.length === 0 ? (
-            <p className="text-sm text-muted">Nothing to save. No meals were planned.</p>
+            <p className="text-muted">Nothing to save. No meals were planned.</p>
           ) : confirming ? (
-            <div aria-live="polite" className="flex flex-wrap items-center gap-3 text-sm">
+            <div aria-live="polite" className="flex flex-wrap items-center gap-3">
               <span>Save {plannedMeals.length} {plannedMeals.length === 1 ? "meal" : "meals"} to your log?</span>
               <button className="btn-primary disabled:opacity-60" disabled={busy} onClick={save} type="button">{busy ? "Saving…" : "Yes"}</button>
               <button className="btn-secondary disabled:opacity-60" disabled={busy} onClick={() => setConfirming(false)} type="button">No</button>
@@ -339,7 +339,7 @@ export function MealPlannerForm({ foods, recentFoodIds, target, exclusions }: {
           ) : (
             <button className="btn-primary w-fit" onClick={() => setConfirming(true)} type="button">Save as meals</button>
           )}
-          {saveError && <p className="text-sm text-danger" role="alert">{saveError}</p>}
+          {saveError && <p className="text-danger" role="alert">{saveError}</p>}
         </section>
       )}
     </div>

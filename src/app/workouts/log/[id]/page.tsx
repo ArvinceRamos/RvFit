@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuthFrame } from "@/components/auth-frame";
+import { BackLink } from "@/components/back-link";
 import { WorkoutLogForm, type WorkoutLogInitial } from "@/components/workout-log-form";
 import { isUuid } from "@/lib/meal";
 import { requireUser } from "@/lib/supabase/auth";
@@ -36,8 +36,8 @@ export default async function EditWorkoutLogPage({ params }: PageProps<"/workout
 
   return (
     <AuthFrame showNav>
-      <Link className="text-sm font-semibold underline" href="/workouts">Back to Train</Link>
-      <h1 className="mt-3 page-title">Edit {templateDay?.name ?? "workout"}</h1>
+      <BackLink href="/workouts">Back to Train</BackLink>
+      <h1 className="page-title">Edit {templateDay?.name ?? "workout"}</h1>
       {!rules || !templateDay || !slots ? (
         <p className="alert-danger mt-6" role="alert">This workout could not be loaded. Please try again.</p>
       ) : (

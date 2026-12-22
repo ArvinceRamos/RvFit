@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
 import { isCalendarDate } from "@/lib/meal";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { clearWorkoutDraft, readWorkoutDraft, workoutDraftKey, writeWorkoutDraft, type WorkoutDraft } from "@/lib/workout-draft";
@@ -10,13 +9,11 @@ import { isBarbellExercise, plateText } from "@/lib/workouts/plates";
 import { lastSessionSets, lastTimeText, progressionPrompt } from "@/lib/workouts/progression";
 import { stuckTip } from "@/lib/workouts/strength";
 import { DateStepper } from "~/components/date-stepper";
-import { Icon } from "~/components/icon";
 import { Screen } from "~/components/screen";
-import { Alert, Button, Chip, Field, Row, Segmented, Stack, TextLink, Tile, Txt } from "~/components/ui";
+import { Alert, Button, Card, Chip, Field, IconButton, Row, Segmented, Stack, Tile, Txt } from "~/components/ui";
 import { clockNow } from "~/lib/clock";
 import { refreshAll } from "~/lib/query";
 import { fetchLastSessions, saveWorkoutLog } from "~/services/workouts";
-import { useTheme } from "~/theme/theme";
 
 // The workout log form (web: src/components/workout-log-form.tsx). Unsaved sets are kept on the phone
 // as a draft, so leaving the screen or closing the app does not lose them.
@@ -47,7 +44,6 @@ function readDraft(key: string, slots: LogSlot[]): WorkoutDraft | null {
 }
 
 export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory }: { initial: WorkoutLogInitial; slots: LogSlot[]; units: PreferredUnits; showHistory: boolean }) {
-  const { colors } = useTheme();
   const today = clockNow().today;
   const draftKey = workoutDraftKey(initial.logId, initial.templateKey, initial.dayKey);
   // What the form shows with no draft: the saved log when editing, otherwise the plan.
@@ -180,23 +176,23 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
       {restored ? (
         <Alert tone="warn">
           <Row style={{ justifyContent: "space-between" }} wrap>
-            <Txt tone="warn" variant="small">Restored your unsaved workout.</Txt>
+            <Txt tone="warn">Restored your unsaved workout.</Txt>
             <Button onPress={discardDraft} size="sm" variant="secondary">Discard draft</Button>
           </Row>
         </Alert>
       ) : null}
       <DateStepper label="Date" onChange={setDate} today={today} value={date} />
       <Row align="flex-start">
-        <Stack gap={6} style={{ flex: 1 }}>
+        <Stack gap={8} style={{ flex: 1 }}>
           <Txt variant="label">Weight units</Txt>
           <Segmented label="Weight units" onChange={switchUnits} options={[{ value: "metric", label: weightUnit("metric") }, { value: "imperial", label: weightUnit("imperial") }]} value={units} />
         </Stack>
         <Field keyboardType="number-pad" label="Duration (minutes)" onChangeText={setDuration} style={{ flex: 1 }} value={duration} />
       </Row>
-      <Txt tone="muted" variant="small">Fill in the sets you did. Leave a set empty to skip it.</Txt>
+      <Txt tone="muted">Fill in the sets you did. Leave a set empty to skip it.</Txt>
       {/* Placeholder effort guidance pending qualified review (docs/PHASE3.md). */}
       <Tile>
-        <Txt variant="small"><Txt variant="small" weight="semibold">How hard?</Txt> <Txt tone="muted" variant="small">End each set when you could do about 1–3 more good reps. Stop if form breaks down or anything hurts.</Txt></Txt>
+        <Txt><Txt weight="semibold">How hard?</Txt> <Txt tone="muted">End each set when you could do about 1–3 more good reps. Stop if form breaks down or anything hurts.</Txt></Txt>
       </Tile>
 
       {slots.map((slot) => {
@@ -207,18 +203,20 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
         // One suggestion at most: reaching the top of the range comes before the stuck tip.
         const prompt = last ? progressionPrompt(last, choice, slot.plannedSets, units) ?? (earlier?.stuck.includes(entry.exerciseKey) ? stuckTip(choice) : null) : null;
         return (
-          <View key={slot.slotKey} style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, padding: 14, gap: 10 }}>
-            <Stack gap={6}>
+          <Card key={slot.slotKey} style={{ gap: 12 }}>
+            <Stack gap={8}>
               <Row style={{ justifyContent: "space-between" }}>
                 <Txt style={{ flex: 1 }} variant="h2">{choice.label}</Txt>
                 {slot.choices.length > 1 ? (
-                  <TextLink
+                  <Button
                     accessibilityLabel={choosing === slot.slotKey ? `Close the choices for ${choice.label}` : `Change ${choice.label}`}
                     onPress={() => setChoosing((open) => (open === slot.slotKey ? null : slot.slotKey))}
-                    tall
+                    size="sm"
+                    style={{ marginRight: -12 }}
+                    variant="ghost"
                   >
                     {choosing === slot.slotKey ? "Close" : "Change"}
-                  </TextLink>
+                  </Button>
                 ) : null}
               </Row>
               {choosing === slot.slotKey ? (
@@ -237,31 +235,29 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
                 </Row>
               ) : null}
             </Stack>
-            <Txt tone="muted" variant="small">Plan: {slot.planText}</Txt>
+            <Txt tone="muted">Plan: {slot.planText}</Txt>
             {choice.cue ? <Txt accessibilityLabel={`Form tip: ${choice.cue}`} style={{ fontStyle: "italic" }} tone="muted" variant="small">{choice.cue}</Txt> : null}
             {sessions ? (
-              <Stack gap={6}>
-                <Txt tone="muted" variant="small">Last time: {last ? lastTimeText(last, choice.measure, units) : "not logged yet"}</Txt>
+              <Stack gap={8}>
+                <Txt tone="muted">Last time: {last ? lastTimeText(last, choice.measure, units) : "not logged yet"}</Txt>
                 {last ? (
                   <Button accessibilityLabel={`Use last time for ${choice.label}`} onPress={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: lastSessionSets(last, choice, units) }))} size="sm" variant="secondary">
                     Use last time
                   </Button>
                 ) : null}
-                {prompt ? <Txt variant="small" weight="semibold">{prompt}</Txt> : null}
+                {prompt ? <Txt weight="semibold">{prompt}</Txt> : null}
               </Stack>
             ) : null}
             {entry.sets.map((set, index) => {
               const plates = choice.loaded && isBarbellExercise(choice.key) ? plateText(set.weight, units) : null;
               return (
                 <Stack gap={4} key={index}>
-                  <Row align="flex-end" gap={10}>
+                  <Row align="flex-end" gap={12}>
                     <Txt style={{ width: 48, paddingBottom: 12 }} variant="label">Set {index + 1}</Txt>
                     <Field accessibilityLabel={`Set ${index + 1} ${amountLabel.toLowerCase()}`} keyboardType="number-pad" label={amountLabel} labelHidden={index > 0} onChangeText={(amount) => updateSet(slot.slotKey, index, { amount })} style={{ flex: 1 }} value={set.amount} />
                     {choice.loaded ? <Field accessibilityLabel={`Set ${index + 1} weight${choice.perDumbbell ? " per dumbbell" : ""} (${weightUnit(units)})`} keyboardType="decimal-pad" label={`${choice.perDumbbell ? "Weight per dumbbell" : "Weight"} (${weightUnit(units)})`} labelHidden={index > 0} onChangeText={(weight) => updateSet(slot.slotKey, index, { weight })} style={{ flex: 1 }} value={set.weight} /> : null}
                     {entry.sets.length > 1 ? (
-                      <Pressable accessibilityLabel={`Remove set ${index + 1}`} accessibilityRole="button" onPress={() => removeSet(slot.slotKey, index)} style={{ width: 44, height: 46, alignItems: "center", justifyContent: "center" }}>
-                        <Icon color={colors.muted} name="close" size={16} />
-                      </Pressable>
+                      <IconButton icon="close" label={`Remove set ${index + 1}`} onPress={() => removeSet(slot.slotKey, index)} />
                     ) : null}
                   </Row>
                   {plates ? <Txt tone="muted" variant="small">{plates}</Txt> : null}
@@ -269,9 +265,9 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
               );
             })}
             {entry.sets.length < maxSetsPerExercise ? (
-              <Row style={{ marginLeft: -8 }}><TextLink onPress={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: [...current.sets, { ...blankSet }] }))} tall>Add set</TextLink></Row>
+              <Button icon="plus" onPress={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: [...current.sets, { ...blankSet }] }))} size="sm" style={{ marginLeft: -12 }} variant="ghost">Add set</Button>
             ) : null}
-          </View>
+          </Card>
         );
       })}
     </Screen>

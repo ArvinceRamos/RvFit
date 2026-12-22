@@ -88,4 +88,5 @@ export const fonts = {
 // Radius: 12 for controls and tiles, 14 for buttons, 22 for cards (web design system AU-9).
 export const radius = { control: 12, button: 14, buttonSm: 10, card: 22, pill: 999 };
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
+// The only gaps (RD-2). Cards sit 16 apart.
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };

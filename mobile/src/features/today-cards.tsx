@@ -48,7 +48,7 @@ export function DraftSaver() {
   if (!message) return null;
   return (
     <Alert tone={message.tone === "info" ? "warn" : message.tone}>
-      <Txt tone={message.tone === "danger" ? "danger" : message.tone === "info" ? "warn" : "ink"} variant="small">
+      <Txt tone={message.tone === "danger" ? "danger" : message.tone === "info" ? "warn" : "ink"}>
         {message.text}
         {message.profileLink ? <> <TextLink onPress={() => router.push("/me")}>Me</TextLink>.</> : null}
       </Txt>
@@ -70,21 +70,21 @@ export function SetupCard({ flags }: { flags: SetupFlags }) {
           <Txt variant="section">Get set up</Txt>
           <Txt tone="muted" variant="small">{doneCount} of {steps.length} done</Txt>
         </Row>
-        <ProgressBar height={6} value={doneCount / steps.length} />
+        <ProgressBar height={8} value={doneCount / steps.length} />
         {steps.map((step, index) => (
           <View
             key={step.key}
-            style={{ borderRadius: 12, borderWidth: 1, borderColor: step === next ? colors.selectedEdge : colors.line, backgroundColor: step === next ? colors.selected : "transparent", padding: 12, gap: 6 }}
+            style={{ borderRadius: 12, borderWidth: 1, borderColor: step === next ? colors.selectedEdge : colors.line, backgroundColor: step === next ? colors.selected : "transparent", padding: 12, gap: 8 }}
           >
             <Row gap={8}>
-              <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: step.done ? colors.accent : "transparent", borderWidth: step.done ? 0 : 1, borderColor: colors.edge }}>
-                {step.done ? <Icon color={colors.onAccent} name="check" size={12} strokeWidth={3} /> : <Txt tone="muted" variant="xs">{index + 1}</Txt>}
+              <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: step.done ? colors.accent : "transparent", borderWidth: step.done ? 0 : 1, borderColor: colors.edge }}>
+                {step.done ? <Icon color={colors.onAccent} name="check" size={12} strokeWidth={3} /> : <Txt tone="muted" variant="small">{index + 1}</Txt>}
               </View>
               <Txt accessibilityLabel={`${step.title} ${step.done ? "(done)" : "(not done yet)"}`} accessibilityRole="text" style={step.done ? { textDecorationLine: "line-through" } : undefined} tone={step.done ? "muted" : "ink"} variant="label">
                 {step.title}
               </Txt>
             </Row>
-            {!step.done ? <Txt tone="muted" variant="small">{step.detail}</Txt> : null}
+            {!step.done ? <Txt tone="muted">{step.detail}</Txt> : null}
             {step === next ? <Button onPress={() => router.push(toAppRoute(step.href))}>{step.action}</Button> : null}
           </View>
         ))}
@@ -114,7 +114,7 @@ export function NextStepCard({ setup, checkIn }: { setup: SetupFlags; checkIn: C
         {next.kind === "setup" ? (
           <Stack gap={4}>
             <Txt weight="semibold">{next.step.title}</Txt>
-            <Txt tone="muted" variant="small">{next.step.detail}</Txt>
+            <Txt tone="muted">{next.step.detail}</Txt>
           </Stack>
         ) : (
           <Txt>{next.message}</Txt>
@@ -125,7 +125,7 @@ export function NextStepCard({ setup, checkIn }: { setup: SetupFlags; checkIn: C
             <Button loading={accept.pending} loadingText="Saving…" onPress={() => void accept.run(next.suggestedKcal)} variant="secondary">Yes</Button>
           ) : null}
           <Button disabled={accept.pending} onPress={() => notNow(next.key)} variant="ghost">Not now</Button>
-          {next.kind !== "setup" ? <TextLink onPress={() => router.push("/progress")}>See why</TextLink> : null}
+          {next.kind !== "setup" ? <Button onPress={() => router.push("/progress")} variant="ghost">See why</Button> : null}
         </Row>
         <FormError message={accept.error} />
       </>

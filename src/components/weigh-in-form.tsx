@@ -39,7 +39,7 @@ export function WeighInForm({ preferredUnits, onSaved }: { preferredUnits: Prefe
       <form className="mt-4 grid gap-4" onSubmit={submit}>
         <Field label={`Weight (${weightUnit})`} name="weight" required value={fields.weight} onChange={updateField} />
         <details className="group">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
             Body measurements (optional)
             <span aria-hidden className="text-muted transition-transform group-open:rotate-90">▸</span>
           </summary>
@@ -65,5 +65,5 @@ function Field({ label, name, value, onChange, required = false }: {
   onChange: (name: keyof WeighInFields, value: string) => void;
   required?: boolean;
 }) {
-  return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}<input className="field w-full min-w-0" inputMode="decimal" name={name} onChange={(event) => onChange(name, event.target.value)} required={required} type="text" value={value} /></label>;
+  return <label className="grid min-w-0 gap-1 font-semibold">{label}<input className="field w-full min-w-0" inputMode="decimal" name={name} onChange={(event) => onChange(name, event.target.value)} required={required} type="text" value={value} /></label>;
 }

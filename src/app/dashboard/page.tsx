@@ -17,10 +17,10 @@ export default async function DashboardPage() {
       <div className="flex items-center justify-between gap-4">
         <h1 className="page-title">Today</h1>
         {!(result.ok && isFirstVisit(result.setup)) && (
-          <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href="/week">This week</Link>
+          <Link className="btn-secondary" href="/week">This week</Link>
         )}
       </div>
-      <p className="mt-1 text-sm text-muted">{greeting(user.user_metadata)}</p>
+      <p className="mt-1 side-note">{greeting(user.user_metadata)}</p>
       {/* Saves a guest draft from this browser after sign-in. Its action re-renders this page when it saves one. */}
       <AccountDraftSave />
       <DashboardView result={result} />

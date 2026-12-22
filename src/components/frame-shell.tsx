@@ -11,7 +11,7 @@ import { ThemeToggle } from "./theme-toggle";
 export function FrameShell({ children, nav, tabBar }: { children: React.ReactNode; nav?: React.ReactNode; tabBar?: React.ReactNode }) {
   const width = nav ? "max-w-6xl" : "max-w-xl";
   return (
-    <div className={`flex min-h-screen flex-col text-ink ${tabBar ? "pb-[var(--tab-bar-space)] md:pb-0" : ""}`}>
+    <div className={`app flex min-h-screen flex-col text-ink ${tabBar ? "pb-[var(--tab-bar-space)] md:pb-0" : ""}`}>
       {/* Sticky glass header: content scrolls under it, so the blur has something to do. */}
       <header className="surface-float sticky top-0 z-20 !rounded-none !border-x-0 !border-t-0 py-1.5 !shadow-none">
         {/* The side padding is inside the width, as in main, so the header lines up with the page. */}
@@ -22,7 +22,7 @@ export function FrameShell({ children, nav, tabBar }: { children: React.ReactNod
         </div>
       </header>
       {nav ? (
-        <main className={`mx-auto w-full ${width} flex-1 px-4 py-8 sm:px-5 sm:py-10`}>{children}</main>
+        <main className={`mx-auto w-full ${width} flex-1 px-4 py-6 sm:px-5 md:py-8`}>{children}</main>
       ) : (
         <main className={`mx-auto w-full ${width} flex-1 px-4 py-8 sm:px-5 sm:py-14`}>
           <div className="surface-float rounded-[28px] p-6 sm:p-8">{children}</div>

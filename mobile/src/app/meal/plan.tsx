@@ -64,7 +64,7 @@ export default function MealPlan() {
   if (!screen.data) return <ErrorView message={screen.error ?? "Your foods could not be loaded."} offline={screen.offline} onRetry={screen.retry} />;
   const { foods, context, recentFoodIds } = screen.data;
 
-  const intro = <Txt tone="muted" variant="small">Pick the foods you have. The plan fits your saved target as closely as these foods allow. It is a starting estimate, not a promise.</Txt>;
+  const intro = <Txt tone="muted">Pick the foods you have. The plan fits your saved target as closely as these foods allow. It is a starting estimate, not a promise.</Txt>;
   if (context.status === "error") {
     // Without saved allergies and avoided foods, show nothing rather than unfiltered foods.
     return <Screen>{intro}<Alert tone="danger">Your food settings could not be loaded. Please try again.</Alert></Screen>;
@@ -73,7 +73,7 @@ export default function MealPlan() {
     return (
       <Screen>
         {intro}
-        <Txt tone="muted" variant="small">Meal plans need a saved calorie target. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then save it to your account.</Txt>
+        <Txt tone="muted">Meal plans need a saved calorie target. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then save it to your account.</Txt>
       </Screen>
     );
   }
@@ -149,7 +149,7 @@ function PlannerForm({ foods, recentFoodIds, target, exclusions, intro }: { food
     <Stack gap={8}>
       {saveError ? <Alert tone="danger">{saveError}</Alert> : null}
       {plannedMeals.length === 0 ? (
-        <Txt tone="muted" variant="small">Nothing to save. No meals were planned.</Txt>
+        <Txt tone="muted">Nothing to save. No meals were planned.</Txt>
       ) : (
         <Button full loading={busy} loadingText="Saving…" onPress={save}>Save as meals</Button>
       )}
@@ -157,7 +157,7 @@ function PlannerForm({ foods, recentFoodIds, target, exclusions, intro }: { food
   ) : (
     <Stack gap={8}>
       {message ? <Alert tone="danger">{message}</Alert> : null}
-      {pickedCount === 0 ? <Txt tone="muted" variant="small">Pick at least one food to preview a plan.</Txt> : null}
+      {pickedCount === 0 ? <Txt tone="muted">Pick at least one food to preview a plan.</Txt> : null}
       <Button disabled={pickedCount === 0} full loading={busy} loadingText="Planning…" onPress={makePreview}>Preview plan</Button>
     </Stack>
   );
@@ -181,14 +181,14 @@ function PlannerForm({ foods, recentFoodIds, target, exclusions, intro }: { food
       ) : (
         <>
           <Card>
-            <Stack gap={14}>
+            <Stack gap={16}>
               <Txt variant="section">Plan</Txt>
-              <Stack gap={6}>
+              <Stack gap={8}>
                 <Txt variant="label">Length</Txt>
                 <Segmented label="Length" onChange={(value) => { setLength(value); changed(); }} options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }]} value={length} />
               </Stack>
               <DateStepper label={length === "day" ? "Date" : "Start date (7 days)"} onChange={(value) => { setStartDate(value); changed(); }} today={today} value={startDate} />
-              <Stack gap={6}>
+              <Stack gap={8}>
                 <Txt variant="label">Meals per day</Txt>
                 <Row gap={8} wrap>
                   {mealCounts.map((count) => <Chip key={count} label={String(count)} onPress={() => { setMealsPerDay(count); changed(); }} selected={mealsPerDay === count} />)}
@@ -198,15 +198,15 @@ function PlannerForm({ foods, recentFoodIds, target, exclusions, intro }: { food
                 <Stack gap={12}>
                   <Txt variant="label">Week rotation</Txt>
                   {plannerGroups.map((group) => (
-                    <Stack gap={6} key={group}>
-                      <Txt variant="small" weight="semibold">{groupLabels[group]}</Txt>
+                    <Stack gap={8} key={group}>
+                      <Txt weight="semibold">{groupLabels[group]}</Txt>
                       <Segmented
                         label={`${groupLabels[group]} rotation`}
                         onChange={(value) => { setRotations((current) => ({ ...current, [group]: value })); changed(); }}
                         options={rotationOptions.map((option) => ({ value: option.value, label: option.label }))}
                         value={rotations[group]}
                       />
-                      <Txt tone="muted" variant="xs">{rotationOptions.find((option) => option.value === rotations[group])?.hint}</Txt>
+                      <Txt tone="muted" variant="small">{rotationOptions.find((option) => option.value === rotations[group])?.hint}</Txt>
                     </Stack>
                   ))}
                 </Stack>
@@ -244,19 +244,19 @@ function PlannerForm({ foods, recentFoodIds, target, exclusions, intro }: { food
                     {picked.length > 0 ? (
                       <Row gap={8} wrap>
                         {picked.map((food) => (
-                          <View key={food.id} style={{ flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.selectedEdge, backgroundColor: colors.selected, paddingLeft: 12, paddingRight: 4, minHeight: 38 }}>
-                            <Txt variant="small">{food.name}</Txt>
-                            <Pressable accessibilityLabel={`Remove ${food.name}`} accessibilityRole="button" hitSlop={6} onPress={() => removePick(group, food.id)} style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center" }}>
+                          <View key={food.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.selectedEdge, backgroundColor: colors.selected, paddingLeft: 12, minHeight: 44 }}>
+                            <Txt>{food.name}</Txt>
+                            <Pressable accessibilityLabel={`Remove ${food.name}`} accessibilityRole="button" onPress={() => removePick(group, food.id)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
                               <Icon color={colors.muted} name="close" size={14} />
                             </Pressable>
                           </View>
                         ))}
                       </Row>
                     ) : null}
-                    {picked.some((food) => food.portion_class === "powder") ? <Txt tone="muted" variant="xs">Whey is planned as a separate shake, in whole scoops, only when meals leave protein short.</Txt> : null}
+                    {picked.some((food) => food.portion_class === "powder") ? <Txt tone="muted" variant="small">Whey is planned as a separate shake, in whole scoops, only when meals leave protein short.</Txt> : null}
                     {!full && quick.length > 0 ? (
-                      <Row gap={6} wrap>
-                        <Txt tone="muted" variant="xs">Quick picks:</Txt>
+                      <Row gap={8} wrap>
+                        <Txt tone="muted" variant="small">Quick picks:</Txt>
                         {quick.map((food) => <Chip key={food.id} label={`+ ${food.name}`} onPress={() => addPick(group, food)} />)}
                       </Row>
                     ) : null}
@@ -278,39 +278,39 @@ function PlanDayCard({ day, logged }: { day: PlannedDay<BuilderFood>; logged: Lo
     { name: "Fat", planned: day.totals.fat_g, budget: day.budget.fat_g },
   ];
   return (
-    <Card compact>
+    <Card>
       <Stack gap={12}>
-        <Stack gap={2}>
+        <Stack gap={4}>
           <Txt variant="h2">{formatShortDay(day.date)}</Txt>
           {logged && day.status === "planned" ? <Txt tone="muted" variant="small">Planned for what is left after {logged.labels.length} logged {logged.labels.length === 1 ? "meal" : "meals"}.</Txt> : null}
         </Stack>
-        {day.status === "met" ? <Txt variant="small" weight="semibold">Already met. No meals planned.</Txt> : null}
-        {day.status === "meals_logged" ? day.notes.map((note) => <Txt key={note} variant="small" weight="semibold">{note}</Txt>) : null}
+        {day.status === "met" ? <Txt weight="semibold">Already met. No meals planned.</Txt> : null}
+        {day.status === "meals_logged" ? day.notes.map((note) => <Txt key={note} weight="semibold">{note}</Txt>) : null}
         {day.meals.map((meal) => (
           <Stack gap={4} key={meal.label}>
             <Txt weight="semibold">{meal.label}{meal.kind === "shake" ? <Txt tone="muted"> · Shake</Txt> : null}</Txt>
             {meal.items.map((item) => (
               <Row key={item.food.id} style={{ justifyContent: "space-between" }}>
-                <Txt style={{ flex: 1 }} variant="small">{item.food.name}</Txt>
-                <Txt variant="small" weight="semibold">{describeAmount(item)}</Txt>
+                <Txt style={{ flex: 1 }}>{item.food.name}</Txt>
+                <Txt weight="semibold">{describeAmount(item)}</Txt>
               </Row>
             ))}
-            <Txt tone="muted" variant="xs">{describeTotals(meal.totals)}</Txt>
+            <Txt tone="muted" variant="small">{describeTotals(meal.totals)}</Txt>
           </Stack>
         ))}
         {day.status === "planned" ? (
-          <Stack gap={6}>
+          <Stack gap={8}>
             <Divider />
-            <Txt variant="small" weight="semibold">Day plan: {formatKcal(day.totals.kcal)}</Txt>
+            <Txt weight="semibold">Day plan: {formatKcal(day.totals.kcal)}</Txt>
             {rows.map((row) => (
               <Row key={row.name} style={{ justifyContent: "space-between" }}>
                 <Txt tone="muted" variant="small">{row.name}</Txt>
-                <Txt variant="small">{Math.round(row.planned)} / {formatGrams(row.budget)}</Txt>
+                <Txt>{Math.round(row.planned)} / {formatGrams(row.budget)}</Txt>
               </Row>
             ))}
             <Row style={{ justifyContent: "space-between" }}>
               <Txt tone="muted" variant="small">Fiber</Txt>
-              <Txt variant="small">{day.totals.fiber_g === null ? "Incomplete" : formatGrams(day.totals.fiber_g)}</Txt>
+              <Txt>{day.totals.fiber_g === null ? "Incomplete" : formatGrams(day.totals.fiber_g)}</Txt>
             </Row>
             {day.notes.map((note) => <Txt key={note} tone="muted" variant="small">{note}</Txt>)}
           </Stack>

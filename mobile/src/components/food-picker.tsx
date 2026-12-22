@@ -29,24 +29,24 @@ export function FoodPicker<T extends PickableFood>({
   const matches = nearest.length > 0 ? nearest : exact;
 
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       <Field autoCapitalize="none" label={label} maxLength={60} onChangeText={onValueChange} placeholder={placeholder} returnKeyType="search" value={value} />
       {typed && matches.length === 0 ? (
-        <Txt tone="muted" variant="small">{`No foods match “${value.trim()}”. Try a shorter word, or add its main ingredients.`}</Txt>
+        <Txt tone="muted">{`No foods match “${value.trim()}”. Try a shorter word, or add its main ingredients.`}</Txt>
       ) : null}
       {matches.length > 0 ? (
         <View accessibilityLabel={`${label} matches`} style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field, overflow: "hidden" }}>
-          {nearest.length > 0 ? <Txt style={{ paddingHorizontal: 12, paddingVertical: 8 }} tone="muted" variant="xs">Closest foods</Txt> : null}
+          {nearest.length > 0 ? <Txt style={{ paddingHorizontal: 12, paddingVertical: 8 }} tone="muted" variant="small">Closest foods</Txt> : null}
           {matches.map((food, index) => (
             <Pressable
               accessibilityHint="Adds this food"
               accessibilityRole="button"
               key={food.id}
               onPress={() => onSelect(food)}
-              style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 10, minHeight: 48, borderTopWidth: index === 0 && nearest.length === 0 ? 0 : 1, borderTopColor: colors.line, backgroundColor: pressed ? colors.selected : "transparent" })}
+              style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 12, minHeight: 48, borderTopWidth: index === 0 && nearest.length === 0 ? 0 : 1, borderTopColor: colors.line, backgroundColor: pressed ? colors.selected : "transparent" })}
             >
               <Txt weight="semibold">{food.name}</Txt>
-              <Txt tone="muted" variant="xs">{roleLabels[food.role]} · {stateLabels[food.preparation_state]}</Txt>
+              <Txt tone="muted" variant="small">{roleLabels[food.role]} · {stateLabels[food.preparation_state]}</Txt>
             </Pressable>
           ))}
         </View>

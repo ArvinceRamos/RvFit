@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deleteWorkoutLogAction } from "@/app/workouts/actions";
+import { Icon } from "@/components/icon";
 import { notSent } from "@/lib/not-sent";
 
 export function DeleteWorkoutButton({ logId }: { logId: string }) {
@@ -22,16 +23,16 @@ export function DeleteWorkoutButton({ logId }: { logId: string }) {
   }
 
   if (!asking) {
-    return <button className="text-sm font-semibold text-danger underline" onClick={() => setAsking(true)} type="button">Delete</button>;
+    return <button aria-label="Delete" className="btn-icon btn-icon-danger" onClick={() => setAsking(true)} title="Delete" type="button"><Icon className="size-5" name="delete" /></button>;
   }
   return (
     <div className="grid justify-items-end gap-1" role="group" aria-label="Confirm delete">
-      <p className="text-sm font-semibold">Delete this workout?</p>
-      <div className="flex gap-3">
-        <button className="text-sm font-semibold text-danger underline disabled:opacity-60" disabled={busy} onClick={confirmDelete} type="button">{busy ? "Deleting…" : "Yes"}</button>
-        <button className="text-sm font-semibold underline disabled:opacity-60" disabled={busy} onClick={() => { setAsking(false); setError(undefined); }} type="button">No</button>
+      <p className="font-semibold">Delete this workout?</p>
+      <div className="flex gap-2">
+        <button className="btn-danger-outline btn-sm" disabled={busy} onClick={confirmDelete} type="button">{busy ? "Deleting…" : "Yes"}</button>
+        <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setAsking(false); setError(undefined); }} type="button">No</button>
       </div>
-      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+      {error && <p className="text-danger" role="alert">{error}</p>}
     </div>
   );
 }

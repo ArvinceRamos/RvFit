@@ -7,6 +7,7 @@ import { formatSleepMinutes, type ActivityBlock } from "@/lib/activity/progress"
 import { BurnedTodayCard } from "@/components/burned-today-card";
 import { CheckInCard } from "@/components/check-in-card";
 import { FailedBlock } from "@/components/failed-block";
+import { Icon } from "@/components/icon";
 import { OtherActivityCard } from "@/components/other-activity-card";
 import { StepsSleepCard } from "@/components/steps-sleep-card";
 import { WeighInForm } from "@/components/weigh-in-form";
@@ -47,10 +48,10 @@ function shortWeek(date: string): string {
 
 function StatTile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="card !p-4">
-      <p className="text-sm text-muted">{label}</p>
+    <div className="card">
+      <p className="side-note">{label}</p>
       <p className="mt-1 metric">{value}</p>
-      <p className="mt-1 text-sm text-muted">{note}</p>
+      <p className="mt-1 side-note">{note}</p>
     </div>
   );
 }
@@ -74,12 +75,12 @@ function LatestWeightTile({ history, units, now, timeZone }: { history: WeighInR
       : `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(1)} ${unit} in ${changeDays} days (weekly avg)`;
 
   return (
-    <div className="rounded-[22px] bg-accent p-4 text-on-accent">
-      <p className="text-sm font-medium">Latest weight</p>
+    <div className="rounded-[22px] bg-accent p-4 text-on-accent md:p-6">
+      <p className="text-sm">Latest weight</p>
       <p className="mt-1 metric">{latest ? formatWeightKg(latest.weight_kg as number, units) : "—"}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
         <span>{latest ? dateFormat.format(new Date(latest.logged_at)) : "No weigh-ins yet"}</span>
-        {chip && <span className="rounded-full bg-on-accent px-2.5 py-0.5 text-xs font-semibold text-accent">{chip}</span>}
+        {chip && <span className="badge !bg-on-accent !text-accent">{chip}</span>}
       </div>
     </div>
   );
@@ -94,7 +95,7 @@ function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays:
   const share = planned ? Math.min(week.count / planned, 1) : 0;
 
   return (
-    <div className="card flex items-center gap-4 !p-4">
+    <div className="card flex items-center gap-4">
       {planned ? (
         <svg aria-label={`${week.count} of ${planned} planned workouts this week`} className="size-16 shrink-0 -rotate-90" role="img" viewBox="0 0 64 64">
           <circle className="stroke-track" cx="32" cy="32" fill="none" r={radius} strokeWidth="7" />
@@ -112,12 +113,12 @@ function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays:
         </svg>
       ) : null}
       <div className="min-w-0">
-        <p className="text-sm text-muted">Workouts this week</p>
+        <p className="side-note">Workouts this week</p>
         <p className="mt-1 metric">
           {week.count}
           {planned ? <span className="text-lg text-muted"> / {planned}</span> : null}
         </p>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 side-note">
           {failed ? "Your training days could not be loaded." : planned ? `Week of ${formatCalendarDate(week.week_start)}` : <Link className="font-semibold text-ink underline" href="/workouts/plan">Set training days</Link>}
         </p>
       </div>
@@ -183,7 +184,7 @@ function WeightChartCard({ hasWeighIns, initialPoints, units, now, timeZone }: {
           <line className="stroke-edge" strokeWidth="1" x1={chartBox.left} x2={plotRight} y1={baseline} y2={baseline} />
           <polyline className="stroke-muted" fill="none" points="56,200 150,170 240,185 330,130 420,150 510,90 620,70" strokeDasharray="6 8" strokeLinecap="round" strokeWidth="3" />
         </svg>
-        <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted">
+        <p className="absolute inset-0 grid place-items-center px-6 text-center text-muted">
           {loading ? "Loading your chart…" : hasWeighIns ? "No weigh-ins in this range. Try a longer one." : "Add your first weigh-in to start your chart."}
         </p>
       </div>
@@ -231,7 +232,7 @@ function WeightChartCard({ hasWeighIns, initialPoints, units, now, timeZone }: {
     <section className="card h-full">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="section-title">Weight chart</h2>
-        <div aria-label="Chart range" className="segmented text-sm" role="group">
+        <div aria-label="Chart range" className="segmented" role="group">
           {chartRanges.map((option) => (
             <button
               aria-pressed={range === option.key}
@@ -262,7 +263,7 @@ function KcalStrip({ days, targetKcal }: { days: KcalDay[]; targetKcal: number |
     <section className="card">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="section-title">{kcalTitle}</h3>
-        <p className="text-sm text-muted">
+        <p className="side-note">
           {targetKcal === "error" ? "Your target could not be loaded." : targetKcal === null ? "Meals ticked as eaten" : <>Target <span className="font-semibold text-ink">{formatKcal(targetKcal)}</span> a day</>}
         </p>
       </div>
@@ -292,7 +293,7 @@ function ActivityListCard({ title, block, format }: { title: string; block: Acti
   return (
     <section className="card h-full">
       <h3 className="section-title">{title}</h3>
-      <p className="mt-3 text-sm text-muted">7-day average</p>
+      <p className="mt-3 side-note">7-day average</p>
       {average.status === "ok" ? (
         <p className="metric">{format(average.value)}</p>
       ) : (
@@ -300,7 +301,7 @@ function ActivityListCard({ title, block, format }: { title: string; block: Acti
       )}
       <ol className="mt-3 divide-y divide-line">
         {days.map((day) => (
-          <li className="flex items-center justify-between gap-4 py-2 text-sm" key={day.date}>
+          <li className="flex items-center justify-between gap-4 py-2" key={day.date}>
             <time dateTime={day.date}>{formatCalendarDate(day.date)}</time>
             <span className={day.value === null ? "text-muted" : "font-semibold"}>
               {day.value === null ? "—" : format(day.value)}
@@ -323,9 +324,10 @@ function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
           const current = index === ordered.length - 1;
           return (
             <li className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" key={week.week_start}>
-              <span className={`text-sm ${current ? "font-semibold text-ink" : "text-muted"}`}>{week.count}</span>
+              <span className={`text-xs ${current ? "font-semibold text-ink" : "text-muted"}`}>{week.count}</span>
               <span className={`w-full rounded-t-lg ${current ? "bg-accent" : "bg-track"}`} style={{ height: `${Math.max(4, (week.count / most) * 100)}px` }} />
-              <span className="text-xs text-muted">{shortWeek(week.week_start)}</span>
+              {/* On a phone every second week, ending with this one: eight dates do not fit side by side. */}
+              <span className={`whitespace-nowrap text-xs text-muted ${(ordered.length - index) % 2 === 1 ? "" : "invisible sm:visible"}`}>{shortWeek(week.week_start)}</span>
               <span className="sr-only">Week of {formatCalendarDate(week.week_start)}: {week.count} {week.count === 1 ? "workout" : "workouts"}{current ? " (this week)" : ""}</span>
             </li>
           );
@@ -339,12 +341,12 @@ function StrengthRows({ entries, units }: { entries: StrengthEntry[]; units: Pre
   return (
     <ul className="divide-y divide-line">
       {entries.map((entry) => (
-        <li className="py-3 text-sm" key={entry.key}>
+        <li className="py-3" key={entry.key}>
           <div className="flex items-baseline justify-between gap-4">
             <h4 className="min-w-0 font-semibold">{entry.name}</h4>
             <span className={entry.first ? "shrink-0 text-right font-semibold" : "shrink-0 text-right text-muted"}>{strengthChangeText(entry, units)}</span>
           </div>
-          <dl className="mt-1 grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-muted">
+          <dl className="mt-1 grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-2 gap-y-1 side-note">
             {([["First", entry.first], ["Latest", entry.latest]] as const).map(([label, best]) => best && (
               <Fragment key={label}>
                 <dt>{label}</dt>
@@ -366,11 +368,11 @@ function StrengthCard({ strength, units }: { strength: { entries: StrengthEntry[
   return (
     <section className="card">
       <h3 className="section-title">Strength</h3>
-      <p className="mt-1 text-sm text-muted">{strengthListNote}{limited && ` ${strengthLimitNote}`}</p>
+      <p className="mt-1 side-note">{strengthListNote}{limited && ` ${strengthLimitNote}`}</p>
       <div className="mt-2"><StrengthRows entries={entries.slice(0, strengthListShown)} units={units} /></div>
       {rest.length > 0 && (
         <details className="group border-t border-line">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
             {rest.length} more {rest.length === 1 ? "exercise" : "exercises"}
             <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
           </summary>
@@ -399,14 +401,14 @@ function DeleteWeighInButton({ weighInId }: { weighInId: string }) {
   }
 
   if (!asking) {
-    return <button className="mt-1 text-sm font-semibold text-danger underline" onClick={() => setAsking(true)} type="button">Delete</button>;
+    return <button aria-label="Delete" className="btn-icon btn-icon-danger -mr-3" onClick={() => setAsking(true)} title="Delete" type="button"><Icon className="size-5" name="delete" /></button>;
   }
   return (
-    <div aria-label="Confirm delete" className="mt-2 grid gap-1" role="group">
+    <div aria-label="Confirm delete" className="grid justify-items-end gap-1" role="group">
       <p className="font-semibold">Delete this weigh-in?</p>
-      <div className="flex gap-3">
-        <button className="font-semibold text-danger underline disabled:opacity-60" disabled={busy} onClick={confirmDelete} type="button">{busy ? "Deleting…" : "Delete"}</button>
-        <button className="font-semibold underline disabled:opacity-60" disabled={busy} onClick={() => { setAsking(false); setError(undefined); }} type="button">Cancel</button>
+      <div className="flex gap-2">
+        <button className="btn-danger-outline btn-sm" disabled={busy} onClick={confirmDelete} type="button">{busy ? "Deleting…" : "Delete"}</button>
+        <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setAsking(false); setError(undefined); }} type="button">Cancel</button>
       </div>
       {error && <p className="text-danger" role="alert">{error}</p>}
     </div>
@@ -417,16 +419,16 @@ function DeleteWeighInButton({ weighInId }: { weighInId: string }) {
 function HistoryCard({ history, units, timeZone }: { history: WeighInRow[]; units: PreferredUnits; timeZone: string }) {
   const { dateFormat } = momentFormats(timeZone);
   return (
-    <details className="card group">
+    <details className="card group !py-2">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
         <h3 className="section-title">History</h3>
-        <span className="flex items-center gap-2 text-sm text-muted">
+        <span className="flex items-center gap-2 side-note">
           {history.length === 0 ? "No weigh-ins yet" : `Last ${history.length === 1 ? "weigh-in" : `${history.length} weigh-ins`}`}
           <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
         </span>
       </summary>
       {history.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">No weigh-ins saved yet.</p>
+        <p className="mt-3 text-muted">No weigh-ins saved yet.</p>
       ) : (
         <ol className="mt-3 divide-y divide-line">
           {history.map((row) => {
@@ -436,13 +438,13 @@ function HistoryCard({ history, units, timeZone }: { history: WeighInRow[]; unit
               row.hips_cm !== null && `Hips ${formatLengthCm(row.hips_cm, units)}`,
             ].filter(Boolean);
             return (
-              <li className="py-3 text-sm" key={row.id}>
-                <div className="flex items-center justify-between gap-4">
-                  <time dateTime={row.logged_at}>{dateFormat.format(new Date(row.logged_at))}</time>
+              <li className="py-1" key={row.id}>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <time className="mr-auto" dateTime={row.logged_at}>{dateFormat.format(new Date(row.logged_at))}</time>
                   <span className="font-semibold">{row.weight_kg === null ? "No weight" : formatWeightKg(row.weight_kg, units)}</span>
+                  <DeleteWeighInButton weighInId={row.id} />
                 </div>
-                {measurements.length > 0 && <p className="mt-1 text-muted">{measurements.join(" · ")}</p>}
-                <DeleteWeighInButton weighInId={row.id} />
+                {measurements.length > 0 && <p className="side-note pb-2">{measurements.join(" · ")}</p>}
               </li>
             );
           })}
@@ -452,19 +454,17 @@ function HistoryCard({ history, units, timeZone }: { history: WeighInRow[]; unit
   );
 }
 
-const jumpLink = "inline-flex min-h-11 items-center text-sm font-semibold underline";
-
 // The answer to "is it working?" (see progressAnswer), with links to the check-in card and the weigh-in form below.
 function AnswerCard({ answer, goalLabel, unitsFailed, showCheckIn }: { answer: ProgressAnswer; goalLabel: string | null; unitsFailed: boolean; showCheckIn: boolean }) {
   return (
     <section aria-label="Is it working?" className="card h-full">
-      {goalLabel && <p className="text-sm text-muted">Goal: <span className="font-semibold text-ink">{goalLabel}</span></p>}
+      {goalLabel && <p className="side-note">Goal: <span className="font-semibold text-ink">{goalLabel}</span></p>}
       <p className="text-xl font-medium">{answer.text}</p>
-      {answer.detail && <p className="mt-1 text-sm text-muted">{answer.detail}</p>}
+      {answer.detail && <p className="mt-1 text-muted">{answer.detail}</p>}
       {unitsFailed && <p className="alert-warn mt-2">Your units could not be loaded, so weights are in kg for now.</p>}
-      <p className="mt-1 flex flex-wrap gap-x-5">
-        {showCheckIn && <a className={jumpLink} href="#check-in">See your check-in</a>}
-        {!unitsFailed && <a className={jumpLink} href="#weigh-in">Add a weigh-in</a>}
+      <p className="mt-3 flex flex-wrap gap-2">
+        {showCheckIn && <a className="btn-secondary" href="#check-in">See your check-in</a>}
+        {!unitsFailed && <a className="btn-secondary" href="#weigh-in">Add a weigh-in</a>}
       </p>
     </section>
   );
@@ -473,8 +473,8 @@ function AnswerCard({ answer, goalLabel, unitsFailed, showCheckIn }: { answer: P
 // One part of the page. A plain div: each block inside is its own section.
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mt-4 grid gap-5">
-      <h2 className="text-2xl font-medium tracking-tight">{title}</h2>
+    <div className="card-grid mt-2">
+      <h2 className="group-title">{title}</h2>
       {children}
     </div>
   );
@@ -494,8 +494,8 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
   const units = result.units === "error" ? "metric" : result.units;
   const shownCheckIn = checkIn && checkIn !== "error" && (keepCheckIn || checkInReady(checkIn)) ? checkIn : null;
   return (
-    <div className="mt-6 grid gap-5 md:gap-[30px]">
-      <div className="grid gap-5 md:grid-cols-3 md:gap-[30px]">
+    <div className="mt-6 card-grid">
+      <div className="card-grid md:grid-cols-3">
         <AnswerCard
           answer={progressAnswer({ checkIn, chart, units, now, timeZone })}
           goalLabel={goalPaceLabel(goal, pace)}
@@ -507,11 +507,11 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
         </div>
       </div>
 
-      {shownCheckIn && <CheckInCard checkIn={shownCheckIn} className="" onSaved={() => setKeepCheckIn(true)} units={units} />}
+      {shownCheckIn && <CheckInCard checkIn={shownCheckIn} onSaved={() => setKeepCheckIn(true)} units={units} />}
       {checkIn === "error" && <FailedBlock as="h2" title="Target check-in" what="Your check-in" />}
 
       <Group title="Weight">
-        <div className="grid gap-5 md:grid-cols-3 md:gap-[30px]">
+        <div className="card-grid md:grid-cols-3">
           {/* A number typed in the wrong unit would be saved wrong, so without the units there is no form. */}
           {result.units === "error" ? <FailedBlock title="Add a weigh-in" what="Your units" /> : <WeighInForm preferredUnits={units} />}
           {history === "error" ? <FailedBlock title="Latest weight" what="Your latest weight" /> : <LatestWeightTile history={history} now={now} timeZone={timeZone} units={units} />}
@@ -528,7 +528,7 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
       </Group>
 
       <Group title="Training">
-        <div className="grid gap-5 md:grid-cols-3 md:gap-[30px]">
+        <div className="card-grid md:grid-cols-3">
           {weeks === "error" ? <FailedBlock className="md:col-span-3" title="Workouts" what="Your workouts" /> : (
             <>
               <div className="md:col-span-2"><WorkoutBars weeks={weeks} /></div>
@@ -540,7 +540,7 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
       </Group>
 
       <Group title="Activity">
-        <div className="grid gap-5 md:grid-cols-2 md:gap-[30px]">
+        <div className="card-grid md:grid-cols-2">
           {activity === "error" ? <FailedBlock className="md:col-span-2" title="Steps and sleep, last 7 days" what="Your steps and sleep" /> : (
             <>
               <ActivityListCard block={activity.steps} format={(value) => value.toLocaleString("en-US")} title="Steps" />

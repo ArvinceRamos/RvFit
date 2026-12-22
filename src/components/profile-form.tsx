@@ -55,10 +55,10 @@ function Field({ label, value, onChange, hint, error }: { label: string; value: 
   const errorId = useId();
   return (
     <div className="min-w-0">
-      <label className="grid min-w-0 content-start gap-1 text-sm font-semibold">
+      <label className="grid min-w-0 content-start gap-1 font-semibold">
         {label}
         <input aria-describedby={error ? errorId : undefined} aria-invalid={error ? true : undefined} className={fieldClass} inputMode="decimal" onChange={(event) => onChange(event.target.value)} type="text" value={value} />
-        {hint && <span className="text-xs font-normal text-muted">{hint}</span>}
+        {hint && <span className="side-note">{hint}</span>}
       </label>
       <FieldError id={errorId} message={error} />
     </div>
@@ -165,15 +165,15 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
   }
 
   return (
-    <div className="mt-8 grid gap-[30px]">
+    <div className="card-grid mt-4 md:mt-6">
       <div className="scroll-mt-20" id="update-target" ref={formRef}>
-        <p className="text-sm text-muted">Your target is <span className="font-semibold text-ink">{current.kcal.toLocaleString("en-US")} kcal</span> a day. Change your details, then recalculate. Nothing is saved until you press Save.</p>
+        <p className="text-muted">Your target is <span className="font-semibold text-ink">{current.kcal.toLocaleString("en-US")} kcal</span> a day. Change your details, then recalculate. Nothing is saved until you press Save.</p>
 
         {/* A two-column bento on wide screens: setup and details on top, activity beside goal below. One column on smaller screens. */}
-        <div className="mt-5 grid gap-[30px] lg:grid-cols-2">
-          <section className="card grid gap-5">
+        <div className="card-grid mt-4 lg:grid-cols-2">
+          <section className="card grid gap-4">
             <fieldset>
-              <legend className="text-sm font-semibold">How to set the target</legend>
+              <legend className="font-semibold">How to set the target</legend>
               <div className="mt-2 grid gap-2">
                 <button aria-pressed={details.method === "calculated"} className={choiceClass} onClick={() => update({ method: "calculated" })} type="button">Calculate from my details</button>
                 <button aria-pressed={details.method === "manual"} className={choiceClass} onClick={() => update({ method: "manual" })} type="button">Enter my own target</button>
@@ -181,8 +181,8 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
             </fieldset>
 
             <fieldset>
-              <legend className="text-sm font-semibold">Units</legend>
-              <div className="segmented mt-2 text-sm">
+              <legend className="font-semibold">Units</legend>
+              <div className="segmented mt-2">
                 {(["metric", "imperial"] as const).map((option) => (
                   <button
                     aria-pressed={details.units === option}
@@ -198,7 +198,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
           </section>
 
           <section className="card">
-            <h2 className="text-sm font-semibold">Your details</h2>
+            <h2 className="font-semibold">Your details</h2>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <Field
                 hint={latestWeightKg !== null ? "From your latest weigh-in. A new value is saved as a new weigh-in." : undefined}
@@ -229,7 +229,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
                     )}
                   </div>
                   <fieldset className="min-w-0 self-end" {...groupError("sex-error", errors.sex)}>
-                    <legend className="text-sm font-semibold">Sex (used in the calorie formula): Male / Female</legend>
+                    <legend className="font-semibold">Sex (used in the calorie formula): Male / Female</legend>
                     <div className="mt-1 grid grid-cols-2 gap-2">
                       {(["male", "female"] as const).map((option) => (
                         <button aria-pressed={details.sex === option} className={`${choiceClass} capitalize`} key={option} onClick={() => update({ sex: option })} type="button">{option}</button>
@@ -246,12 +246,12 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
             <>
               <section className="card">
                 <fieldset {...groupError("activity-error", errors.activity)}>
-                  <legend className="text-sm font-semibold">Activity level</legend>
+                  <legend className="font-semibold">Activity level</legend>
                   <div className="mt-2 grid gap-2">
                     {activityOptions.map((option) => (
                       <label className="flex cursor-pointer gap-3 rounded-xl border border-edge bg-field p-3" key={option.value}>
                         <input checked={details.activity === option.value} name="activity" onChange={() => update({ activity: option.value })} type="radio" value={option.value} />
-                        <span><span className="block font-semibold">{option.title}</span><span className="block text-sm text-muted">{option.detail}</span></span>
+                        <span><span className="block font-semibold">{option.title}</span><span className="block side-note">{option.detail}</span></span>
                       </label>
                     ))}
                   </div>
@@ -261,12 +261,12 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
 
               <section className="card">
                 <fieldset {...groupError("goal-error", errors.goal)}>
-                  <legend className="text-sm font-semibold">Goal</legend>
+                  <legend className="font-semibold">Goal</legend>
                   <div className="mt-2 grid gap-2">
                     {goalOptions.filter((option) => !noLoss || option.value !== "lose").map((option) => (
                       <button aria-pressed={details.goal === option.value} className={`${choiceClass} w-full`} key={option.value} onClick={() => update({ goal: option.value })} type="button">
                         <span className="block">{option.title}</span>
-                        <span className="mt-1 block text-sm font-normal text-muted">{option.detail}</span>
+                        <span className="mt-1 block side-note">{option.detail}</span>
                       </button>
                     ))}
                   </div>
@@ -275,14 +275,14 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
                 </fieldset>
 
                 {(details.goal === "lose" || details.goal === "gain") && (
-                  <fieldset className="mt-5 border-t border-line pt-4" {...groupError("pace-error", errors.pace)}>
+                  <fieldset className="mt-4 border-t border-line pt-4" {...groupError("pace-error", errors.pace)}>
                     <legend className="sr-only">How fast?</legend>
-                    <p aria-hidden className="text-sm font-semibold">How fast?</p>
+                    <p aria-hidden className="font-semibold">How fast?</p>
                     <div className="mt-2 grid gap-2">
                       {paceOptions[details.goal].map((option) => (
                         <button aria-pressed={details.pace === option.value} className={`${choiceClass} w-full`} key={option.value} onClick={() => update({ pace: option.value })} type="button">
                           <span className="block">{option.title}</span>
-                          <span className="mt-1 block text-sm font-normal text-muted">{option.detail}</span>
+                          <span className="mt-1 block side-note">{option.detail}</span>
                         </button>
                       ))}
                     </div>
@@ -294,7 +294,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
           )}
         </div>
 
-        <div className="mt-[30px] grid gap-3">
+        <div className="mt-4 grid gap-3 md:mt-6">
           <div aria-live="polite">
             {error ? (
               <p className="alert-danger">{error}</p>
@@ -302,7 +302,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
               message && <p className="alert-success">{message} <Link className="font-semibold underline" href="/profile">See it in Me</Link></p>
             )}
           </div>
-          {preview && preview.key !== detailsKey && <p className="text-sm text-muted">Your details changed. Recalculate to see the new target.</p>}
+          {preview && preview.key !== detailsKey && <p className="text-muted">Your details changed. Recalculate to see the new target.</p>}
           <button className="btn-primary w-fit" onClick={recalculate} type="button">Recalculate</button>
         </div>
       </div>
@@ -310,13 +310,13 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
       {showPreview && (
         <section aria-live="polite" className="card scroll-mt-6" ref={resultRef}>
           <h2 className="section-title">New target</h2>
-          <p className="mt-3 metric">{targetKcal.toLocaleString("en-US")} kcal</p>
-          <p className="mt-1 text-sm text-muted">Not saved yet. This is a starting estimate, not an exact number.</p>
+          <p className="mt-3"><span className="metric-main">{targetKcal.toLocaleString("en-US")}</span> <span className="ml-1 text-xl font-medium">kcal</span></p>
+          <p className="mt-1 side-note">Not saved yet. This is a starting estimate, not an exact number.</p>
           {preview.computed.floor_explanation && <p className="mt-3 alert-warn">{preview.computed.floor_explanation}</p>}
-          {preview.computed.body_log && <p className="mt-3 text-sm text-muted">Your new weight will be saved as a weigh-in.</p>}
+          {preview.computed.body_log && <p className="mt-3 text-muted">Your new weight will be saved as a weigh-in.</p>}
 
-          <h3 className="mt-5 font-bold">Daily macros</h3>
-          <p className="mt-1 text-sm text-muted">Edit grams if needed. Your calorie target stays at {targetKcal.toLocaleString("en-US")} kcal.</p>
+          <h3 className="mt-4 font-semibold">Daily macros</h3>
+          <p className="mt-1 text-muted">Edit grams if needed. Your calorie target stays at {targetKcal.toLocaleString("en-US")} kcal.</p>
           <div className="mt-3 grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
             {macroFields.map(([name, label]) => (
               <Field key={name} label={`${label} (g)`} onChange={(value) => setMacros((text) => (text ? { ...text, [name]: value } : text))} value={macros[name]} />
@@ -326,7 +326,7 @@ export function ProfileForm({ profile, current, latestWeightKg }: { profile: Sav
           {mismatch?.ok && mismatch.data.warning && (
             <p className="mt-3 alert-warn">Your macro calories differ from the target by more than 5%. This is a warning only; your calorie target has not changed.</p>
           )}
-          <p className="mt-3 text-sm text-muted">Fiber is included in carbohydrates.</p>
+          <p className="mt-3 side-note">Fiber is included in carbohydrates.</p>
           <button className="mt-4 btn-primary w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={saving || Boolean(macroError)} onClick={save} type="button">
             {saving ? "Saving…" : "Save new target"}
           </button>

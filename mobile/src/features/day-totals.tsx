@@ -14,6 +14,9 @@ export function CaloriesLeft({ target, totals, plannedKcal }: { target: DailyTar
   const { colors } = useTheme();
   if (!target) return <DayTotals target={null} totals={totals} />;
   const over = Math.round(target.kcal - totals.kcal) < 0;
+  // "1,233 kcal left" with the number large and the words beside it. "Target reached" has no number.
+  const remaining = describeRemaining(target.kcal - totals.kcal, "kcal");
+  const [, value, words] = /^([\d,]+) (.+)$/.exec(remaining) ?? [];
   const macros = [
     { name: "Protein", eaten: totals.protein_g, goal: target.protein_g },
     { name: "Carbs", eaten: totals.carbs_g, goal: target.carbs_g },
@@ -21,15 +24,22 @@ export function CaloriesLeft({ target, totals, plannedKcal }: { target: DailyTar
   ];
   return (
     <Stack gap={8}>
-      <Txt accessibilityRole="summary" tone={over ? "warn" : "ink"} variant="metric">{describeRemaining(target.kcal - totals.kcal, "kcal")}</Txt>
+      {value ? (
+        <Txt accessibilityRole="summary" tone={over ? "warn" : "ink"}><Txt tone={over ? "warn" : "ink"} variant="metricMain">{value}</Txt><Txt tone={over ? "warn" : "ink"} variant="section">{"  "}{words}</Txt></Txt>
+      ) : (
+        <Txt accessibilityRole="summary" variant="h1">{remaining}</Txt>
+      )}
       <ProgressBar color={over ? colors.warn : colors.accent} label="Calories eaten" value={progressPercent(totals.kcal, target.kcal) / 100} />
       <Txt tone="muted" variant="small">{number(totals.kcal)} eaten of {number(target.kcal)} kcal{plannedKcal > 0 ? ` · +${number(plannedKcal)} planned` : ""}</Txt>
-      <Row gap={12} style={{ justifyContent: "space-between" }} wrap>
+      <Row gap={12}>
         {macros.map((macro) => (
-          <Txt key={macro.name} tone="muted" variant="small">{macro.name} <Txt variant="small" weight="semibold">{number(macro.eaten)}/{formatGrams(macro.goal)}</Txt></Txt>
+          <Stack gap={0} key={macro.name} style={{ flex: 1 }}>
+            <Txt tone="muted" variant="small">{macro.name}</Txt>
+            <Txt weight="semibold">{number(macro.eaten)}/{formatGrams(macro.goal)}</Txt>
+          </Stack>
         ))}
       </Row>
-      <Row><TextLink onPress={() => router.push({ pathname: "/glossary", params: { term: "Macros" } })} tone="muted">What are macros?</TextLink></Row>
+      <Row style={{ marginLeft: -8, marginBottom: -8 }}><TextLink onPress={() => router.push({ pathname: "/glossary", params: { term: "Macros" } })} tall tone="muted">What are macros?</TextLink></Row>
     </Stack>
   );
 }
@@ -40,7 +50,7 @@ export function DayTotals({ target, totals, plannedKcal = 0 }: { target: DailyTa
   const { colors } = useTheme();
   if (!target) {
     return (
-      <Txt tone="muted" variant="small">
+      <Txt tone="muted">
         Totals need a saved calorie target. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then save it to your account.
       </Txt>
     );
@@ -57,8 +67,8 @@ export function DayTotals({ target, totals, plannedKcal = 0 }: { target: DailyTa
   ];
 
   return (
-    <Stack gap={14}>
-      <Stack gap={6}>
+    <Stack gap={16}>
+      <Stack gap={8}>
         <Row style={{ justifyContent: "space-between", alignItems: "baseline" }} wrap>
           <Txt accessibilityRole="summary">
             <Txt variant="metric">{number(totals.kcal)}</Txt>
@@ -69,20 +79,20 @@ export function DayTotals({ target, totals, plannedKcal = 0 }: { target: DailyTa
         <ProgressBar color={caloriesOver ? colors.warn : colors.accent} label="Calories eaten" value={progressPercent(totals.kcal, target.kcal) / 100} />
         {plannedKcal > 0 ? <Txt tone="muted" variant="small">+{number(plannedKcal)} kcal planned, not ticked as eaten yet.</Txt> : null}
       </Stack>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         {tiles.map((tile) => {
           const over = tile.left !== null && Math.round(tile.left) < 0;
           return (
             <Tile key={tile.name} style={{ flexBasis: "46%", flexGrow: 1, gap: 4 }}>
               <Txt tone="muted" variant="small">{tile.name}</Txt>
-              <Txt style={{ fontSize: tile.eaten === null ? 16 : tile.primary ? 22 : 18, fontVariant: ["tabular-nums"] }} weight="bold">
+              <Txt style={{ fontSize: tile.eaten === null ? 16 : tile.primary ? 24 : 18, lineHeight: tile.primary ? 32 : 28, fontVariant: ["tabular-nums"] }} weight="medium">
                 {tile.eaten === null ? "Incomplete" : formatGrams(tile.eaten)}
               </Txt>
               <Txt tone="muted" variant="small">of {formatGrams(tile.goal)}</Txt>
               {tile.eaten !== null ? (
                 <>
-                  <ProgressBar color={over ? colors.warn : colors.accent} height={6} value={progressPercent(tile.eaten, tile.goal) / 100} />
-                  <Txt tone={over ? "warn" : "ink"} variant="small" weight="semibold">{describeRemaining(tile.goal - tile.eaten, "g")}</Txt>
+                  <ProgressBar color={over ? colors.warn : colors.accent} height={8} value={progressPercent(tile.eaten, tile.goal) / 100} />
+                  <Txt tone={over ? "warn" : "ink"} weight="semibold">{describeRemaining(tile.goal - tile.eaten, "g")}</Txt>
                 </>
               ) : null}
             </Tile>

@@ -132,7 +132,7 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
 
   return (
     <>
-      <Txt tone="muted" variant="small">Your target is <Txt variant="small" weight="semibold">{current.kcal.toLocaleString("en-US")} kcal</Txt> a day. Change your details, then recalculate. Nothing is saved until you press Save.</Txt>
+      <Txt tone="muted">Your target is <Txt weight="semibold">{current.kcal.toLocaleString("en-US")} kcal</Txt> a day. Change your details, then recalculate. Nothing is saved until you press Save.</Txt>
       <Card>
         <Stack gap={16}>
           <Stack gap={8}>
@@ -140,14 +140,14 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
             <Choice onPress={() => update({ method: "calculated" })} selected={details.method === "calculated"} title="Calculate from my details" />
             <Choice onPress={() => update({ method: "manual" })} selected={details.method === "manual"} title="Enter my own target" />
           </Stack>
-          <Stack gap={6}>
+          <Stack gap={8}>
             <Txt variant="label">Units</Txt>
             <Segmented label="Units" onChange={switchUnits} options={[{ value: "metric", label: "Metric (kg, cm)" }, { value: "imperial", label: "Imperial (lb, ft, in)" }]} value={details.units} />
           </Stack>
         </Stack>
       </Card>
       <Card onLayout={place("weight", "targetKcal", "age", "height", "feet", "inches", "sex")}>
-        <Stack gap={14}>
+        <Stack gap={16}>
           <Txt variant="label">Your details</Txt>
           <NumberField
             error={errors.weight}
@@ -191,10 +191,10 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
           </Card>
         </>
       ) : null}
-      <Stack gap={10}>
+      <Stack gap={12}>
         {error ? <Alert tone="danger">{error}</Alert> : null}
-        {message ? <Alert tone="success"><Txt variant="small">{message} <TextLink onPress={() => router.navigate("/me")}>See it in Me</TextLink></Txt></Alert> : null}
-        {preview && preview.key !== detailsKey ? <Txt tone="muted" variant="small">Your details changed. Recalculate to see the new target.</Txt> : null}
+        {message ? <Alert tone="success"><Txt>{message} <TextLink onPress={() => router.navigate("/me")}>See it in Me</TextLink></Txt></Alert> : null}
+        {preview && preview.key !== detailsKey ? <Txt tone="muted">Your details changed. Recalculate to see the new target.</Txt> : null}
         <Button full onPress={recalculate}>Recalculate</Button>
       </Stack>
 
@@ -206,10 +206,10 @@ export function ProfileForm({ profile, current, latestWeightKg, scrollRef }: { p
               <Txt variant="metric">{targetKcal.toLocaleString("en-US")} kcal</Txt>
               <Txt tone="muted" variant="small">Not saved yet. This is a starting estimate, not an exact number.</Txt>
               {preview.computed.floor_explanation ? <Alert tone="warn">{preview.computed.floor_explanation}</Alert> : null}
-              {preview.computed.body_log ? <Txt tone="muted" variant="small">Your new weight will be saved as a weigh-in.</Txt> : null}
-              <Txt weight="bold">Daily macros</Txt>
-              <Txt tone="muted" variant="small">Edit grams if needed. Your calorie target stays at {targetKcal.toLocaleString("en-US")} kcal.</Txt>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+              {preview.computed.body_log ? <Txt tone="muted">Your new weight will be saved as a weigh-in.</Txt> : null}
+              <Txt weight="semibold">Daily macros</Txt>
+              <Txt tone="muted">Edit grams if needed. Your calorie target stays at {targetKcal.toLocaleString("en-US")} kcal.</Txt>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
                 {macroFields.map(([name, label]) => (
                   <NumberField decimal={false} key={name} label={`${label} (g)`} onChangeText={(value) => setMacros((text) => (text ? { ...text, [name]: value } : text))} style={{ flexBasis: "46%", flexGrow: 1 }} value={macros[name]} />
                 ))}

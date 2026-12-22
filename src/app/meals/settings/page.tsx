@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { AuthFrame } from "@/components/auth-frame";
+import { BackLink } from "@/components/back-link";
 import { FoodSettingsForm, type AvoidableFood } from "@/components/food-settings-form";
 import { foodSettingsData } from "@/lib/preferences";
 import { requireUser } from "@/lib/supabase/auth";
@@ -16,8 +16,8 @@ export default async function FoodSettingsPage() {
 
   return (
     <AuthFrame showNav>
-      <Link className="text-sm font-semibold underline" href="/meals">Back to Food</Link>
-      <h1 className="mt-3 page-title">Food settings</h1>
+      <BackLink href="/meals">Back to Food</BackLink>
+      <h1 className="page-title">Food settings</h1>
       {data ? (
         <FoodSettingsForm foods={data.foods as AvoidableFood[]} initial={data.initial} offeredTags={data.offeredTags} />
       ) : (

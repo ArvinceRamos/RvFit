@@ -76,11 +76,11 @@ function FoodSettingsForm({ initial, offeredTags, foods }: { initial: FoodSettin
   return (
     <Screen footer={footer}>
       <Card>
-        <Stack gap={10}>
+        <Stack gap={12}>
           <Txt variant="section">Allergies</Txt>
-          <Txt tone="muted" variant="small">{allergenNotice}</Txt>
+          <Txt tone="muted">{allergenNotice}</Txt>
           {offeredTags.length === 0 ? (
-            <Txt tone="muted" variant="small">No allergy options are available yet.</Txt>
+            <Txt tone="muted">No allergy options are available yet.</Txt>
           ) : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {offeredTags.map((tag) => (
@@ -94,9 +94,9 @@ function FoodSettingsForm({ initial, offeredTags, foods }: { initial: FoodSettin
       </Card>
 
       <Card>
-        <Stack gap={10}>
+        <Stack gap={12}>
           <Txt variant="section">Foods to avoid</Txt>
-          <Txt tone="muted" variant="small">These foods will not be suggested. This is separate from allergies.</Txt>
+          <Txt tone="muted">These foods will not be suggested. This is separate from allergies.</Txt>
           {foodRoles.map((role) => {
             const roleFoods = foods.filter((food) => food.role === role);
             if (roleFoods.length === 0) return null;
@@ -104,12 +104,12 @@ function FoodSettingsForm({ initial, offeredTags, foods }: { initial: FoodSettin
             const open = openRole === role;
             return (
               <View key={role} style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.tile }}>
-                <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenRole(open ? null : role)} style={{ flexDirection: "row", alignItems: "center", padding: 12, minHeight: 46 }}>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenRole(open ? null : role)} style={{ flexDirection: "row", alignItems: "center", padding: 12, minHeight: 44 }}>
                   <Txt style={{ flex: 1 }} variant="label">{roleLabels[role]} ({selectedCount} selected)</Txt>
                   <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}><Icon color={colors.muted} name="chevron-down" /></View>
                 </Pressable>
                 {open ? (
-                  <View style={{ borderTopWidth: 1, borderTopColor: colors.line, padding: 8, gap: 6 }}>
+                  <View style={{ borderTopWidth: 1, borderTopColor: colors.line, padding: 8, gap: 8 }}>
                     {roleFoods.map((food) => (
                       <Checkbox
                         checked={values.avoidedFoodIds.includes(food.id)}

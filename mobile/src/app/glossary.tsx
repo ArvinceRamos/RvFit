@@ -23,10 +23,10 @@ export default function Glossary() {
       <Txt tone="muted">What the words in RvFit mean.</Txt>
       {GLOSSARY.map(({ group, terms }) => (
         <Card key={group} onLayout={terms.some(({ term }) => term === wanted) ? (event) => placed("card", event.nativeEvent.layout.y) : undefined}>
-          <Stack gap={14}>
+          <Stack gap={16}>
             <Txt variant="section">{group}</Txt>
             {terms.map(({ term, meaning }) => (
-              <Stack gap={2} key={term} onLayout={term === wanted ? (event) => placed("entry", event.nativeEvent.layout.y) : undefined}>
+              <Stack gap={4} key={term} onLayout={term === wanted ? (event) => placed("entry", event.nativeEvent.layout.y) : undefined}>
                 <Txt weight="semibold">{term}</Txt>
                 <Txt style={{ lineHeight: 24 }} tone="muted">{meaning}</Txt>
               </Stack>

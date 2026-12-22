@@ -28,11 +28,11 @@ export function AccountCard({ email, name }: { email: string; name: string }) {
   }
 
   return (
-    <section className="card mt-5 md:mt-[30px]">
+    <section className="card mt-4 md:mt-6">
       <h2 className="section-title">Account</h2>
-      <p className="mt-2 text-sm text-muted">Signed in as {email}</p>
+      <p className="mt-2 side-note">Signed in as {email}</p>
       <form className="mt-3 max-w-sm" onSubmit={submit}>
-        <label className="text-sm font-semibold" htmlFor="display-name">Name (optional)</label>
+        <label className="font-semibold" htmlFor="display-name">Name (optional)</label>
         <div className="mt-1 flex gap-2">
           <input
             aria-describedby="display-name-hint"
@@ -49,12 +49,12 @@ export function AccountCard({ email, name }: { email: string; name: string }) {
             {saving ? "Saving…" : "Save name"}
           </button>
         </div>
-        <p className="mt-1 text-xs text-muted" id="display-name-hint">Used for the greeting on Today.</p>
+        <p className="mt-1 side-note" id="display-name-hint">Used for the greeting on Today.</p>
         <div aria-live="polite">{message && <p className={`mt-3 ${message.ok ? "alert-success" : "alert-danger"}`}>{message.text}</p>}</div>
       </form>
       <div className="mt-4 max-w-sm border-t border-line pt-2">
         <div className="flex min-h-11 items-center justify-between gap-3">
-          <span className="text-sm font-semibold">Appearance</span>
+          <span className="font-semibold">Appearance</span>
           <ThemeToggle />
         </div>
         <div className="mt-1"><LogoutButton /></div>

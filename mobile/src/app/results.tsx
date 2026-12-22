@@ -96,20 +96,20 @@ export default function Results() {
       <Card>
         <Stack gap={12}>
           <Txt variant="eyebrow">Your starting estimate</Txt>
-          <Txt style={{ fontSize: 40, lineHeight: 46, letterSpacing: -1 }} variant="h1">{formatKcal(target.target_kcal)}</Txt>
+          <Txt accessibilityRole="header" variant="metricMain">{formatKcal(target.target_kcal)}</Txt>
           <Txt tone="muted">This is a starting estimate, not an exact number. Compare it with your weight trend over time, then decide whether to edit your target.</Txt>
           {target.floor_explanation ? <Alert tone="warn">{target.floor_explanation}</Alert> : null}
           {target.maintenance_kcal !== undefined && rate ? (
-            <Row align="stretch" gap={10}>
+            <Row align="stretch" gap={12}>
               <Tile style={{ flex: 1, gap: 4 }}>
                 <Txt tone="muted" variant="small"><TextLink onPress={() => openGlossary("Maintenance")}>Maintenance</TextLink> estimate</Txt>
                 <Txt variant="h2">{formatKcal(target.maintenance_kcal)}</Txt>
-                <Txt tone="muted" variant="xs">About what keeps your weight the same.</Txt>
+                <Txt tone="muted" variant="small">About what keeps your weight the same.</Txt>
               </Tile>
               <Tile style={{ flex: 1, gap: 4 }}>
                 <Txt tone="muted" variant="small">Expected change</Txt>
                 <Txt variant="h2">{/^[+−]/.test(rate) ? `About ${rate}` : "About the same weight"}</Txt>
-                <Txt tone="muted" variant="xs">A rough guide. Real change varies and slows over time.</Txt>
+                <Txt tone="muted" variant="small">A rough guide. Real change varies and slows over time.</Txt>
               </Tile>
             </Row>
           ) : null}
@@ -122,12 +122,12 @@ export default function Results() {
             <Txt variant="section">Daily macros</Txt>
             <TextLink onPress={() => openGlossary("Macros")} tone="muted">What are macros?</TextLink>
           </Row>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
             {macroLabels.map(([name, label]) => (
               <Tile key={name} style={{ flexBasis: "47%", flexGrow: 1, gap: 4 }}>
                 <Txt tone="muted" variant="small">{label}</Txt>
                 <Txt variant="h2">{formatGrams(displayedMacros[name])}</Txt>
-                <Txt tone="muted" variant="xs">{macroNotes[name]}</Txt>
+                <Txt tone="muted" variant="small">{macroNotes[name]}</Txt>
               </Tile>
             ))}
           </View>
@@ -136,15 +136,15 @@ export default function Results() {
           ) : null}
           {/* Most people keep the suggested grams, so editing stays folded away. */}
           <Tile style={{ padding: 0 }}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: adjustOpen }} onPress={() => setAdjustOpen((open) => !open)} style={{ flexDirection: "row", alignItems: "center", padding: 14, minHeight: 46 }}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: adjustOpen }} onPress={() => setAdjustOpen((open) => !open)} style={{ flexDirection: "row", alignItems: "center", padding: 16, minHeight: 44 }}>
               <Txt style={{ flex: 1 }} variant="label">Adjust (optional)</Txt>
               <View style={{ transform: [{ rotate: adjustOpen ? "180deg" : "0deg" }] }}>
                 <Icon color={colors.muted} name="chevron-down" />
               </View>
             </Pressable>
             {adjustOpen ? (
-              <Stack gap={12} style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
-                <Txt tone="muted" variant="small">Edit grams if you like. Your calorie target stays at {formatKcal(target.target_kcal)}.</Txt>
+              <Stack gap={12} style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+                <Txt tone="muted">Edit grams if you like. Your calorie target stays at {formatKcal(target.target_kcal)}.</Txt>
                 {macroLabels.map(([name, label]) => (
                   <NumberField decimal={false} key={name} label={`${label} (g)`} onChangeText={(value) => editMacro(name, value)} value={typed[name] ?? displayedMacros[name].toString()} />
                 ))}
@@ -167,9 +167,9 @@ function SaveTargets({ state }: { state: AccountState }) {
   if (state === "has-target") {
     return (
       <Card>
-        <Stack gap={10}>
+        <Stack gap={12}>
           <Txt variant="h2">You already have saved targets</Txt>
-          <Txt tone="muted" variant="small">These new numbers are not saved. To change your target, recalculate it in Me.</Txt>
+          <Txt tone="muted">These new numbers are not saved. To change your target, recalculate it in Me.</Txt>
           <Button full onPress={() => router.replace("/me")}>Go to Me</Button>
           <Button full onPress={() => router.replace("/today")} variant="secondary">Back to Today</Button>
         </Stack>
@@ -179,9 +179,9 @@ function SaveTargets({ state }: { state: AccountState }) {
   if (state === "no-target") {
     return (
       <Card>
-        <Stack gap={10}>
+        <Stack gap={12}>
           <Txt variant="h2">Save these targets</Txt>
-          <Txt tone="muted" variant="small">They will be used for your meals, suggestions, and progress.</Txt>
+          <Txt tone="muted">They will be used for your meals, suggestions, and progress.</Txt>
           {/* Today saves the draft from this phone and confirms it. */}
           <Button full onPress={() => router.replace("/today")}>Save to my account</Button>
         </Stack>
@@ -190,7 +190,7 @@ function SaveTargets({ state }: { state: AccountState }) {
   }
   return (
     <Card>
-      <Stack gap={10}>
+      <Stack gap={12}>
         <Txt variant="h2">Keep these numbers</Txt>
         <Txt tone="muted" variant="small">
           A free account saves your targets and unlocks meal plans, beginner workouts, and progress tracking. Until then, they stay only on this phone.

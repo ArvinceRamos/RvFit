@@ -54,9 +54,9 @@ export function CheckInCard({ checkIn, units, onSaved, onEditTarget }: { checkIn
     const trend = (
       <Txt tone="muted" variant="small">
         {`Over your last ${checkIn.windowDays} days, your weight trend is about `}
-        <Txt variant="small" weight="semibold">{formatWeeklyRate(checkIn.observedKgPerWeek, units)}</Txt>
+        <Txt weight="semibold">{formatWeeklyRate(checkIn.observedKgPerWeek, units)}</Txt>
         {`. Your ${checkIn.expectedKgPerWeek === 0 ? "goal" : "pace"} aims for about `}
-        <Txt variant="small" weight="semibold">{formatWeeklyRate(checkIn.expectedKgPerWeek, units)}</Txt>.
+        <Txt weight="semibold">{formatWeeklyRate(checkIn.expectedKgPerWeek, units)}</Txt>.
       </Txt>
     );
     if (checkIn.status === "on_track") {
@@ -73,7 +73,7 @@ export function CheckInCard({ checkIn, units, onSaved, onEditTarget }: { checkIn
         <>
           {trend}
           <Alert tone="warn">{UNDERWEIGHT_LOSS_MESSAGE}</Alert>
-          <Txt tone="muted" variant="xs"><TextLink onPress={editTarget}>{editTargetWords("goal", formBelow)}</TextLink></Txt>
+          <Txt tone="muted" variant="small"><TextLink onPress={editTarget}>{editTargetWords("goal", formBelow)}</TextLink></Txt>
         </>
       );
     } else if (checkIn.status === "log_first") {
@@ -81,7 +81,7 @@ export function CheckInCard({ checkIn, units, onSaved, onEditTarget }: { checkIn
         <>
           {trend}
           <Alert tone="warn">{logFirstMessage(checkIn.loggedDays)}</Alert>
-          <Txt tone="muted" variant="xs"><TextLink onPress={() => router.push("/meal/new")}>Add a meal</TextLink></Txt>
+          <Txt tone="muted" variant="small"><TextLink onPress={() => router.push("/meal/new")}>Add a meal</TextLink></Txt>
         </>
       );
     } else if (checkIn.status === "at_floor") {
@@ -96,15 +96,15 @@ export function CheckInCard({ checkIn, units, onSaved, onEditTarget }: { checkIn
       body = (
         <>
           {trend}
-          <Tile style={{ gap: 8, padding: 14 }}>
+          <Tile style={{ gap: 8, padding: 16 }}>
             <Txt weight="semibold">{`Suggestion: go from ${formatKcal(suggested - checkIn.changeKcal)} to ${formatKcal(suggested)} a day`}</Txt>
             <Txt tone="muted" variant="small">
               {adjustReason(checkIn)} Daily weight swings with water and food, so give any change 2–3 weeks before judging it.
             </Txt>
             <Button loading={accept.pending} loadingText="Saving…" onPress={() => use(suggested)} size="sm">{`Use ${formatKcal(suggested)}`}</Button>
-            <Txt tone="muted" variant="xs">Saves a new target. Your goal, pace and macro split stay the same.</Txt>
+            <Txt tone="muted" variant="small">Saves a new target. Your goal, pace and macro split stay the same.</Txt>
             <FormError message={accept.error} />
-            <Txt tone="muted" variant="xs">
+            <Txt tone="muted" variant="small">
               Prefer another number? <TextLink onPress={editTarget}>{editTargetWords("target", formBelow)}</TextLink>.
             </Txt>
           </Tile>
@@ -115,7 +115,7 @@ export function CheckInCard({ checkIn, units, onSaved, onEditTarget }: { checkIn
 
   return (
     <Card>
-      <Stack gap={10}>
+      <Stack gap={12}>
         <Txt variant="section">Target check-in</Txt>
         <Txt tone="muted" variant="small">Every few weeks, RvFit compares your weight trend with the pace you chose and may suggest a small calorie change.</Txt>
         {body}

@@ -29,7 +29,7 @@ export function Bar({ percent, over }: { percent: number; over: boolean }) {
 export function DayTotals({ target, totals, plannedKcal = 0 }: { target: DailyTargets | null; totals: MealTotals; plannedKcal?: number }) {
   if (!target) {
     return (
-      <p className="mt-3 text-sm text-muted">
+      <p className="mt-3 text-muted">
         Totals need a saved calorie target. <Link className="font-semibold underline" href="/start">Set up a target</Link>, then save it to your account.
       </p>
     );
@@ -67,15 +67,15 @@ function DayTotalsBody({ target, totals, plannedKcal }: { target: DailyTargets; 
           </p>
         </div>
         <Bar over={caloriesOver} percent={progressPercent(totals.kcal, target.kcal)} />
-        {plannedKcal > 0 && <p className="mt-2 text-sm text-muted">+{number(plannedKcal)} kcal planned, not ticked as eaten yet.</p>}
+        {plannedKcal > 0 && <p className="mt-2 side-note">+{number(plannedKcal)} kcal planned, not ticked as eaten yet.</p>}
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tiles.map((tile) => (
           <MacroTile eaten={tile.eaten} goal={tile.goal} key={tile.name} left={tile.left} name={tile.name} primary={tile.primary} />
         ))}
       </dl>
-      {totals.fiber_incomplete && <p className="mt-3 text-sm text-muted">Some foods have no fiber listed, so fiber is not totalled.</p>}
+      {totals.fiber_incomplete && <p className="mt-3 side-note">Some foods have no fiber listed, so fiber is not totalled.</p>}
     </>
   );
 }
@@ -86,13 +86,13 @@ function MacroTile({ name, eaten, goal, left, primary = false }: { name: string;
   const over = left !== null && Math.round(left) < 0;
   return (
     <div className="tile p-3">
-      <dt className="text-sm text-muted">{name}</dt>
-      <dd className={`mt-1 font-bold tabular-nums ${eaten === null ? "text-base" : primary ? "text-2xl" : "text-lg"}`}>{eaten === null ? "Incomplete" : formatGrams(eatenShown)}</dd>
-      <dd className="text-sm text-muted">of {formatGrams(goal)}</dd>
+      <dt className="side-note">{name}</dt>
+      <dd className={`mt-1 font-medium tabular-nums ${eaten === null ? "text-base" : primary ? "text-2xl" : "text-lg"}`}>{eaten === null ? "Incomplete" : formatGrams(eatenShown)}</dd>
+      <dd className="side-note">of {formatGrams(goal)}</dd>
       {eaten !== null && (
         <>
           <dd><Bar over={over} percent={progressPercent(eaten, goal)} /></dd>
-          <dd className={`mt-2 text-sm font-semibold ${over ? "text-warn" : "text-ink"}`}>
+          <dd className={`mt-2 font-semibold ${over ? "text-warn" : "text-ink"}`}>
             {describeRemaining(goal - eatenShown, "g")}
           </dd>
         </>
@@ -107,6 +107,13 @@ export function CaloriesLeft({ target, totals, plannedKcal }: { target: DailyTar
   return <CaloriesLeftBody plannedKcal={plannedKcal} target={target} totals={totals} />;
 }
 
+// "1,233 kcal left" with the number large and the words beside it. "Target reached" has no number.
+function BigRemaining({ text, over }: { text: string; over: boolean }) {
+  const [, value, words] = /^([\d,]+) (.+)$/.exec(text) ?? [];
+  if (!value) return <p className="group-title">{text}</p>;
+  return <p className={over ? "text-warn" : ""}><span className="metric-main">{value}</span> <span className="ml-1 text-xl font-medium">{words}</span></p>;
+}
+
 function CaloriesLeftBody({ target, totals, plannedKcal }: { target: DailyTargets; totals: MealTotals; plannedKcal: number }) {
   const kcalShown = useAnimatedNumber(totals.kcal);
   const over = Math.round(target.kcal - totals.kcal) < 0;
@@ -117,21 +124,21 @@ function CaloriesLeftBody({ target, totals, plannedKcal }: { target: DailyTarget
   ];
   return (
     <>
-      <p className={`metric ${over ? "text-warn" : ""}`}>{describeRemaining(target.kcal - kcalShown, "kcal")}</p>
+      <BigRemaining over={over} text={describeRemaining(target.kcal - kcalShown, "kcal")} />
       <Bar over={over} percent={progressPercent(totals.kcal, target.kcal)} />
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-2 side-note">
         {number(kcalShown)} eaten <span>of {number(target.kcal)} kcal</span>
         {plannedKcal > 0 && <span> · +{number(plannedKcal)} planned</span>}
       </p>
-      <dl className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm md:justify-start md:gap-x-8">
+      <dl className="mt-3 grid grid-cols-3 gap-4 md:flex md:gap-8">
         {macros.map((macro) => (
-          <div className="flex gap-1.5" key={macro.name}>
-            <dt className="text-muted">{macro.name}</dt>
+          <div className="md:flex md:items-baseline md:gap-2" key={macro.name}>
+            <dt className="side-note">{macro.name}</dt>
             <dd className="font-semibold tabular-nums">{number(macro.eaten)}/{formatGrams(macro.goal)}</dd>
           </div>
         ))}
       </dl>
-      <Link className="mt-1 inline-flex min-h-11 items-center text-sm text-muted underline" href={`/glossary#${termId("Macros")}`}>What are macros?</Link>
+      <Link className="side-note -mb-3 mt-1 inline-flex min-h-11 items-center underline" href={`/glossary#${termId("Macros")}`}>What are macros?</Link>
     </>
   );
 }

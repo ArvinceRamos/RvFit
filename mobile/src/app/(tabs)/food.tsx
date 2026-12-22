@@ -7,7 +7,7 @@ import { formatGrams, formatKcal } from "@/lib/remaining-format";
 import { addDays } from "@/lib/week";
 import { Icon } from "~/components/icon";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
-import { Alert, Button, Card, Row, Segmented, Stack, TextLink, Txt } from "~/components/ui";
+import { Alert, Badge, Button, Card, IconButton, Row, Segmented, Stack, Txt } from "~/components/ui";
 import { DayTotals } from "~/features/day-totals";
 import { MealEatenToggle } from "~/features/meal-eaten-toggle";
 import { confirmAction, useAction } from "~/lib/actions";
@@ -98,14 +98,14 @@ export default function Food() {
       ) : !data ? (
         <LoadingView label="Loading meals…" />
       ) : data.days.length === 0 ? (
-        <Txt tone="muted" variant="small">{emptyText[view]}</Txt>
+        <Txt tone="muted">{emptyText[view]}</Txt>
       ) : (
         data.days.map((day) => <DayCard day={day} key={day.date} today={today} />)
       )}
 
-      <Row gap={8} style={{ marginLeft: -8 }} wrap>
-        <TextLink onPress={() => router.push("/foods")} tall tone="muted">Browse foods</TextLink>
-        <TextLink onPress={() => router.push("/food-settings")} tall tone="muted">Food settings</TextLink>
+      <Row gap={8} wrap>
+        <Button onPress={() => router.push("/foods")} variant="secondary">Browse foods</Button>
+        <Button onPress={() => router.push("/food-settings")} variant="secondary">Food settings</Button>
       </Row>
     </Screen>
   );
@@ -146,12 +146,10 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
   const summary = describeMealDay(day, today).replace(/ \/ (\S+) /g, `${nbsp}/${nbsp}$1${nbsp}`);
   return (
     <Card compact>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
         <Txt variant="h2">{formatShortDay(day.date)}</Txt>
         {isToday ? (
-          <View style={{ borderRadius: 999, backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Txt tone="onAccent" variant="xs" weight="bold">Today</Txt>
-          </View>
+          <Badge>Today</Badge>
         ) : null}
         <Txt numberOfLines={2} style={{ flex: 1, textAlign: "right" }} tone="muted" variant="small">{summary}</Txt>
         <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
@@ -163,11 +161,11 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
           {day.meals.length > 1 ? (
             <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 4 }}>
               <Txt variant="label">Prep for the day</Txt>
-              <Txt tone="muted" variant="xs">All meals together, as picked (cooked foods in cooked weight).</Txt>
+              <Txt tone="muted" variant="small">All meals together, as picked (cooked foods in cooked weight).</Txt>
               {dayPrepList(day).map((food) => (
                 <Row key={food.name} style={{ justifyContent: "space-between" }}>
-                  <Txt style={{ flex: 1 }} variant="small">{food.name}</Txt>
-                  <Txt variant="small" weight="semibold">{food.grams.toLocaleString("en-US")} g</Txt>
+                  <Txt style={{ flex: 1 }}>{food.name}</Txt>
+                  <Txt weight="semibold">{food.grams.toLocaleString("en-US")} g</Txt>
                 </Row>
               ))}
             </View>
@@ -194,43 +192,44 @@ function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 }}>
       <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id}>
-        <Row gap={6} style={{ flex: 1 }} wrap>
-          <Txt weight="bold">{meal.label}</Txt>
-          <Txt tone="muted" variant="small">· {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein</Txt>
+        <Row gap={8} style={{ flex: 1 }} wrap>
+          <Txt weight="semibold">{meal.label}</Txt>
+          <Txt tone="muted">· {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein</Txt>
           {status ? (
-            <View style={{ borderRadius: 999, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 8, paddingVertical: 1 }}>
-              <Txt tone="muted" variant="xs">{status}</Txt>
-            </View>
+            <Badge quiet>{status}</Badge>
           ) : null}
         </Row>
       </MealEatenToggle>
-      {/* Lined up with the meal's name: the 26 px box and its 10 px gap. */}
+      {/* Lined up with the meal's name: the 24 px box and its 12 px gap. */}
       <Stack gap={4} style={{ paddingLeft: 36 }}>
-        <Txt variant="small">{meal.items.map((item) => `${item.name} ${item.grams} g`).join(" · ")}</Txt>
-        <Txt tone="muted" variant="xs">
+        <Txt>{meal.items.map((item) => `${item.name} ${item.grams} g`).join(" · ")}</Txt>
+        <Txt tone="muted" variant="small">
           Carbs {formatGrams(meal.totals.carbs_g)} · Fat {formatGrams(meal.totals.fat_g)} · Fiber {meal.totals.fiber_g === null ? "Incomplete" : formatGrams(meal.totals.fiber_g)}
         </Txt>
-        <Row gap={4} style={{ marginLeft: -8 }} wrap>
+        <Row gap={0} style={{ marginLeft: -12 }} wrap>
           {date < today ? (
             copied ? (
-              <Txt style={{ paddingHorizontal: 8 }} tone="muted" variant="small">Logged as {copied} today.</Txt>
+              <Txt style={{ paddingHorizontal: 12 }} tone="muted" variant="small">Logged as {copied} today.</Txt>
             ) : (
-              <TextLink
+              <Button
+                loading={copy.pending}
+                loadingText="Logging…"
                 onPress={async () => {
                   const result = await copy.run(meal.id, clockNow().today);
                   if (result.ok && "label" in result) setCopied(result.label);
                 }}
-                tall
+                size="sm"
+                variant="ghost"
               >
-                {copy.pending ? "Logging…" : "Log again today"}
-              </TextLink>
+                Log again today
+              </Button>
             )
           ) : null}
-          <TextLink accessibilityLabel={`Edit ${meal.label}`} onPress={() => router.push(`/meal/${meal.id}`)} tall>Edit</TextLink>
-          <TextLink onPress={removeMeal} tall tone="danger">{remove.pending ? "Deleting…" : "Delete"}</TextLink>
+          <IconButton icon="edit" label={`Edit ${meal.label}`} onPress={() => router.push(`/meal/${meal.id}`)} />
+          <IconButton disabled={remove.pending} icon="trash" label="Delete" onPress={removeMeal} />
         </Row>
-        {copy.error ? <Txt tone="danger" variant="small">{copy.error}</Txt> : null}
-        {remove.error ? <Txt tone="danger" variant="small">{remove.error}</Txt> : null}
+        {copy.error ? <Txt tone="danger">{copy.error}</Txt> : null}
+        {remove.error ? <Txt tone="danger">{remove.error}</Txt> : null}
       </Stack>
     </View>
   );

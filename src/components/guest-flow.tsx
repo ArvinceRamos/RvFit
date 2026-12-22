@@ -88,7 +88,7 @@ function NumberField({
   const errorId = useId();
   return (
     <div>
-      <label className="block text-sm font-semibold">
+      <label className="block font-semibold">
         {label}
         <input
           aria-describedby={error ? errorId : undefined}
@@ -121,11 +121,11 @@ function AdultGate() {
   return (
     <>
       <p className="text-sm font-semibold uppercase tracking-wide text-accent-text">Start setup</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight">Choose how to set your target</h1>
+      <h1 className="mt-2 page-title">Choose how to set your target</h1>
       <p className="mt-3 leading-7 text-muted">
         You can start with an estimate or enter a calorie target you already use.
       </p>
-      <label className="choice mt-8 flex gap-3 p-4 text-sm font-semibold">
+      <label className="choice mt-8 flex gap-3 p-4 font-semibold">
         <input
           checked={confirmed}
           className="mt-0.5 size-5 accent-accent"
@@ -135,7 +135,7 @@ function AdultGate() {
         I am 18 or older
       </label>
       {/* Real disabled buttons until the box is ticked, so a keyboard cannot open either path early. */}
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {confirmed ? (
           <>
             <Link className="btn-primary" href="/calculate">Calculate my estimate</Link>
@@ -148,7 +148,7 @@ function AdultGate() {
           </>
         )}
       </div>
-      {!confirmed && <p className="mt-3 text-sm text-muted">Confirm your age to continue.</p>}
+      {!confirmed && <p className="mt-3 text-muted">Confirm your age to continue.</p>}
     </>
   );
 }
@@ -260,14 +260,14 @@ function CalculatorForm({ draft }: { draft: GuestDraft }) {
 
   return (
     <>
-      <Link className="text-sm font-semibold text-muted underline" href="/start">← Back</Link>
-      <h1 className="mt-5 text-3xl font-bold tracking-tight">Calculate my estimate</h1>
+      <Link className="inline-flex min-h-11 items-center font-semibold text-muted underline" href="/start">← Back</Link>
+      <h1 className="mt-4 page-title">Calculate my estimate</h1>
       <p className="mt-2 text-muted">Use your current details for a starting estimate.</p>
       <form className="mt-8 space-y-6" onSubmit={submit} ref={ref}>
         <NumberField error={errors.age} label="Age" onChange={setAge} value={age} />
         <fieldset>
-          <legend className="text-sm font-semibold">Units</legend>
-          <div className="segmented mt-2 flex text-sm">
+          <legend className="font-semibold">Units</legend>
+          <div className="segmented mt-2 flex">
             {(["metric", "imperial"] as Units[]).map((option) => (
               <button aria-pressed={units === option} className="flex-1 capitalize" key={option} onClick={() => setUnits(option)} type="button">{option}</button>
             ))}
@@ -276,28 +276,28 @@ function CalculatorForm({ draft }: { draft: GuestDraft }) {
         {units === "metric" ? <NumberField error={errors.height} label="Height (cm)" onChange={setHeight} value={height} /> : <div className="grid grid-cols-2 gap-3"><NumberField error={errors.feet} label="Height (ft)" onChange={setFeet} value={feet} /><NumberField error={errors.inches} label="Height (in)" onChange={setInches} value={inches} /></div>}
         <NumberField label={`Current weight (${units === "metric" ? "kg" : "lb"})`} error={errors.weight} onChange={setWeight} value={weight} step="0.1" />
         <fieldset {...groupError("sex-error", errors.sex)}>
-          <legend className="text-sm font-semibold">Sex (used in the calorie formula): Male / Female</legend>
+          <legend className="font-semibold">Sex (used in the calorie formula): Male / Female</legend>
           <div className="mt-2 grid grid-cols-2 gap-3">
             {(["male", "female"] as FormulaBranch[]).map((option) => <button aria-pressed={sex === option} className="choice py-3 text-center font-semibold capitalize" key={option} onClick={() => setSex(option)} type="button">{option}</button>)}
           </div>
           <FieldError id="sex-error" message={errors.sex} />
         </fieldset>
         <fieldset {...groupError("activity-error", errors.activity)}>
-          <legend className="text-sm font-semibold">Activity level</legend>
+          <legend className="font-semibold">Activity level</legend>
           <div className="mt-2 space-y-2">
-            {activityOptions.map((option) => <label className="choice flex cursor-pointer gap-3" key={option.value}><input checked={activity === option.value} name="activity" onChange={() => setActivity(option.value)} type="radio" value={option.value} /><span><span className="block font-semibold">{option.title}</span><span className="block text-sm text-muted">{option.detail}</span></span></label>)}
+            {activityOptions.map((option) => <label className="choice flex cursor-pointer gap-3" key={option.value}><input checked={activity === option.value} name="activity" onChange={() => setActivity(option.value)} type="radio" value={option.value} /><span><span className="block font-semibold">{option.title}</span><span className="block side-note">{option.detail}</span></span></label>)}
           </div>
           <FieldError id="activity-error" message={errors.activity} />
         </fieldset>
         <fieldset {...groupError("goal-error", errors.goal)}>
-          <legend className="text-sm font-semibold">Goal</legend>
+          <legend className="font-semibold">Goal</legend>
           <div className="mt-2 space-y-2">
-            {goalOptions.filter((option) => !noLoss || option.value !== "lose").map((option) => <button aria-pressed={goal === option.value} className="choice w-full" key={option.value} onClick={() => setGoal(option.value)} type="button"><span className="block font-semibold">{option.title}</span><span className="mt-1 block text-sm text-muted">{option.detail}</span></button>)}
+            {goalOptions.filter((option) => !noLoss || option.value !== "lose").map((option) => <button aria-pressed={goal === option.value} className="choice w-full" key={option.value} onClick={() => setGoal(option.value)} type="button"><span className="block font-semibold">{option.title}</span><span className="mt-1 block side-note">{option.detail}</span></button>)}
           </div>
           <FieldError id="goal-error" message={errors.goal} />
           {noLoss && <p className="mt-3 alert-warn" role="note">{UNDERWEIGHT_LOSS_MESSAGE}</p>}
         </fieldset>
-        {goal && goal !== "maintain" && <fieldset {...groupError("pace-error", errors.pace)}><legend className="text-sm font-semibold">How fast?</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{paceOptions[goal].map((option) => <button aria-pressed={pace === option.value} className="choice w-full" key={option.value} onClick={() => setPace(option.value)} type="button"><span className="block font-semibold">{option.title}</span><span className="mt-1 block text-sm text-muted">{option.detail}</span></button>)}</div><FieldError id="pace-error" message={errors.pace} /></fieldset>}
+        {goal && goal !== "maintain" && <fieldset {...groupError("pace-error", errors.pace)}><legend className="font-semibold">How fast?</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{paceOptions[goal].map((option) => <button aria-pressed={pace === option.value} className="choice w-full" key={option.value} onClick={() => setPace(option.value)} type="button"><span className="block font-semibold">{option.title}</span><span className="mt-1 block side-note">{option.detail}</span></button>)}</div><FieldError id="pace-error" message={errors.pace} /></fieldset>}
         <ErrorMessage message={error} />
         <button className="btn-primary w-full" type="submit">See my estimate</button>
       </form>
@@ -355,7 +355,7 @@ function ManualTargetForm({ draft }: { draft: GuestDraft }) {
     router.push("/results");
   }
 
-  return <><Link className="text-sm font-semibold text-muted underline" href="/start">← Back</Link><h1 className="mt-5 text-3xl font-bold tracking-tight">Enter my own target</h1><p className="mt-2 text-muted">We will use your current weight to set starting macros. Sex is not needed for this path.</p><form className="mt-8 space-y-6" onSubmit={submit} ref={ref}><NumberField error={errors.targetKcal} label="Calorie target (kcal)" onChange={setTargetKcal} value={targetKcal} /><fieldset><legend className="text-sm font-semibold">Units</legend><div className="segmented mt-2 flex text-sm">{(["metric", "imperial"] as Units[]).map((option) => <button aria-pressed={units === option} className="flex-1 capitalize" key={option} onClick={() => setUnits(option)} type="button">{option}</button>)}</div></fieldset><NumberField label={`Current weight (${units === "metric" ? "kg" : "lb"})`} error={errors.weight} onChange={setWeight} step="0.1" value={weight} /><ErrorMessage message={error} /><button className="btn-primary w-full" type="submit">See my target</button></form></>;
+  return <><Link className="inline-flex min-h-11 items-center font-semibold text-muted underline" href="/start">← Back</Link><h1 className="mt-4 page-title">Enter my own target</h1><p className="mt-2 text-muted">We will use your current weight to set starting macros. Sex is not needed for this path.</p><form className="mt-8 space-y-6" onSubmit={submit} ref={ref}><NumberField error={errors.targetKcal} label="Calorie target (kcal)" onChange={setTargetKcal} value={targetKcal} /><fieldset><legend className="font-semibold">Units</legend><div className="segmented mt-2 flex">{(["metric", "imperial"] as Units[]).map((option) => <button aria-pressed={units === option} className="flex-1 capitalize" key={option} onClick={() => setUnits(option)} type="button">{option}</button>)}</div></fieldset><NumberField label={`Current weight (${units === "metric" ? "kg" : "lb"})`} error={errors.weight} onChange={setWeight} step="0.1" value={weight} /><ErrorMessage message={error} /><button className="btn-primary w-full" type="submit">See my target</button></form></>;
 }
 
 type AccountState = "checking" | "guest" | "no-target" | "has-target";
@@ -400,14 +400,14 @@ function MaintenanceAndRate({ maintenanceKcal, targetKcal, units }: { maintenanc
   return (
     <dl className="mt-6 grid gap-3 sm:grid-cols-2">
       <div className="tile p-4">
-        <dt className="text-sm text-muted"><GlossaryLink term="Maintenance">Maintenance</GlossaryLink> estimate</dt>
-        <dd className="mt-1 text-lg font-bold">{formatKcal(maintenanceKcal)}</dd>
-        <dd className="mt-1 text-xs text-muted">About what keeps your weight the same.</dd>
+        <dt className="side-note"><GlossaryLink term="Maintenance">Maintenance</GlossaryLink> estimate</dt>
+        <dd className="mt-1 text-lg font-medium">{formatKcal(maintenanceKcal)}</dd>
+        <dd className="mt-1 side-note">About what keeps your weight the same.</dd>
       </div>
       <div className="tile p-4">
-        <dt className="text-sm text-muted">Expected change</dt>
-        <dd className="mt-1 text-lg font-bold">{/^[+−]/.test(rate) ? `About ${rate}` : "About the same weight"}</dd>
-        <dd className="mt-1 text-xs text-muted">A rough guide. Real change varies and slows over time.</dd>
+        <dt className="side-note">Expected change</dt>
+        <dd className="mt-1 text-lg font-medium">{/^[+−]/.test(rate) ? `About ${rate}` : "About the same weight"}</dd>
+        <dd className="mt-1 side-note">A rough guide. Real change varies and slows over time.</dd>
       </div>
     </dl>
   );
@@ -417,9 +417,9 @@ function SaveTargets({ state }: { state: AccountState }) {
   if (state === "checking") return <div aria-hidden className="mt-8 h-32" />;
   if (state === "has-target") {
     return (
-      <section className="tile mt-8 p-5">
-        <h2 className="text-lg font-bold">You already have saved targets</h2>
-        <p className="mt-2 text-sm text-muted">These new numbers are not saved. To change your target, recalculate it in Me.</p>
+      <section className="tile mt-8 p-4">
+        <h2 className="text-lg font-medium">You already have saved targets</h2>
+        <p className="mt-2 text-muted">These new numbers are not saved. To change your target, recalculate it in Me.</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link className="btn-primary" href="/profile">Go to Me</Link>
           <Link className="btn-secondary" href="/dashboard">Back to Today</Link>
@@ -429,23 +429,23 @@ function SaveTargets({ state }: { state: AccountState }) {
   }
   if (state === "no-target") {
     return (
-      <section className="tile mt-8 p-5">
-        <h2 className="text-lg font-bold">Save these targets</h2>
-        <p className="mt-2 text-sm text-muted">They will be used for your meals, suggestions, and progress.</p>
+      <section className="tile mt-8 p-4">
+        <h2 className="text-lg font-medium">Save these targets</h2>
+        <p className="mt-2 text-muted">They will be used for your meals, suggestions, and progress.</p>
         {/* The dashboard saves the draft from this browser and confirms it. */}
         <Link className="btn-primary mt-4 w-full text-center sm:w-auto" href="/dashboard">Save to my account</Link>
       </section>
     );
   }
   return (
-    <section className="tile mt-8 p-5">
-      <h2 className="text-lg font-bold">Keep these numbers</h2>
-      <p className="mt-2 text-sm text-muted">
+    <section className="tile mt-8 p-4">
+      <h2 className="text-lg font-medium">Keep these numbers</h2>
+      <p className="mt-2 side-note">
         A free account saves your targets and unlocks meal plans, beginner workouts, and progress tracking.
         Until then, they stay only in this browser.
       </p>
       <Link className="btn-primary mt-4 block w-full text-center sm:inline-block sm:w-auto" href="/signup">Save my targets (free account)</Link>
-      <p className="mt-3 text-sm text-muted">Already have an account? <Link className="font-semibold text-ink underline" href="/login">Log in to save them</Link></p>
+      <p className="mt-3 text-muted">Already have an account? <Link className="font-semibold text-ink underline" href="/login">Log in to save them</Link></p>
     </section>
   );
 }
@@ -471,7 +471,7 @@ function Results() {
   if (!draft?.target || !displayedMacros) {
     return (
       <>
-        <h1 className="text-3xl font-bold">No target yet</h1>
+        <h1 className="page-title">No target yet</h1>
         <p className="mt-3 text-muted">
           {account === "has-target" || account === "no-target"
             ? "Nothing is waiting to be saved here. If you already saved your targets, find them on Today."
@@ -487,31 +487,31 @@ function Results() {
   const mismatch = checkMacroMismatch(displayedMacros, draft.target.target_kcal);
   return (
     <>
-      <Link className="text-sm font-semibold text-muted underline" href="/start">Start over</Link>
-      <p className="mt-5 text-sm font-semibold uppercase tracking-wide text-accent-text">Your starting estimate</p>
-      <h1 className="mt-2 text-4xl font-bold tracking-tight">{formatKcal(draft.target.target_kcal)}</h1>
+      <Link className="inline-flex min-h-11 items-center font-semibold text-muted underline" href="/start">Start over</Link>
+      <p className="mt-4 text-sm font-semibold uppercase tracking-wide text-accent-text">Your starting estimate</p>
+      <h1 className="metric-main mt-2">{formatKcal(draft.target.target_kcal)}</h1>
       <p className="mt-3 leading-7 text-muted">This is a starting estimate, not an exact number. Compare it with your weight trend over time, then decide whether to edit your target.</p>
       {draft.target.floor_explanation && <p className="mt-4 alert-warn" role="note">{draft.target.floor_explanation}</p>}
       {draft.target.maintenance_kcal !== undefined && (
         <MaintenanceAndRate maintenanceKcal={draft.target.maintenance_kcal} targetKcal={draft.target.target_kcal} units={draft.profile?.preferred_units ?? "metric"} />
       )}
       <section className="mt-8">
-        <h2 className="text-xl font-bold">Daily <GlossaryLink term="Macros">macros</GlossaryLink></h2>
+        <h2 className="text-xl font-medium">Daily <GlossaryLink term="Macros">macros</GlossaryLink></h2>
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {macroLabels.map(([name, label]) => (
             <div className="tile p-3" key={name}>
-              <dt className="text-sm text-muted">{label}</dt>
-              <dd className="mt-1 text-lg font-bold">{formatGrams(displayedMacros[name])}</dd>
-              <dd className="mt-1 text-xs text-muted">{macroNotes[name]}</dd>
+              <dt className="side-note">{label}</dt>
+              <dd className="mt-1 text-lg font-medium">{formatGrams(displayedMacros[name])}</dd>
+              <dd className="mt-1 side-note">{macroNotes[name]}</dd>
             </div>
           ))}
         </dl>
         {mismatch.ok && mismatch.data.warning && <p className="mt-4 alert-warn">Your macro calories differ from the target by more than 5%. This is a warning only; your calorie target has not changed.</p>}
         {/* Most people keep the suggested grams, so editing stays folded away. */}
         <details className="tile mt-4">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Adjust (optional)</summary>
+          <summary className="cursor-pointer px-4 py-3 font-semibold">Adjust (optional)</summary>
           <div className="px-4 pb-4">
-            <p className="text-sm text-muted">Edit grams if you like. Your calorie target stays at {formatKcal(draft.target.target_kcal)}.</p>
+            <p className="text-muted">Edit grams if you like. Your calorie target stays at {formatKcal(draft.target.target_kcal)}.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {macroLabels.map(([name, label]) => (
                 <NumberField key={name} label={`${label} (g)`} onChange={(value) => editMacro(name, value)} value={displayedMacros[name].toString()} />

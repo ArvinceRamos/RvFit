@@ -20,7 +20,7 @@ export function OfflineBanner() {
       pointerEvents="none"
     >
       <Icon color={colors.warn} name="wifi-off" size={14} />
-      <Txt tone="warn" variant="xs" weight="semibold">Offline. Changes cannot be saved until you reconnect.</Txt>
+      <Txt tone="warn" weight="semibold">Offline. Changes cannot be saved until you reconnect.</Txt>
     </View>
   );
 }

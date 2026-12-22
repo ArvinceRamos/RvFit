@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { AuthFrame } from "@/components/auth-frame";
+import { BackLink } from "@/components/back-link";
 import { TrainingPlanForm } from "@/components/training-plan-form";
 import { trainingPlanData } from "@/lib/preferences";
 import { requireUser } from "@/lib/supabase/auth";
@@ -10,8 +10,8 @@ export default async function TrainingPlanPage() {
 
   return (
     <AuthFrame showNav>
-      <Link className="text-sm font-semibold underline" href="/workouts">Back to Train</Link>
-      <h1 className="mt-3 page-title">Training plan</h1>
+      <BackLink href="/workouts">Back to Train</BackLink>
+      <h1 className="page-title">Training plan</h1>
       {data ? (
         <TrainingPlanForm initial={data.initial} isSaved={data.isSaved} />
       ) : (

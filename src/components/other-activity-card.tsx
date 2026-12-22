@@ -24,16 +24,16 @@ export function OtherActivityCard({ entries, className = "" }: { entries: Activi
       <div className="mt-4 grid gap-6 md:grid-cols-2">
         <AddActivityForm />
         <div>
-          <h4 className="text-sm font-semibold">Today</h4>
+          <h4 className="font-semibold">Today</h4>
           {entries === "error" ? (
             <FailedText what="Today's activity" />
           ) : entries.length === 0 ? (
-            <p className="mt-2 text-sm text-muted">No activity added today.</p>
+            <p className="mt-2 text-muted">No activity added today.</p>
           ) : (
             <ul className="mt-2 grid gap-2">
               {entries.map((entry) => (
-                <li className="flex items-start justify-between gap-3 text-sm" key={entry.id}>
-                  <span><span className="font-bold">{activityLabel(entry.activity_key)}</span> <span className="text-muted">· {entry.minutes} min</span></span>
+                <li className="flex items-start justify-between gap-3" key={entry.id}>
+                  <span><span className="font-semibold">{activityLabel(entry.activity_key)}</span> <span className="text-muted">· {entry.minutes} min</span></span>
                   <DeleteActivityButton activityId={entry.id} label={activityLabel(entry.activity_key)} />
                 </li>
               ))}
@@ -66,11 +66,11 @@ function AddActivityForm() {
 
   return (
     <form aria-label="Add activity" className="grid content-start gap-3" onSubmit={submit}>
-      <label className="grid min-w-0 gap-1 text-sm font-semibold" htmlFor={`${id}-activity`}>Activity</label>
+      <label className="grid min-w-0 gap-1 font-semibold" htmlFor={`${id}-activity`}>Activity</label>
       <select className="field w-full min-w-0" id={`${id}-activity`} name="activity" onChange={(event) => setKey(event.target.value)} value={key}>
         {activities.map((activity) => <option key={activity.key} value={activity.key}>{activity.label}</option>)}
       </select>
-      <label className="grid min-w-0 gap-1 text-sm font-semibold" htmlFor={`${id}-minutes`}>Minutes</label>
+      <label className="grid min-w-0 gap-1 font-semibold" htmlFor={`${id}-minutes`}>Minutes</label>
       <input
         autoComplete="off"
         className="field w-full min-w-0"

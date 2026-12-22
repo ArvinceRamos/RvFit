@@ -35,7 +35,7 @@ function AcceptSuggestion({ kcal, onSaved }: { kcal: number; onSaved: (kcal: num
         <button className="btn-primary btn-sm disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} onClick={accept} type="button">
           {saving ? "Saving…" : `Use ${formatKcal(kcal)}`}
         </button>
-        <span className="text-xs text-muted">Saves a new target. Your goal, pace and macro split stay the same.</span>
+        <span className="side-note">Saves a new target. Your goal, pace and macro split stay the same.</span>
       </div>
       {error && <p className="alert-danger mt-3" role="alert">{error}</p>}
     </>
@@ -66,7 +66,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved, formB
     body = null;
   } else if (checkIn.status === "not_enough_data") {
     body = (
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-2 text-muted">
         It needs weigh-ins on at least {min_weigh_in_days} different
         days in the last {window_days} days, spread over at least {min_span_days} days. The first {settle_days} days after a new
         target are skipped, because they are the noisiest.{" "}
@@ -78,7 +78,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved, formB
     );
   } else {
     const trend = (
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-2 text-muted">
         Over your last {checkIn.windowDays} days, your weight trend is about <span className="font-semibold text-ink">{formatWeeklyRate(checkIn.observedKgPerWeek, units)}</span>.
         Your {checkIn.expectedKgPerWeek === 0 ? "goal" : "pace"} aims for about <span className="font-semibold text-ink">{formatWeeklyRate(checkIn.expectedKgPerWeek, units)}</span>.
       </p>
@@ -137,12 +137,12 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved, formB
             <p className="font-semibold">
               Suggestion: go from {formatKcal(checkIn.suggestedKcal - checkIn.changeKcal)} to {formatKcal(checkIn.suggestedKcal)} a day
             </p>
-            <p className="mt-1 text-sm text-muted">
+            <p className="mt-1 text-muted">
               {adjustReason(checkIn)}{" "}
               Daily weight swings with water and food, so give any change 2–3 weeks before judging it.
             </p>
             <AcceptSuggestion kcal={checkIn.suggestedKcal} onSaved={saved} />
-            <p className="mt-3 text-xs text-muted">
+            <p className="mt-3 side-note">
               Prefer another number? <Link className="font-semibold text-ink underline" href={formBelow ? "#update-target" : "/profile/target#update-target"}>{editTargetWords("target", formBelow)}</Link>.
             </p>
           </div>
@@ -154,7 +154,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved, formB
   return (
     <section aria-labelledby="check-in-title" className={`card scroll-mt-24 ${className}`} id="check-in">
       <h2 className="section-title" id="check-in-title">Target check-in</h2>
-      <p className="mt-1 text-sm text-muted">Every few weeks, RvFit compares your weight trend with the pace you chose and may suggest a small calorie change.</p>
+      <p className="mt-1 side-note">Every few weeks, RvFit compares your weight trend with the pace you chose and may suggest a small calorie change.</p>
       {body}
     </section>
   );

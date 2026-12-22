@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { loadDayTotalsAction, saveMealAction } from "@/app/meals/actions";
@@ -68,17 +69,17 @@ function ItemCard({ item, focus, onChange, onRemove }: {
   }, [focus]);
   const grams = formItemGrams(item);
   return (
-    <li aria-label={item.food.name} className="scroll-mb-32 rounded-xl border border-line bg-card p-4" ref={card} tabIndex={-1}>
+    <li aria-label={item.food.name} className="card scroll-mb-32" ref={card} tabIndex={-1}>
       <div className="flex items-start justify-between gap-3">
-        <p className="font-bold">{item.food.name} <span className="text-sm font-normal text-muted">({stateLabels[item.food.preparation_state]})</span></p>
-        <button aria-label={`Remove ${item.food.name}`} className="-my-2.5 min-h-11 text-sm font-semibold text-muted underline" onClick={onRemove} type="button">Remove</button>
+        <p className="font-semibold">{item.food.name} <span className="side-note">({stateLabels[item.food.preparation_state]})</span></p>
+        <button aria-label={`Remove ${item.food.name}`} className="btn-icon btn-icon-danger -my-2 -mr-2" onClick={onRemove} title="Remove" type="button"><Icon className="size-5" name="close" /></button>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">
+        <label className="grid min-w-0 gap-1 font-semibold">
           Amount
           <input className={`${fieldClass} w-full min-w-0`} inputMode="decimal" onChange={(event) => onChange({ amount: event.target.value })} ref={amount} type="text" value={item.amount} />
         </label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">
+        <label className="grid min-w-0 gap-1 font-semibold">
           Unit
           <select className={`${fieldClass} w-full min-w-0`} onChange={(event) => onChange({ unit: event.target.value })} value={item.unit}>
             <option value={gramsUnit}>grams</option>
@@ -87,12 +88,12 @@ function ItemCard({ item, focus, onChange, onRemove }: {
         </label>
       </div>
       {grams.ok ? (
-        <p className="mt-3 text-sm text-muted">
+        <p className="mt-3 side-note">
           {item.unit !== gramsUnit && <span className="font-semibold">{grams.data} g · </span>}
           {describeItemNutrition(itemNutrition(item.food.nutrition, grams.data))}
         </p>
       ) : (
-        item.amount !== "" && <p className="mt-3 text-sm text-danger" role="alert">{grams.error}</p>
+        item.amount !== "" && <p className="mt-3 text-danger" role="alert">{grams.error}</p>
       )}
     </li>
   );
@@ -267,7 +268,7 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
   }
 
   return (
-    <form className="mt-6 grid gap-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10" onSubmit={submit}>
+    <form className="mt-6 grid gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6" onSubmit={submit}>
       <div className="grid min-w-0 gap-6 lg:col-start-1 lg:row-start-1">
         {restored && (
           <div className="alert-warn flex flex-wrap items-center justify-between gap-3" role="status">
@@ -276,13 +277,13 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
           </div>
         )}
 
-        <section className="rounded-xl border border-line bg-card px-4 py-2">
+        <section className="card !py-2">
           <div className="flex items-center justify-between gap-3">
             <p className="min-w-0 font-semibold" suppressHydrationWarning>{mealLine({ label, date, today, eaten })}</p>
             <button
               aria-expanded={showDetails}
               aria-label={showDetails ? "Close meal details" : "Change meal details"}
-              className="min-h-11 shrink-0 px-2 text-sm font-semibold underline"
+              className="btn-ghost btn-sm -mr-3 shrink-0"
               onClick={() => setShowDetails((shown) => !shown)}
               type="button"
             >
@@ -291,7 +292,7 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
           </div>
           {showDetails && (
             <div className="grid gap-4 py-2 sm:grid-cols-2">
-              <label className="grid min-w-0 gap-1 text-sm font-semibold">
+              <label className="grid min-w-0 gap-1 font-semibold">
                 Meal
                 <select className={fieldClass} onChange={(event) => { setLabelChoice(event.target.value); setError(undefined); }} value={label ?? ""}>
                   {!label && <option disabled value="">Choose a meal</option>}
@@ -301,12 +302,12 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
                   })}
                 </select>
               </label>
-              <label className="grid min-w-0 gap-1 text-sm font-semibold">
+              <label className="grid min-w-0 gap-1 font-semibold">
                 Date
                 <input className={fieldClass} onChange={(event) => { setDate(event.target.value); setError(undefined); }} type="date" value={date} />
               </label>
               <div className="sm:col-span-2">
-                <label className="flex min-h-11 w-fit items-center gap-2 text-sm font-semibold">
+                <label className="flex min-h-11 w-fit items-center gap-2 font-semibold">
                   <input
                     checked={eaten}
                     className="h-5 w-5 accent-accent"
@@ -316,7 +317,7 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
                   />
                   I ate this
                 </label>
-                <p className="text-xs text-muted">
+                <p className="side-note">
                   {futureDate ? "A future meal is saved as planned. Tick it on the Food page once you eat it." : "Only meals ticked as eaten count toward the day's totals."}
                 </p>
               </div>
@@ -338,12 +339,12 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
           />
           {recentFoods.length > 0 && (
             <div>
-              <h2 className="text-sm font-semibold">Recent foods</h2>
+              <h2 className="font-semibold">Recent foods</h2>
               {/* Chips with an edge, so each food reads as a button, not a loose word. */}
               <ul className="mt-2 flex flex-wrap gap-2">
                 {recentFoods.map((food) => (
                   <li key={food.id}>
-                    <button aria-label={`Add ${food.name}, ${lastGrams[food.id]} g`} className="chip" onClick={() => addFood(food)} type="button">
+                    <button aria-label={`Add ${food.name}, ${lastGrams[food.id]} g`} className="chip text-left" onClick={() => addFood(food)} type="button">
                       + {food.name} · {lastGrams[food.id]} g
                     </button>
                   </li>
@@ -372,21 +373,21 @@ function MealForm({ foods, initial, recentFoodIds, lastGrams, suggestionContext,
       </div>
 
       <aside className="grid gap-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
-        <section className="rounded-xl border border-line bg-card p-5">
+        <section className="card">
           <h2 className="section-title">Meal totals</h2>
           {/* Calories and protein first, carbs, fat and fiber second. */}
           <dl className="mt-4 grid grid-cols-2 gap-4">
-            <div><dt className="text-sm text-muted">Calories</dt><dd className="text-2xl font-bold tabular-nums">{formatKcal(totals.kcal)}</dd></div>
-            <div><dt className="text-sm text-muted">Protein</dt><dd className="text-2xl font-bold tabular-nums">{formatGrams(totals.protein_g)}</dd></div>
+            <div><dt className="side-note">Calories</dt><dd className="text-2xl font-medium tabular-nums">{formatKcal(totals.kcal)}</dd></div>
+            <div><dt className="side-note">Protein</dt><dd className="text-2xl font-medium tabular-nums">{formatGrams(totals.protein_g)}</dd></div>
           </dl>
-          <dl className="mt-3 grid grid-cols-3 gap-4 text-sm">
-            <div><dt className="text-muted">Carbs</dt><dd className="font-semibold tabular-nums">{formatGrams(totals.carbs_g)}</dd></div>
-            <div><dt className="text-muted">Fat</dt><dd className="font-semibold tabular-nums">{formatGrams(totals.fat_g)}</dd></div>
-            <div><dt className="text-muted">Fiber</dt><dd className="font-semibold tabular-nums">{totals.fiber_g === null ? "Incomplete" : formatGrams(totals.fiber_g)}</dd></div>
+          <dl className="mt-3 grid grid-cols-3 gap-4">
+            <div><dt className="side-note">Carbs</dt><dd className="font-semibold tabular-nums">{formatGrams(totals.carbs_g)}</dd></div>
+            <div><dt className="side-note">Fat</dt><dd className="font-semibold tabular-nums">{formatGrams(totals.fat_g)}</dd></div>
+            <div><dt className="side-note">Fiber</dt><dd className="font-semibold tabular-nums">{totals.fiber_g === null ? "Incomplete" : formatGrams(totals.fiber_g)}</dd></div>
           </dl>
-          {totals.fiber_incomplete && <p className="mt-3 text-sm text-muted">Some foods have no fiber listed, so the fiber total is not shown.</p>}
-          {hasUnusableItem && <p className="mt-3 text-sm text-muted">Foods with an unfinished amount are left out of these totals.</p>}
-          <p className="mt-3 text-sm text-muted">Fiber is included in carbohydrates.</p>
+          {totals.fiber_incomplete && <p className="mt-3 side-note">Some foods have no fiber listed, so the fiber total is not shown.</p>}
+          {hasUnusableItem && <p className="mt-3 text-muted">Foods with an unfinished amount are left out of these totals.</p>}
+          <p className="mt-3 side-note">Fiber is included in carbohydrates.</p>
         </section>
 
         <SuggestionsPanel date={date} onAdd={addFood} view={suggestionsView} />

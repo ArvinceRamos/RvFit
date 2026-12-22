@@ -59,9 +59,9 @@ function TrainingPlanForm({ initial, isSaved }: { initial: TrainingPlanValues; i
 
   const footer = (
     <Stack gap={8}>
-      {!isSaved && !message ? <Txt tone="warn" variant="small">Not saved yet. These are suggested starting choices. Check them and press Save to unlock your workout plan.</Txt> : null}
+      {!isSaved && !message ? <Txt tone="warn">Not saved yet. These are suggested starting choices. Check them and press Save to unlock your workout plan.</Txt> : null}
       {message === savedMessage ? (
-        <Alert tone="success"><Txt variant="small">{savedMessage} <TextLink onPress={() => router.navigate("/train")}>See your workout plan</TextLink></Txt></Alert>
+        <Alert tone="success"><Txt>{savedMessage} <TextLink onPress={() => router.navigate("/train")}>See your workout plan</TextLink></Txt></Alert>
       ) : message ? (
         <Alert tone="danger">{message}</Alert>
       ) : null}
@@ -72,8 +72,8 @@ function TrainingPlanForm({ initial, isSaved }: { initial: TrainingPlanValues; i
   return (
     <Screen footer={footer}>
       <Card>
-        <Stack gap={14}>
-          <Stack gap={6}>
+        <Stack gap={16}>
+          <Stack gap={8}>
             <Txt variant="label">Experience</Txt>
             <Segmented label="Experience" onChange={changeExperience} options={experiences.map((value) => ({ value, label: experienceLabels[value] }))} value={values.experience} />
           </Stack>
@@ -89,12 +89,12 @@ function TrainingPlanForm({ initial, isSaved }: { initial: TrainingPlanValues; i
               />
             ))}
           </Stack>
-          <Stack gap={6}>
+          <Stack gap={8}>
             <Txt variant="label">Training days per week</Txt>
             <Row gap={8} wrap>
               {dayOptions.map((days) => <Chip key={days} label={String(days)} onPress={() => update({ trainingDays: days })} selected={values.trainingDays === days} />)}
             </Row>
-            {values.experience === "beginner" && values.trainingDays >= 5 ? <Txt tone="danger" variant="small">Risk: a beginner on 5–6 days a week has little recovery time.</Txt> : null}
+            {values.experience === "beginner" && values.trainingDays >= 5 ? <Txt tone="danger">Risk: a beginner on 5–6 days a week has little recovery time.</Txt> : null}
           </Stack>
         </Stack>
       </Card>

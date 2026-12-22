@@ -38,7 +38,7 @@ export function AccountCard({ email, name, children }: { email: string; name: st
           {/* The button sets its own alignment, so the wrapper is what lines it up with the box. */}
           <View><Button loading={save.pending} loadingText="Saving…" onPress={submit} variant="secondary">Save name</Button></View>
         </Row>
-        <Txt tone="muted" variant="xs">Used for the greeting on Today.</Txt>
+        <Txt tone="muted" variant="small">Used for the greeting on Today.</Txt>
         {message ? <Alert tone={message.ok ? "success" : "danger"}>{message.text}</Alert> : null}
         {children ? <><Divider style={{ marginVertical: 6 }} />{children}</> : null}
       </Stack>
@@ -50,7 +50,7 @@ export function AccountCard({ email, name, children }: { email: string; name: st
 export function AppearanceSetting() {
   const { choice, setChoice } = useTheme();
   return (
-    <Stack gap={6}>
+    <Stack gap={8}>
       <Txt variant="label">Appearance</Txt>
       <Segmented<ThemeChoice> label="Appearance" onChange={setChoice} options={[{ value: "system", label: "Phone" }, { value: "light", label: "Day" }, { value: "dark", label: "Night" }]} value={choice} />
     </Stack>
@@ -82,7 +82,7 @@ export function LogoutButton() {
   }
 
   return (
-    <Stack gap={6}>
+    <Stack gap={8}>
       <Button full icon="log-out" loading={pending} loadingText="Logging out…" onPress={logOut} variant="secondary">Log out</Button>
       {failed ? <Alert tone="danger">Could not log out. Check your connection and try again.</Alert> : null}
     </Stack>
@@ -128,13 +128,13 @@ export function DeleteAccountSection() {
 
   return (
     <Card danger>
-      <Stack gap={10}>
+      <Stack gap={12}>
         <Txt variant="section">Delete my account and data</Txt>
-        <View accessibilityRole="alert" style={{ borderRadius: 12, backgroundColor: colors.dangerBg, padding: 14, gap: 10 }}>
-          <Txt tone="danger" weight="bold">Delete everything?</Txt>
-          <Txt variant="small">This deletes your account and all your saved data: profile, calorie targets, weigh-ins, preferences, meals, workouts, steps, sleep, and other activity. It cannot be undone.</Txt>
-          {error ? <Txt tone="danger" variant="small" weight="semibold">{error}</Txt> : null}
-          <Row gap={10} wrap>
+        <View accessibilityRole="alert" style={{ borderRadius: 12, backgroundColor: colors.dangerBg, padding: 16, gap: 12 }}>
+          <Txt tone="danger" weight="semibold">Delete everything?</Txt>
+          <Txt>This deletes your account and all your saved data: profile, calorie targets, weigh-ins, preferences, meals, workouts, steps, sleep, and other activity. It cannot be undone.</Txt>
+          {error ? <Txt tone="danger" weight="semibold">{error}</Txt> : null}
+          <Row gap={12} wrap>
             <Button loading={deleting} loadingText="Deleting…" onPress={confirmDelete} variant="danger">Delete everything</Button>
             <Button disabled={deleting} onPress={() => { setConfirming(false); setError(undefined); }} variant="secondary">Cancel</Button>
           </Row>
@@ -146,7 +146,7 @@ export function DeleteAccountSection() {
 
 export function HelpLinks() {
   return (
-    <Row gap={10} style={{ justifyContent: "center" }} wrap>
+    <Row gap={12} style={{ justifyContent: "center" }} wrap>
       <TextLink onPress={() => router.push("/privacy")} tall tone="muted">Privacy</TextLink>
       <TextLink onPress={() => router.push("/terms")} tall tone="muted">Terms</TextLink>
       <TextLink onPress={() => router.push("/glossary")} tall tone="muted">Glossary</TextLink>

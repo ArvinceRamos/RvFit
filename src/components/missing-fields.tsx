@@ -31,7 +31,7 @@ export function useMissingFields<T extends HTMLElement>(missing: MissingFields) 
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
-  return <span className="mt-1 block text-sm font-semibold text-danger" id={id}>{message}</span>;
+  return <span className="mt-1 block font-semibold text-danger" id={id}>{message}</span>;
 }
 
 /** Props for the fieldset of a group of choices, with its FieldError inside. */

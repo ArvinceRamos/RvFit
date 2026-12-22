@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthFrame } from "@/components/auth-frame";
+import { BackLink } from "@/components/back-link";
 import { CheckInCard } from "@/components/check-in-card";
 import { ProfileForm } from "@/components/profile-form";
 import { loadCheckInData } from "@/lib/check-in-data";
@@ -14,13 +15,13 @@ export default async function ChangeTargetPage() {
 
   return (
     <AuthFrame showNav>
-      <Link className="text-sm font-semibold underline" href="/profile">Back to Me</Link>
-      <h1 className="mt-3 page-title">Change target</h1>
+      <BackLink href="/profile">Back to Me</BackLink>
+      <h1 className="page-title">Change target</h1>
       {data === "error" || checkInData === "error" ? (
         <p className="alert-danger mt-6" role="alert">Your target could not be loaded. Please try again.</p>
       ) : !data ? (
         // The profile and its age confirmation are created when the first target is saved.
-        <p className="mt-6 text-sm text-muted">
+        <p className="mt-6 text-muted">
           You do not have a saved target yet. <Link className="font-semibold text-ink underline" href="/start">Set up a target</Link>, then press Save to my account.
         </p>
       ) : (

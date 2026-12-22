@@ -43,16 +43,16 @@ export function FoodSettingsForm({ initial, offeredTags, foods }: {
   }
 
   return (
-    <form className="mt-8 grid items-start gap-[30px] lg:grid-cols-2" onSubmit={submit}>
+    <form className="card-grid mt-4 items-start md:mt-6 lg:grid-cols-2" onSubmit={submit}>
       <fieldset className="card">
         <legend className="float-left section-title">Allergies</legend>
-        <p className="mt-2 clear-both text-sm text-muted">{allergenNotice}</p>
+        <p className="mt-2 clear-both text-muted">{allergenNotice}</p>
         {offeredTags.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">No allergy options are available yet.</p>
+          <p className="mt-3 text-muted">No allergy options are available yet.</p>
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-2">
             {offeredTags.map((tag) => (
-              <label className="choice flex items-center gap-2 py-2 text-sm" key={tag}>
+              <label className="choice flex items-center gap-2 py-2" key={tag}>
                 <input
                   checked={values.allergyTags.includes(tag)}
                   onChange={() => update({ allergyTags: toggle(values.allergyTags, tag) })}
@@ -67,7 +67,7 @@ export function FoodSettingsForm({ initial, offeredTags, foods }: {
 
       <fieldset className="card">
         <legend className="float-left section-title">Foods to avoid</legend>
-        <p className="mt-2 clear-both text-sm text-muted">These foods will not be suggested. This is separate from allergies.</p>
+        <p className="mt-2 clear-both text-muted">These foods will not be suggested. This is separate from allergies.</p>
         <div className="mt-3 grid gap-2">
           {foodRoles.map((role) => {
             const roleFoods = foods.filter((food) => food.role === role);
@@ -75,13 +75,13 @@ export function FoodSettingsForm({ initial, offeredTags, foods }: {
             const selectedCount = roleFoods.filter((food) => values.avoidedFoodIds.includes(food.id)).length;
             return (
               <details className="tile" key={role}>
-                <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
+                <summary className="cursor-pointer px-3 py-3 font-semibold">
                   {roleLabels[role]} ({selectedCount} selected)
                 </summary>
-                <ul className="grid gap-1 border-t border-line px-3 py-2">
+                <ul className="grid border-t border-line px-3 py-2">
                   {roleFoods.map((food) => (
                     <li key={food.id}>
-                      <label className="flex items-center gap-2 py-1 text-sm">
+                      <label className="flex min-h-11 items-center gap-3">
                         <input
                           checked={values.avoidedFoodIds.includes(food.id)}
                           onChange={() => update({ avoidedFoodIds: toggle(values.avoidedFoodIds, food.id) })}

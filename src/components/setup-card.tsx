@@ -13,9 +13,9 @@ export function SetupCard({ flags }: { flags: SetupFlags }) {
     <section aria-labelledby="setup-title" className="card mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="section-title" id="setup-title">Get set up</h2>
-        <p className="text-sm text-muted">{doneCount} of {steps.length} done</p>
+        <p className="side-note">{doneCount} of {steps.length} done</p>
       </div>
-      <div aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-track">
+      <div aria-hidden className="mt-3 h-2 overflow-hidden rounded-full bg-track">
         <div className="h-full rounded-full bg-accent" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
       </div>
       <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -24,17 +24,17 @@ export function SetupCard({ flags }: { flags: SetupFlags }) {
             className={`rounded-xl border p-3 ${step === next ? "border-selected-edge bg-selected" : "border-line"}`}
             key={step.key}
           >
-            <p className="flex items-center gap-2 text-sm font-semibold">
+            <p className="flex items-center gap-2 font-semibold">
               <span
                 aria-hidden
-                className={`grid size-5 shrink-0 place-items-center rounded-full text-xs ${step.done ? "bg-accent text-on-accent" : "border border-edge text-muted"}`}
+                className={`grid size-6 shrink-0 place-items-center rounded-full text-sm ${step.done ? "bg-accent text-on-accent" : "border border-edge text-muted"}`}
               >
                 {step.done ? <Icon className="size-3" name="check" /> : index + 1}
               </span>
               <span className={step.done ? "text-muted line-through" : ""}>{step.title}</span>
               <span className="sr-only">{step.done ? "(done)" : "(not done yet)"}</span>
             </p>
-            {!step.done && <p className="mt-1 text-sm text-muted">{step.detail}</p>}
+            {!step.done && <p className="mt-1 text-muted">{step.detail}</p>}
             {step === next && <Link className="btn-primary mt-3" href={step.href}>{step.action}</Link>}
           </li>
         ))}

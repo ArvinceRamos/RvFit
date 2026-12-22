@@ -89,8 +89,8 @@ function StickyNav({ onLayout }: { onLayout: (event: LayoutChangeEvent) => void 
       <View style={{ marginRight: "auto" }}>
         <Logo size={26} />
       </View>
-      <Button onPress={() => router.push("/login")} size="sm" variant="ghost">{HERO_LOG_IN.label}</Button>
-      <Button onPress={() => router.push("/start")} size="sm">{HERO_PRIMARY.label}</Button>
+      <Button onPress={() => router.push("/login")} size="sm" textSize={14} variant="ghost">{HERO_LOG_IN.label}</Button>
+      <Button onPress={() => router.push("/start")} size="sm" textSize={14}>{HERO_PRIMARY.label}</Button>
     </View>
   );
 }

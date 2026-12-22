@@ -35,12 +35,12 @@ export function useMissingFields(missing: MissingFields, scrollRef?: RefObject<S
 }
 
 function PickerError({ message }: { message?: string }) {
-  return message ? <Txt accessibilityRole="alert" tone="danger" variant="xs" weight="semibold">{message}</Txt> : null;
+  return message ? <Txt accessibilityRole="alert" tone="danger" variant="small" weight="semibold">{message}</Txt> : null;
 }
 
 export function UnitsPicker({ value, onChange }: { value: Units; onChange: (value: Units) => void }) {
   return (
-    <Stack gap={6}>
+    <Stack gap={8}>
       <Txt variant="label">Units</Txt>
       <Segmented label="Units" onChange={onChange} options={[{ value: "metric", label: "Metric" }, { value: "imperial", label: "Imperial" }]} value={value} />
     </Stack>
@@ -49,9 +49,9 @@ export function UnitsPicker({ value, onChange }: { value: Units; onChange: (valu
 
 export function SexPicker({ value, onChange, error }: { value: FormulaBranch | ""; onChange: (value: FormulaBranch) => void; error?: string }) {
   return (
-    <Stack gap={6}>
+    <Stack gap={8}>
       <Txt variant="label">Sex (used in the calorie formula): Male / Female</Txt>
-      <Row gap={10}>
+      <Row gap={12}>
         {(["male", "female"] as FormulaBranch[]).map((option) => (
           <Choice key={option} onPress={() => onChange(option)} selected={value === option} style={{ flex: 1 }} title={option === "male" ? "Male" : "Female"} />
         ))}

@@ -41,7 +41,7 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: {
         />
         {children}
       </label>
-      {error && <span aria-live="polite" className="text-xs text-danger">{error}</span>}
+      {error && <span aria-live="polite" className="text-danger">{error}</span>}
     </span>
   );
 }

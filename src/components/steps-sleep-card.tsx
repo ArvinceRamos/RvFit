@@ -61,7 +61,7 @@ function StepsForm({ initial }: { initial: string }) {
 
   return (
     <form aria-labelledby={`${id}-label`} className="grid gap-3" onSubmit={submit}>
-      <label className="grid min-w-0 gap-1 text-sm font-semibold" htmlFor={`${id}-steps`} id={`${id}-label`}>Steps today</label>
+      <label className="grid min-w-0 gap-1 font-semibold" htmlFor={`${id}-steps`} id={`${id}-label`}>Steps today</label>
       <input
         autoComplete="off"
         className="field w-full min-w-0"
@@ -91,9 +91,9 @@ function SleepForm({ initial }: { initial: { hours: string; minutes: string } })
   return (
     <form aria-labelledby={`${id}-legend`} className="grid gap-3" onSubmit={submit}>
       <fieldset className="grid gap-1">
-        <legend className="text-sm font-semibold" id={`${id}-legend`}>Sleep last night</legend>
+        <legend className="font-semibold" id={`${id}-legend`}>Sleep last night</legend>
         <div className="mt-1 grid grid-cols-2 gap-3">
-          <label className="grid min-w-0 gap-1 text-sm text-muted">
+          <label className="grid min-w-0 gap-1 side-note">
             Hours
             <input
               autoComplete="off"
@@ -105,7 +105,7 @@ function SleepForm({ initial }: { initial: { hours: string; minutes: string } })
               value={fields.hours}
             />
           </label>
-          <label className="grid min-w-0 gap-1 text-sm text-muted">
+          <label className="grid min-w-0 gap-1 side-note">
             Minutes
             <input
               autoComplete="off"

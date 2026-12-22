@@ -52,7 +52,7 @@ export function AccountDraftSave() {
     ? "bg-danger-bg text-danger"
     : message.tone === "success" ? "bg-selected text-ink" : "bg-warn-bg text-warn";
   return (
-    <p className={`mt-5 rounded-lg p-3 text-sm ${style}`} role={message.tone === "error" ? "alert" : "status"}>
+    <p className={`mt-4 rounded-lg p-3 ${style}`} role={message.tone === "error" ? "alert" : "status"}>
       {message.text}
       {message.profileLink && <> <Link className="font-semibold underline" href="/profile">Me</Link>.</>}
     </p>

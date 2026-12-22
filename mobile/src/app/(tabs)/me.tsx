@@ -42,19 +42,19 @@ export default function Me() {
     <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} topInset>
       <Txt variant="title">Me</Txt>
       <Card>
-        <Stack gap={6}>
+        <Stack gap={8}>
           <Txt variant="section">Current target</Txt>
           {!screen.data ? (
             <Alert tone="danger">{screen.error ?? "Your target could not be loaded. Please try again."}</Alert>
           ) : !target ? (
             // The profile and its age confirmation are created when the first target is saved.
-            <Txt tone="muted" variant="small">You do not have a saved target yet. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then press Save to my account.</Txt>
+            <Txt tone="muted">You do not have a saved target yet. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then press Save to my account.</Txt>
           ) : (
             <>
               <Txt variant="metric">{target.kcal.toLocaleString("en-US")} kcal</Txt>
-              {goalLabel ? <Txt variant="small" weight="semibold">Goal: {goalLabel}</Txt> : null}
-              <Txt variant="small">
-                {`Protein ${target.macros.protein_g} g · Carbs ${target.macros.carbs_g} g · Fat ${target.macros.fat_g} g · Fiber ${target.macros.fiber_g} g`}
+              {goalLabel ? <Txt weight="semibold">Goal: {goalLabel}</Txt> : null}
+              <Txt>
+                {`Protein ${target.macros.protein_g}\u00a0g · Carbs ${target.macros.carbs_g}\u00a0g · Fat ${target.macros.fat_g}\u00a0g · Fiber\u00a0${target.macros.fiber_g}\u00a0g`}
               </Txt>
               <Txt tone="muted" variant="small">
                 {`${targetSourceLabel(target)} · ${savedOn.format(new Date(target.created_at))}`}
@@ -85,7 +85,7 @@ export default function Me() {
       </AccountCard>
       <DeleteAccountSection />
       <HelpLinks />
-      <Txt center tone="muted" variant="xs">{DISCLAIMER}</Txt>
+      <Txt center tone="muted" variant="small">{DISCLAIMER}</Txt>
     </Screen>
   );
 }

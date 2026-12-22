@@ -1,6 +1,8 @@
 // Pictures and measurements of the web screens, for design checks. Local only: it makes two throwaway users on
 // local Supabase (one with three weeks of data, one new) and deletes them at the end. Needs a server on port 3000
 // (or set SCREENS_URL). Run: node scripts/screens.mjs <output folder outside the repo> [today-phone,food-desk]
+// The phone app instead, with its web preview running (launch config "mobile"):
+// SCREENS_APP=1 node scripts/screens.mjs <folder> [today,food]. It uses a tall 390 px window, because the app scrolls inside the page.
 // It prints, per screen: height in screens, sideways overflow, main buttons, targets under 44 px, characters per text size.
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -19,7 +21,8 @@ const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, opt);
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 const day = (o) => new Date(Date.parse(today + "T00:00:00Z") + o * 864e5).toISOString().slice(0, 10);
 const ok = (r, w) => { if (r.error) throw new Error(w + ": " + r.error.message); return r.data; };
-const base = process.env.SCREENS_URL ?? "http://localhost:3000";
+const base = process.env.SCREENS_URL ?? (process.env.SCREENS_APP ? "http://localhost:8081" : "http://localhost:3000");
+const app = !!process.env.SCREENS_APP;
 const users = [];
 async function mk() {
   const u = { email: `ux-${randomBytes(5).toString("hex")}@rvfit.test`, password: randomBytes(18).toString("base64url") };
@@ -48,21 +51,25 @@ async function seed(u) {
 const measure = () => {
   const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.opacity !== "0"; };
   const sizes = {}; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (w.nextNode()) { const t = w.currentNode.textContent.trim(), p = w.currentNode.parentElement; if (!t || !p || ["SCRIPT", "STYLE"].includes(p.tagName) || !vis(p) || !p.closest("main")) continue; const k = getComputedStyle(p).fontSize; sizes[k] = (sizes[k] || 0) + t.length; }
-  const small = [...document.querySelectorAll("a,button,summary,select,input:not([type=checkbox]):not([type=radio])")].filter(vis).map((e) => ({ t: (e.getAttribute("aria-label") || e.innerText || e.name || e.tagName).trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44);
+  while (w.nextNode()) { const t = w.currentNode.textContent.trim(), p = w.currentNode.parentElement; if (!t || !p || ["SCRIPT", "STYLE"].includes(p.tagName) || !vis(p) || !(p.closest("main") || !document.querySelector("main"))) continue; const k = getComputedStyle(p).fontSize; sizes[k] = (sizes[k] || 0) + t.length; }
+  const small = [...document.querySelectorAll("a,button,summary,select,[role=button],[role=link],[role=radio],[role=checkbox],input:not([type=checkbox]):not([type=radio])")].filter(vis).map((e) => ({ t: (e.getAttribute("aria-label") || e.innerText || e.name || e.tagName).trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44);
   return { screens: +(document.documentElement.scrollHeight / innerHeight).toFixed(2), px: document.documentElement.scrollHeight, overflowX: document.documentElement.scrollWidth > innerWidth, sizes, small: small.length, smallList: [...new Set(small.map((x) => `${x.t} ${x.w}x${x.h}`))].slice(0, 14), primaries: [...document.querySelectorAll("main .btn-primary")].filter(vis).length };
 };
 const report = {}; const browser = await chromium.launch();
 try {
   const [rich, fresh] = await Promise.all([mk(), mk()]); await seed(rich);
-  const login = async (u) => { const c = await browser.newContext({ baseURL: base, timezoneId: "Asia/Manila" }); const p = await c.newPage(); await p.goto("/login", { waitUntil: "networkidle" }); await p.getByLabel("Email").fill(u.email); await p.getByLabel("Password", { exact: true }).fill(u.password); await p.getByRole("button", { name: "Log in" }).click(); await p.waitForURL(/dashboard/, { timeout: 30000 }); const s = await c.storageState(); await c.close(); return s; };
+  const login = async (u) => { const c = await browser.newContext({ baseURL: base, timezoneId: "Asia/Manila" }); const p = await c.newPage(); await p.goto("/login", { waitUntil: "networkidle" }); await p.getByLabel("Email").fill(u.email); await p.getByLabel("Password", { exact: true }).fill(u.password); await p.getByRole("button", { name: "Log in" }).click(); await p.waitForURL(app ? /today/ : /dashboard/, { timeout: 30000 }); const s = await c.storageState(); await c.close(); return s; };
   const richS = await login(rich), freshS = await login(fresh);
   const D = { width: 1280, height: 800 }, P = { width: 390, height: 844 }, pages = { today: "/dashboard", week: "/week", food: "/meals", history: "/meals?view=past", add: "/meals/new", plan: "/meals/plan", foods: "/foods", train: "/workouts", log: "/workouts/log/new?day=b", progress: "/progress", me: "/profile", target: "/profile/target" };
   const jobs = [];
   for (const [n, p] of Object.entries(pages)) jobs.push([`${n}-desk`, p, richS, D, "dark"], [`${n}-phone`, p, richS, P, "dark"]);
   jobs.push(["today-light", "/dashboard", richS, D, "light"], ["progress-light", "/progress", richS, D, "light"], ["today-wide", "/dashboard", richS, { width: 1920, height: 1080 }, "dark"], ["today-tablet", "/dashboard", richS, { width: 768, height: 1024 }, "dark"], ["new-desk", "/dashboard", freshS, D, "dark"], ["new-phone", "/dashboard", freshS, P, "dark"], ["landing-desk", "/", undefined, D, "dark"], ["landing-phone", "/", undefined, P, "dark"], ["start-phone", "/start", undefined, P, "dark"]);
+  if (app) {
+    const T = { width: 390, height: 2400 }, screens = { today: "/today", food: "/food", train: "/train", progress: "/progress", me: "/me", week: "/week", add: "/meal/new", plan: "/meal/plan", foods: "/foods", "food-settings": "/food-settings", "training-plan": "/training-plan", target: "/target", log: "/workout/new?day=b" };
+    jobs.splice(0, jobs.length, ...Object.entries(screens).map(([n, p]) => [n, p, richS, T, "dark"]), ["today-light", "/today", richS, T, "light"], ["food-light", "/food", richS, T, "light"], ["today-fold", "/today", richS, P, "dark"], ["new", "/today", freshS, T, "dark"], ["welcome", "/welcome", undefined, T, "dark"], ["login", "/login", undefined, P, "dark"]);
+  }
   if (only) jobs.splice(0, jobs.length, ...jobs.filter(([name]) => only.split(",").includes(name)));
-  const run = async () => { for (let j; (j = jobs.shift()); ) { const [n, p, s, v, colorScheme] = j; const c = await browser.newContext({ baseURL: base, timezoneId: "Asia/Manila", storageState: s, viewport: v, colorScheme }); const pg = await c.newPage(); try { await pg.goto(p, { waitUntil: "load", timeout: 30000 }); await pg.waitForTimeout(1300); report[n] = await pg.evaluate(measure); await pg.screenshot({ path: `${out}/${n}.png`, fullPage: !n.startsWith("landing") }); } catch (e) { report[n] = { error: e.message.slice(0, 200) }; } await c.close(); } };
+  const run = async () => { for (let j; (j = jobs.shift()); ) { const [n, p, s, v, colorScheme] = j; const c = await browser.newContext({ baseURL: base, timezoneId: "Asia/Manila", storageState: s, viewport: v, colorScheme }); const pg = await c.newPage(); try { await pg.goto(p, { waitUntil: "load", timeout: 30000 }); await pg.waitForTimeout(app ? 4000 : 1300); report[n] = await pg.evaluate(measure); await pg.screenshot({ path: `${out}/${n}.png`, fullPage: !n.startsWith("landing") }); } catch (e) { report[n] = { error: e.message.slice(0, 200) }; } await c.close(); } };
   await Promise.all([run(), run(), run(), run()]);
 } finally {
   await browser.close();

@@ -428,6 +428,25 @@ test.describe("signed in", () => {
     });
   }
 
+  // RD-2: on a small phone nothing scrolls sideways, and every control is at least 44 px high. Links inside a sentence
+  // are exempt, and so is the day/night switch: its 44 px tap area is drawn outside the pill.
+  test("pages fit a 360 px phone with 44 px controls", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    for (const path of signedInPages) {
+      await open(page, path);
+      await expect(page.locator("header")).toHaveCount(1);
+      // Compared with 360, not innerWidth: phone Chrome widens its own viewport to fit content that is too wide.
+      const found = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        small: [...document.querySelectorAll<HTMLElement>("button:not([role=switch]), select, summary, input:not([type=checkbox], [type=radio]), a[class*=btn-], .segmented > a, footer a")]
+          .map((element) => ({ name: element.getAttribute("aria-label") ?? element.textContent, box: element.getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 1 && Math.round(box.height) < 44)
+          .map(({ name, box }) => `${name} ${Math.round(box.height)}`),
+      }));
+      expect(found, path).toEqual({ width: 360, small: [] });
+    }
+  });
+
   // The logo, the menu and Me share one centre line, and the header lines up with the page on every width.
   test("the header lines up with the page and itself", async ({ page }) => {
     for (const width of [390, 768, 1280, 1920]) {

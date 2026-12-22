@@ -20,22 +20,27 @@ import { Icon, type IconName } from "./icon";
 // Touch targets are at least 44 points high, as on the web (2.75rem) and in Apple's guidelines.
 
 type Tone = "ink" | "muted" | "accent" | "danger" | "warn" | "onAccent";
-type Variant = "title" | "h1" | "h2" | "section" | "body" | "small" | "xs" | "metric" | "eyebrow" | "label";
+type Variant = "metricMain" | "title" | "h1" | "h2" | "section" | "body" | "small" | "xs" | "metric" | "eyebrow" | "label";
 
 const variants: Record<Variant, TextStyle> = {
   // .page-title
-  title: { fontSize: 34, lineHeight: 40, fontFamily: fonts.medium, letterSpacing: -0.85 },
-  h1: { fontSize: 28, lineHeight: 34, fontFamily: fonts.bold, letterSpacing: -0.7 },
-  h2: { fontSize: 18, lineHeight: 26, fontFamily: fonts.bold },
+  title: { fontSize: 28, lineHeight: 36, fontFamily: fonts.medium, letterSpacing: -0.7 },
+  // .group-title
+  h1: { fontSize: 24, lineHeight: 32, fontFamily: fonts.medium, letterSpacing: -0.6 },
+  h2: { fontSize: 18, lineHeight: 28, fontFamily: fonts.medium },
   // .section-title
   section: { fontSize: 20, lineHeight: 28, fontFamily: fonts.medium },
   body: { fontSize: 16, lineHeight: 24, fontFamily: fonts.regular },
+  // .side-note: dates, units and hints
   small: { fontSize: 14, lineHeight: 20, fontFamily: fonts.regular },
+  // Chart labels only
   xs: { fontSize: 12, lineHeight: 16, fontFamily: fonts.regular },
+  // .metric-main: the one main number of a screen, with its unit beside it in normal text
+  metricMain: { fontSize: 48, lineHeight: 52, fontFamily: fonts.medium, letterSpacing: -1.7, fontVariant: ["tabular-nums"] },
   // .metric
   metric: { fontSize: 30, lineHeight: 36, fontFamily: fonts.medium, letterSpacing: -0.75, fontVariant: ["tabular-nums"] },
-  eyebrow: { fontSize: 13, lineHeight: 18, fontFamily: fonts.semibold, letterSpacing: 0.6, textTransform: "uppercase" },
-  label: { fontSize: 14, lineHeight: 20, fontFamily: fonts.semibold },
+  eyebrow: { fontSize: 14, lineHeight: 20, fontFamily: fonts.semibold, letterSpacing: 0.6, textTransform: "uppercase" },
+  label: { fontSize: 16, lineHeight: 24, fontFamily: fonts.semibold },
 };
 
 export function Txt({
@@ -90,6 +95,7 @@ export function Button({
   onPress,
   variant = "primary",
   size = "md",
+  textSize = 16,
   disabled,
   loading,
   loadingText,
@@ -104,6 +110,8 @@ export function Button({
   onPress?: () => void;
   variant?: ButtonVariant;
   size?: "md" | "sm";
+  /** 14 only for the welcome screen's header, where two buttons share a narrow row. */
+  textSize?: 14 | 16;
   disabled?: boolean;
   loading?: boolean;
   loadingText?: string;
@@ -135,11 +143,10 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
-      hitSlop={size === "sm" ? 4 : 0}
       onPress={onPress}
       style={({ pressed }) => [
         {
-          minHeight: size === "sm" ? 36 : 46,
+          minHeight: 44,
           borderRadius: size === "sm" ? radius.buttonSm : radius.button,
           paddingHorizontal: size === "sm" ? 12 : 16,
           paddingVertical: size === "sm" ? 6 : 10,
@@ -158,10 +165,37 @@ export function Button({
       ]}
     >
       {loading ? <ActivityIndicator color={fg} size="small" /> : icon ? <Icon color={fg} name={icon} size={size === "sm" ? 16 : 18} /> : (leading ?? null)}
-      <Text style={{ color: fg, fontFamily: variant === "ghost" ? fonts.semibold : fonts.bold, fontSize: 14, textAlign: "center" }}>
+      <Text style={{ color: fg, fontFamily: fonts.semibold, fontSize: textSize, textAlign: "center" }}>
         {loading && loadingText ? loadingText : children}
       </Text>
     </Pressable>
+  );
+}
+
+/** A 44 px square for Edit, Delete and similar actions on a row (web .btn-icon). */
+export function IconButton({ icon, label, onPress, disabled, style }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [{ width: 44, height: 44, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? colors.line : "transparent", opacity: disabled ? 0.6 : 1 }, style]}
+    >
+      <Icon color={colors.muted} name={icon} size={20} />
+    </Pressable>
+  );
+}
+
+/** A small word beside a name: Today, Next up, Planned (web .badge). Soft, because solid Fit Green is for actions. */
+export function Badge({ children, quiet }: { children: ReactNode; quiet?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ borderRadius: radius.pill, borderWidth: 1, borderColor: quiet ? colors.line : "transparent", backgroundColor: quiet ? "transparent" : colors.selected, paddingHorizontal: 8 }}>
+      <Txt tone={quiet ? "muted" : "ink"} variant="small" weight={quiet ? "regular" : "semibold"}>{children}</Txt>
+    </View>
   );
 }
 
@@ -182,7 +216,7 @@ export function TextLink({ children, onPress, tone = "ink", accessibilityHint, a
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="link"
       onPress={onPress}
-      style={[{ color: tone === "muted" ? colors.muted : tone === "accent" ? colors.accentText : tone === "danger" ? colors.danger : colors.ink, fontFamily: fonts.semibold, fontSize: 14, textDecorationLine: "underline", paddingVertical: 6 }, tall ? { lineHeight: 20, paddingVertical: 12, paddingHorizontal: 8, minWidth: 44, textAlign: "center" } : null]}
+      style={[{ color: tone === "muted" ? colors.muted : tone === "accent" ? colors.accentText : tone === "danger" ? colors.danger : colors.ink, fontFamily: fonts.semibold, textDecorationLine: "underline", paddingVertical: 8 }, tall ? { fontSize: 14, lineHeight: 20, paddingVertical: 12, paddingHorizontal: 8, minWidth: 44, textAlign: "center" } : null]}
       suppressHighlighting
     >
       {children}
@@ -201,7 +235,8 @@ export function Card({ children, style, danger, compact, onLayout }: { children:
           borderWidth: 1,
           borderColor: danger ? colors.dangerEdge : colors.glassEdge,
           backgroundColor: colors.card,
-          padding: compact ? 16 : 20,
+          padding: 16,
+          paddingVertical: compact ? 8 : 16,
           boxShadow: colors.shadowCard,
         },
         style,
@@ -269,7 +304,7 @@ export function Field({
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
-    <View style={[{ gap: 6 }, style]}>
+    <View style={[{ gap: 4 }, style]}>
       {label && !labelHidden ? <Txt variant="label">{label}</Txt> : null}
       <View
         style={{
@@ -280,7 +315,7 @@ export function Field({
           borderColor: error ? colors.danger : focused ? colors.focus : colors.edge,
           backgroundColor: colors.field,
           paddingHorizontal: focused ? 11 : 12,
-          minHeight: 46,
+          minHeight: 44,
           opacity: editable ? 1 : 0.6,
         }}
       >
@@ -303,15 +338,15 @@ export function Field({
           ref={inputRef}
           returnKeyType={returnKeyType}
           secureTextEntry={secureTextEntry}
-          style={{ flex: 1, color: colors.ink, fontFamily: fonts.regular, fontSize: 16, paddingVertical: 10 }}
+          style={{ flex: 1, color: colors.ink, fontFamily: fonts.regular, fontSize: 16, minHeight: 44, paddingVertical: 8 }}
           textContentType={textContentType}
           value={value}
         />
         {suffix ? <Txt tone="muted" variant="small">{suffix}</Txt> : null}
         {right}
       </View>
-      {hint ? <Txt tone="muted" variant="xs">{hint}</Txt> : null}
-      {error ? <Txt accessibilityRole="alert" tone="danger" variant="xs" weight="semibold">{error}</Txt> : null}
+      {hint ? <Txt tone="muted" variant="small">{hint}</Txt> : null}
+      {error ? <Txt accessibilityRole="alert" tone="danger" weight="semibold">{error}</Txt> : null}
     </View>
   );
 }
@@ -338,7 +373,7 @@ export function PasswordField(props: Omit<Parameters<typeof Field>[0], "secureTe
   );
 }
 
-/** A row of buttons where one is chosen (web .segmented). */
+/** A row of buttons where one is chosen, with the menu's soft tint (web .segmented). */
 export function Segmented<T extends string>({ options, value, onChange, label, style }: { options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; label?: string; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   return (
@@ -349,13 +384,11 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ selected, checked: selected }}
-            // 38 px to look like the web, 44 px to tap.
-            hitSlop={{ top: 3, bottom: 3 }}
             key={option.value}
             onPress={() => onChange(option.value)}
-            style={{ flex: 1, minHeight: 38, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, backgroundColor: selected ? colors.accent : "transparent" }}
+            style={{ flex: 1, minHeight: 44, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, backgroundColor: selected ? colors.selected : "transparent" }}
           >
-            <Text style={{ color: selected ? colors.onAccent : colors.muted, fontFamily: fonts.semibold, fontSize: 14 }}>{option.label}</Text>
+            <Text style={{ color: selected ? colors.ink : colors.muted, fontFamily: fonts.semibold, fontSize: 16, textAlign: "center" }}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -372,25 +405,23 @@ export function Chip({ label, selected, onPress, accessibilityHint, disabled }: 
       accessibilityRole={onPress ? "checkbox" : "text"}
       accessibilityState={{ checked: !!selected, disabled: !!disabled }}
       disabled={disabled || !onPress}
-      // 38 px to look like the web, 44 px to tap. Rows of chips have an 8 px gap, so the areas never overlap.
-      hitSlop={{ top: 3, bottom: 3 }}
       onPress={onPress}
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 6,
+        gap: 8,
         borderRadius: radius.pill,
         borderWidth: 1,
         borderColor: selected ? colors.selectedEdge : colors.edge,
         backgroundColor: selected ? colors.selected : colors.field,
         paddingHorizontal: 12,
         paddingVertical: 8,
-        minHeight: 38,
+        minHeight: 44,
         opacity: disabled ? 0.6 : 1,
       }}
     >
       {selected ? <Icon color={colors.ink} name="check" size={14} /> : null}
-      <Text style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: 14 }}>{label}</Text>
+      <Text style={{ flexShrink: 1, color: colors.ink, fontFamily: fonts.semibold, fontSize: 16 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -403,10 +434,10 @@ export function Choice({ title, detail, selected, onPress, kind = "radio", style
       accessibilityRole={kind}
       accessibilityState={{ checked: selected, selected }}
       onPress={onPress}
-      style={[{ flexDirection: "row", gap: 12, borderRadius: radius.control, borderWidth: 1, borderColor: selected ? colors.selectedEdge : colors.edge, backgroundColor: selected ? colors.selected : colors.field, padding: 12, minHeight: 46 }, style]}
+      style={[{ flexDirection: "row", gap: 12, borderRadius: radius.control, borderWidth: 1, borderColor: selected ? colors.selectedEdge : colors.edge, backgroundColor: selected ? colors.selected : colors.field, padding: 12, minHeight: 44 }, style]}
     >
       <Mark kind={kind} selected={selected} />
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: 4 }}>
         <Txt weight="semibold">{title}</Txt>
         {detail ? <Txt tone="muted" variant="small">{detail}</Txt> : null}
         {children}
@@ -456,7 +487,7 @@ export function Alert({ tone, children, style }: { tone: "danger" | "warn" | "su
       accessibilityRole={tone === "danger" ? "alert" : undefined}
       style={[{ borderRadius: radius.control, padding: 12, backgroundColor: look.bg, borderWidth: 1, borderColor: look.border }, style]}
     >
-      {typeof children === "string" ? <Text style={{ color: look.fg, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 }}>{children}</Text> : children}
+      {typeof children === "string" ? <Text style={{ color: look.fg, fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 }}>{children}</Text> : children}
     </View>
   );
 }
@@ -485,17 +516,6 @@ export function ProgressBar({ value, color, height = 8, label }: { value: number
 export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   return <View style={[{ height: 1, backgroundColor: colors.line }, style]} />;
-}
-
-/** A label and a value in a tile, like the web stat tiles. */
-export function Stat({ label, value, note, style }: { label: string; value: ReactNode; note?: string; style?: StyleProp<ViewStyle> }) {
-  return (
-    <Tile style={[{ gap: 2, padding: 14 }, style]}>
-      <Txt tone="muted" variant="small">{label}</Txt>
-      {typeof value === "string" || typeof value === "number" ? <Txt style={{ fontVariant: ["tabular-nums"] }} variant="h2">{value}</Txt> : value}
-      {note ? <Txt tone="muted" variant="xs">{note}</Txt> : null}
-    </Tile>
-  );
 }
 
 export function Row({ children, gap = 12, style, wrap, align = "center" }: { children: ReactNode; gap?: number; style?: StyleProp<ViewStyle>; wrap?: boolean; align?: ViewStyle["alignItems"] }) {

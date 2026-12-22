@@ -19,17 +19,17 @@ export function CopyMealButton({ mealId }: { mealId: string }) {
 
   if (state.status === "done") {
     return (
-      <span className="text-sm text-muted" role="status">
+      <span className="side-note" role="status">
         Logged as {state.label} today. <Link className="inline-flex min-h-11 items-center font-semibold text-ink underline" href="/meals?view=today">View today</Link>
       </span>
     );
   }
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <button className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline disabled:opacity-60" disabled={state.status === "saving"} onClick={copy} type="button">
+      <button className="btn-ghost btn-sm" disabled={state.status === "saving"} onClick={copy} type="button">
         {state.status === "saving" ? "Logging…" : "Log again today"}
       </button>
-      {state.status === "error" && <span className="text-sm text-danger" role="alert">{state.error}</span>}
+      {state.status === "error" && <span className="text-danger" role="alert">{state.error}</span>}
     </span>
   );
 }

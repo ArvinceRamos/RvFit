@@ -39,7 +39,7 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: { me
   }
 
   return (
-    <View style={{ gap: 2, flex: 1 }}>
+    <View style={{ gap: 4, flex: 1 }}>
       <Pressable
         accessibilityHint={future ? "You can tick this on the day." : undefined}
         accessibilityLabel={`Ate ${label}`}
@@ -47,11 +47,11 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: { me
         accessibilityState={{ checked, disabled: busy || future }}
         disabled={busy || future}
         onPress={toggle}
-        style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}
       >
         <View style={{
-          width: 26,
-          height: 26,
+          width: 24,
+          height: 24,
           borderRadius: 7,
           borderWidth: 2,
           borderColor: checked ? colors.selectedEdge : colors.edge,
@@ -64,7 +64,7 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: { me
         </View>
         {children}
       </Pressable>
-      {error ? <Txt tone="danger" variant="xs">{error}</Txt> : null}
+      {error ? <Txt tone="danger">{error}</Txt> : null}
     </View>
   );
 }

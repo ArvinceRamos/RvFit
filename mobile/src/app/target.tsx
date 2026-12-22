@@ -32,7 +32,7 @@ export default function ChangeTarget() {
     <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} scrollRef={scrollRef}>
       {!form ? (
         // The profile and its age confirmation are created when the first target is saved.
-        <Txt tone="muted" variant="small">You do not have a saved target yet. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then press Save to my account.</Txt>
+        <Txt tone="muted">You do not have a saved target yet. <TextLink onPress={() => router.push("/start")}>Set up a target</TextLink>, then press Save to my account.</Txt>
       ) : (
         <>
           {checkIn ? (

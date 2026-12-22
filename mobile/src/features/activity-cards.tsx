@@ -6,7 +6,7 @@ import type { ActivityEntry, TodayBurnBase } from "@/lib/activity/today";
 import { calculationConfig } from "@/lib/calc/config";
 import { formatKcal } from "@/lib/remaining-format";
 import { Icon } from "~/components/icon";
-import { Alert, Button, Card, Chip, NumberField, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
+import { Alert, Button, Card, Chip, IconButton, NumberField, Row, Stack, TextLink, Tile, Txt } from "~/components/ui";
 import { FailedText } from "~/features/failed-block";
 import { confirmAction, useAction } from "~/lib/actions";
 import { clockNow } from "~/lib/clock";
@@ -61,9 +61,9 @@ export function BurnedTodayCard({ burn }: { burn: TodayBurnBase }) {
           </Txt>
         ) : null}
         {result.endOfDay !== null ? <Txt tone="muted" variant="small">About {formatKcal(result.endOfDay)} by end of day</Txt> : null}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           {parts.map((part) => (
-            <Tile key={part.name} style={{ flexBasis: "46%", flexGrow: 1, gap: 2 }}>
+            <Tile key={part.name} style={{ flexBasis: "46%", flexGrow: 1, gap: 4 }}>
               <Txt tone="muted" variant="small">{part.name}</Txt>
               {part.value === null ? part.missing : <Txt style={{ fontVariant: ["tabular-nums"] }} variant="h2">{formatKcal(part.value)}</Txt>}
             </Tile>
@@ -102,14 +102,14 @@ export function StepsSleepCard({ steps, sleepMinutes }: { steps: number | null; 
 
   return (
     <Card>
-      <Stack gap={14}>
+      <Stack gap={16}>
         <SectionTitle icon="dashboard">Steps and sleep</SectionTitle>
-        <Stack gap={10}>
+        <Stack gap={12}>
           <NumberField decimal={false} label="Steps today" onChangeText={setSteps} onSubmitEditing={submitSteps} returnKeyType="done" value={stepsValue} />
           <Message message={stepsMessage} />
           <Button loading={stepsAction.pending} loadingText="Saving…" onPress={submitSteps} size="sm">Save</Button>
         </Stack>
-        <Stack gap={10}>
+        <Stack gap={12}>
           <Txt variant="label">Sleep last night</Txt>
           <Row align="flex-start">
             <NumberField decimal={false} label="Hours" onChangeText={(hours) => setSleep((current) => ({ ...current, hours }))} style={{ flex: 1 }} value={sleep.hours} />
@@ -152,7 +152,7 @@ export function OtherActivityCard({ entries }: { entries: ActivityEntry[] | "err
 
   return (
     <Card>
-      <Stack gap={14}>
+      <Stack gap={16}>
         <SectionTitle icon="workouts">Other activity</SectionTitle>
         <Stack gap={8}>
           <Txt variant="label">Activity</Txt>
@@ -170,15 +170,15 @@ export function OtherActivityCard({ entries }: { entries: ActivityEntry[] | "err
           {entries === "error" ? (
             <FailedText what="Today's activity" />
           ) : entries.length === 0 ? (
-            <Txt tone="muted" variant="small">No activity added today.</Txt>
+            <Txt tone="muted">No activity added today.</Txt>
           ) : (
             entries.map((entry) => (
               <Row key={entry.id} style={{ justifyContent: "space-between" }}>
-                <Txt variant="small">
-                  <Txt variant="small" weight="bold">{activityLabel(entry.activity_key)}</Txt>
-                  <Txt tone="muted" variant="small"> · {entry.minutes} min</Txt>
+                <Txt>
+                  <Txt weight="semibold">{activityLabel(entry.activity_key)}</Txt>
+                  <Txt tone="muted"> · {entry.minutes} min</Txt>
                 </Txt>
-                <Button accessibilityLabel={`Delete ${activityLabel(entry.activity_key)}`} disabled={remove.pending} onPress={() => removeEntry(entry)} size="sm" variant="dangerOutline">Delete</Button>
+                <IconButton disabled={remove.pending} icon="trash" label={`Delete ${activityLabel(entry.activity_key)}`} onPress={() => removeEntry(entry)} style={{ marginRight: -12 }} />
               </Row>
             ))
           )}

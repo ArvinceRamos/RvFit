@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deleteActivityAction } from "@/app/dashboard/actions";
+import { Icon } from "@/components/icon";
 
 // Same Yes / No confirm as the meal and workout Delete buttons. The action re-renders Today.
 export function DeleteActivityButton({ activityId, label }: { activityId: string; label: string }) {
@@ -22,16 +23,16 @@ export function DeleteActivityButton({ activityId, label }: { activityId: string
   }
 
   if (!asking) {
-    return <button aria-label={`Delete ${label}`} className="text-sm font-semibold text-danger underline" onClick={() => setAsking(true)} type="button">Delete</button>;
+    return <button aria-label={`Delete ${label}`} className="btn-icon btn-icon-danger" onClick={() => setAsking(true)} title="Delete" type="button"><Icon className="size-5" name="delete" /></button>;
   }
   return (
     <div className="grid justify-items-end gap-1" role="group" aria-label="Confirm delete">
-      <p className="text-sm font-semibold">Delete this activity?</p>
-      <div className="flex gap-3">
-        <button className="text-sm font-semibold text-danger underline disabled:opacity-60" disabled={busy} onClick={confirmDelete} type="button">{busy ? "Deleting…" : "Yes"}</button>
-        <button className="text-sm font-semibold underline disabled:opacity-60" disabled={busy} onClick={() => { setAsking(false); setError(undefined); }} type="button">No</button>
+      <p className="font-semibold">Delete this activity?</p>
+      <div className="flex gap-2">
+        <button className="btn-danger-outline btn-sm" disabled={busy} onClick={confirmDelete} type="button">{busy ? "Deleting…" : "Yes"}</button>
+        <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setAsking(false); setError(undefined); }} type="button">No</button>
       </div>
-      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+      {error && <p className="text-danger" role="alert">{error}</p>}
     </div>
   );
 }

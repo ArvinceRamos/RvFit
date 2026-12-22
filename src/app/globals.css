@@ -45,7 +45,20 @@
   --glass-edge: rgb(254 249 245 / 0.12);
   --success-bg: rgb(175 250 0 / 0.1);
   --success-edge: rgb(175 250 0 / 0.35);
+  /* Control sizes. The landing and log-in pages keep these; .app (below) makes them larger. */
+  --control-text: 0.875rem;
+  --control-weight: 700;
+  --control-min: 0px;
+  --control-sm: 2.25rem;
   color-scheme: dark;
+}
+
+/* Every page in FrameShell: 16 px words on controls, and at least 44 px to tap (RD-2). */
+.app {
+  --control-text: 1rem;
+  --control-weight: 600;
+  --control-min: 2.75rem;
+  --control-sm: 2.75rem;
 }
 
 /* Light is the dark theme flipped (AU-44): sage-tinted neutrals that sit well with lime, frosted white
@@ -226,6 +239,7 @@ body:has(.landing) {
 
 /* Landing page App preview cards: frosted glass over the ribbon, and a small lift with a faint lime edge on hover. */
 .landing .preview-card {
+  padding: 1.25rem;
   background: color-mix(in srgb, var(--card) 72%, transparent);
   backdrop-filter: blur(14px);
   transition:
@@ -377,10 +391,23 @@ body:has(.landing) {
   Cards and floating surfaces are frosted glass over the ribbon. Tiles, fields and chips inside them stay solid enough to read.
 */
 @layer components {
-  /* Type scale for signed-in pages. Use these instead of repeating size and weight classes. */
+  /*
+    Type scale for signed-in pages (RD-2). Use these instead of repeating size and weight classes.
+    16 px (no class) for anything people read, .side-note (14 px) for dates, units and hints, 12 px for chart labels only.
+    Two weights: medium for titles and numbers, semibold for names and buttons.
+    Gaps: 4, 8, 12, 16, 24 and 32 px only. Cards sit in .card-grid.
+  */
   .page-title {
-    font-size: 2.25rem;
-    line-height: 2.5rem;
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+  }
+
+  /* The title of a group of cards. */
+  .group-title {
+    font-size: 1.5rem;
+    line-height: 2rem;
     font-weight: 500;
     letter-spacing: -0.025em;
   }
@@ -391,6 +418,23 @@ body:has(.landing) {
     font-weight: 500;
   }
 
+  .side-note {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  /* The one main number of a page. Its unit goes beside it in normal text. */
+  .metric-main {
+    font-size: 3rem;
+    line-height: 3rem;
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Every other number that leads a card. */
   .metric {
     font-size: 1.875rem;
     line-height: 2.25rem;
@@ -404,13 +448,37 @@ body:has(.landing) {
     border-radius: 22px;
     border: 1px solid var(--glass-edge);
     background: color-mix(in srgb, var(--card) 62%, transparent);
-    padding: 1.25rem;
+    padding: 1rem;
     box-shadow: var(--highlight), var(--shadow-card);
     backdrop-filter: blur(18px) saturate(140%);
   }
 
-  .card-compact {
-    padding: 1rem;
+  /* Cards sit 16 px apart on phones and 24 px on computers. */
+  .card-grid {
+    display: grid;
+    /* 0, so a wide row inside a card shrinks instead of pushing the page sideways. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  @media (min-width: 48rem) {
+    .page-title {
+      font-size: 2rem;
+      line-height: 2.5rem;
+    }
+
+    .metric-main {
+      font-size: 3.5rem;
+      line-height: 3.5rem;
+    }
+
+    .card {
+      padding: 1.5rem;
+    }
+
+    .card-grid {
+      gap: 1.5rem;
+    }
   }
 
   .card-danger {
@@ -437,6 +505,7 @@ body:has(.landing) {
     border: 1px solid var(--edge);
     background: var(--field);
     color: var(--ink);
+    min-height: var(--control-min);
     padding: 0.5rem 0.75rem;
     font-size: 1rem;
     font-weight: 400;
@@ -472,8 +541,8 @@ body:has(.landing) {
     min-height: 2.75rem;
     border-radius: 14px;
     padding: 0.625rem 1rem;
-    font-size: 0.875rem;
-    font-weight: 700;
+    font-size: var(--control-text);
+    font-weight: var(--control-weight);
     text-align: center;
     transition:
       background-color 0.15s ease-out,
@@ -529,6 +598,57 @@ body:has(.landing) {
 
   .btn-ghost[aria-current="page"] svg {
     color: var(--accent-text);
+  }
+
+  /* A 44 px square for Edit, Delete and similar actions on a row. Give it an aria-label and a title. */
+  .btn-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 12px;
+    color: var(--muted);
+    transition:
+      background-color 0.15s ease-out,
+      color 0.15s ease-out;
+  }
+
+  .btn-icon:hover {
+    background: var(--line);
+    color: var(--ink);
+  }
+
+  .btn-icon-danger:hover {
+    background: var(--danger-bg);
+    color: var(--danger);
+  }
+
+  .btn-icon:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  /* A small word beside a name: Today, Next up, Planned. Soft, because solid Fit Green is for actions. */
+  .badge {
+    display: inline-block;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: var(--selected);
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+
+  .badge-quiet {
+    border-color: var(--line);
+    background: transparent;
+    font-weight: 400;
+    color: var(--muted);
   }
 
   /* Phones: the five signed-in sections in a bar at the bottom of the screen. Solid, so nothing is blurred. */
@@ -589,7 +709,7 @@ body:has(.landing) {
   }
 
   .btn-sm {
-    min-height: 2.25rem;
+    min-height: var(--control-sm);
     border-radius: 10px;
     padding: 0.375rem 0.75rem;
   }
@@ -601,7 +721,7 @@ body:has(.landing) {
   }
 
   /* Segmented control: a row of buttons with aria-pressed, or of links with aria-current="page" when each
-     choice is its own URL (the Meals tabs). The pressed or current one is filled. */
+     choice is its own URL (the Meals tabs). The pressed or current one has the same soft tint as the menu. */
   .segmented {
     display: inline-flex;
     gap: 0.25rem;
@@ -614,8 +734,11 @@ body:has(.landing) {
   .segmented > :is(button, a) {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: var(--control-min);
+    min-height: var(--control-min);
     border-radius: 9px;
-    padding: 0.375rem 0.875rem;
+    padding: 0.375rem 0.75rem;
     font-weight: 600;
     color: var(--muted);
   }
@@ -627,8 +750,21 @@ body:has(.landing) {
 
   .segmented > button[aria-pressed="true"],
   .segmented > a[aria-current="page"] {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--selected);
+    color: var(--ink);
+  }
+
+  /* On phones it fills the row and shares the width, so 16 px words fit at 360 px. */
+  @media (max-width: 39.99rem) {
+    .app .segmented {
+      display: flex;
+      width: 100%;
+    }
+
+    .app .segmented > :is(button, a) {
+      flex: 1 1 auto;
+      padding-inline: 0.25rem;
+    }
   }
 
   /* Chips: small round toggles for foods, days and filters. */
@@ -639,8 +775,9 @@ body:has(.landing) {
     border-radius: 9999px;
     border: 1px solid var(--edge);
     background: var(--field);
+    min-height: var(--control-min);
     padding: 0.375rem 0.75rem;
-    font-size: 0.875rem;
+    font-size: var(--control-text);
     font-weight: 600;
   }
 
@@ -659,6 +796,7 @@ body:has(.landing) {
     border-radius: 12px;
     border: 1px solid var(--edge);
     background: var(--field);
+    min-height: var(--control-min);
     padding: 0.75rem;
     text-align: left;
   }
@@ -679,7 +817,7 @@ body:has(.landing) {
   .alert-success {
     border-radius: 12px;
     padding: 0.75rem;
-    font-size: 0.875rem;
+    font-size: var(--control-text);
   }
 
   .alert-danger {

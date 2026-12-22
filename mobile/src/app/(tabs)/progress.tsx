@@ -8,7 +8,7 @@ import { loadProgress } from "@/lib/progress-data";
 import { goalPaceLabel } from "@/lib/target-options";
 import { formatWeightKg } from "@/lib/weigh-in";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
-import { Stat, Txt } from "~/components/ui";
+import { Card, Txt } from "~/components/ui";
 import { BurnedTodayCard, OtherActivityCard, StepsSleepCard } from "~/features/activity-cards";
 import { CheckInCard } from "~/features/check-in-card";
 import { FailedBlock } from "~/features/failed-block";
@@ -64,11 +64,11 @@ export default function Progress() {
       )}
       {history === "error" ? <FailedBlock title="Latest weight" what="Your latest weight" /> : <LatestWeightTile history={history} now={now} units={units} />}
       {trend === "error" ? <FailedBlock title="Weight trend" what="Your weight trend" /> : (
-        <Stat
-          label="Weight trend"
-          note={trend.status === "ok" ? `Average of ${trend.count} weigh-ins in the last ${calculationConfig.progress.trend_window_days} days` : "Not enough data yet"}
-          value={<Txt variant="metric">{trend.status === "ok" ? formatWeightKg(trend.average_kg, units) : "—"}</Txt>}
-        />
+        <Card style={{ gap: 4 }}>
+          <Txt tone="muted" variant="small">Weight trend</Txt>
+          <Txt variant="metric">{trend.status === "ok" ? formatWeightKg(trend.average_kg, units) : "—"}</Txt>
+          <Txt tone="muted" variant="small">{trend.status === "ok" ? `Average of ${trend.count} weigh-ins in the last ${calculationConfig.progress.trend_window_days} days` : "Not enough data yet"}</Txt>
+        </Card>
       )}
       {history === "error" ? <FailedBlock title="History" what="Your weigh-ins" /> : <WeighInHistory history={history} units={units} />}
       {kcalDays === "error" ? <FailedBlock title="Calories, last 7 days" what="Your meals" /> : <KcalStrip days={kcalDays} targetKcal={targetKcal} />}
