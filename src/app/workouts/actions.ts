@@ -17,7 +17,7 @@ import {
 } from "@/lib/workouts-service";
 
 // The checks, database calls and messages are in src/lib/workouts-service.ts, shared with the phone
-// app. These actions add the signed-in check and refresh the page after a change.
+// app. These actions add the signed-in check, and a swap refreshes the page.
 export type { LastSessionsResult, SaveWorkoutResult };
 export type SwapActionResult = ServiceResult;
 export type DeleteWorkoutResult = ServiceResult;
@@ -25,9 +25,8 @@ export type DeleteWorkoutResult = ServiceResult;
 export async function deleteWorkoutLogAction(logId: unknown): Promise<DeleteWorkoutResult> {
   const context = await getServiceContext();
   if (!context) return { ok: false, error: workoutSignInErrors.delete };
-  const result = await deleteWorkoutLog(context, logId);
-  if (result.ok) refresh();
-  return result;
+  // No refresh: the button is on the workout's own page, which is gone now, and it opens Train.
+  return deleteWorkoutLog(context, logId);
 }
 
 export async function saveSwapAction(rawSwap: unknown): Promise<SwapActionResult> {

@@ -74,6 +74,8 @@ One slim row: logo on the left, nav items, Log out on the right. Active item has
 
 **RD-3 (docs/REDESIGN.md, 2026-12-22):** Today is calories left (`.metric-main`, a 10 px bar, three macros with a 6 px bar in `--accent-soft`), then Meals and Workout side by side. A meal is named after its foods (`mealName`), with "Meal 1 · 550 kcal" under it, in rows of 52 px (`min-h-13`) with a 22 px `.tick`. Food shows what is left, Add food and the day's fiber in one card, and "Prep for the day" is folded under the meals. A right column that sticks uses `lg:top-20`, clear of the 57 px header.
 
+**RD-4 (docs/REDESIGN.md, 2026-12-22):** Train has two columns from 1,024 px: the next workout, then the other days and one Recent workouts card with a best set per row. Swap sits beside the exercise's name and its choices open under it. In the workout log the exercise's name is a `.section-title` with Swap at the right; from 768 px the details are at the left of the card and the sets at the right. A set row is a `.tick` with its number, the boxes, and Remove at the far end, so a tick never lands on Remove. Last time's numbers are placeholders in `--muted`.
+
 ## Layout per page
 
 All pages: one column on phones. Keep every existing form, field, action and safety wording. Move things, do not remove them.

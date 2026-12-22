@@ -1055,13 +1055,16 @@ test.describe("signed in", () => {
       expect((await admin.from("workout_log_sets").insert(sets)).error).toBeNull();
     };
     const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Barbell back squat" }) });
-    const form = page.locator("form section").filter({ has: page.locator(`option[value="${squat}"]`) });
+    const form = page.locator("form section").first();
     const tip = form.getByText("No gain in your last 3 sessions.");
     const openSquat = async () => {
       await open(page, "/workouts/log/new?day=a");
       // The form starts again once it is live, so the choice is made until it stays.
       await expect(async () => {
-        await form.getByRole("combobox").selectOption(squat);
+        if (!(await form.getByRole("heading", { name: "Barbell back squat" }).isVisible())) {
+          await form.getByRole("button", { name: /^Swap / }).click({ timeout: 1000 });
+          await form.getByRole("button", { name: "Barbell back squat (gym)" }).click({ timeout: 1000 });
+        }
         await expect(form.getByText(/^Last time: \w+ \d+, \d+: /)).toBeVisible({ timeout: 2000 });
       }).toPass();
     };
@@ -1106,6 +1109,137 @@ test.describe("signed in", () => {
       await expect(tip).toHaveCount(0);
     } finally {
       for (const saved of await logs()) if (!before.has(saved.id)) await admin.from("workout_logs").delete().eq("id", saved.id);
+    }
+  });
+
+  test("last time's grey numbers are saved only when typed or copied, and a workout is deleted from Edit", async ({ page }) => {
+    // Its own account, so last time and the list of workouts are known.
+    const admin = adminClient();
+    const { email, password } = newTestUser();
+    const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    const user_id = created.user!.id;
+    const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(Date.now() + offset * 86_400_000));
+    const saved = async () =>
+      ((await admin.from("workout_logs").select("workout_log_sets(exercise_key, reps, weight_kg)").eq("user_id", user_id).eq("performed_on", day(0)).order("created_at")).data ?? [])
+        .map((row) => row.workout_log_sets.map((set) => `${set.exercise_key} ${set.reps} x ${set.weight_kg}`));
+    const press = page.getByRole("region", { name: "Leg press" });
+    const reps = (set: number) => press.getByRole("textbox", { name: `Set ${set} reps` });
+    const weight = (set: number) => press.getByRole("textbox", { name: new RegExp(`^Set ${set} weight`) });
+    const tick = (set: number) => press.getByRole("checkbox", { name: `Set ${set} done` });
+    const save = page.getByRole("button", { name: "Save workout" });
+    try {
+      const setup = await Promise.all([
+        admin.from("calorie_targets").insert({
+          user_id, guest_draft_id: randomUUID(), source: "manual", target_kcal: 2000, protein_g: 120, carbs_g: 230, fat_g: 67, fiber_g: 28,
+          floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 75 },
+        }),
+        admin.from("user_preferences").insert({ user_id, experience: "beginner", equipment: "gym", training_days: 3 }),
+      ]);
+      expect(setup.map((result) => result.error)).toEqual([null, null]);
+      const { data: earlier } = await admin.from("workout_logs").insert({ user_id, template_key: "full-body-abc.beginner.gym", day_key: "a", performed_on: day(-3) }).select("id").single();
+      expect((await admin.from("workout_log_sets").insert([1, 2, 3].map((set_number) => ({
+        workout_log_id: earlier!.id, slot_key: "a-squat-1", exercise_key: "leg-press", set_number, reps: 8, weight_kg: 100,
+      })))).error).toBeNull();
+
+      await page.context().clearCookies();
+      await open(page, "/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      // Last time's numbers are hints in empty boxes, and follow the kg/lb switch.
+      await open(page, "/workouts/log/new?day=a");
+      await expect(press.getByRole("heading", { name: "Leg press" })).toBeVisible();
+      await expect(reps(1)).toHaveAttribute("placeholder", "8");
+      await expect(weight(1)).toHaveAttribute("placeholder", "100");
+      await page.getByRole("button", { name: "lb", exact: true }).click();
+      await expect(weight(3)).toHaveAttribute("placeholder", "220.5");
+      await page.getByRole("button", { name: "kg", exact: true }).click();
+      await expect(weight(3)).toHaveAttribute("placeholder", "100");
+      for (const set of [1, 2, 3]) for (const box of [reps(set), weight(set)]) await expect(box).toHaveValue("");
+
+      // Hints alone are nothing to save.
+      await save.click();
+      await expect(page.getByText("Enter at least one set.")).toBeVisible();
+      expect(await saved()).toEqual([]);
+
+      // An empty set cannot be ticked: the form asks for the reps, and copies nothing.
+      await tick(2).click();
+      await expect(tick(2)).not.toBeChecked();
+      await expect(reps(2)).toBeFocused();
+      await expect(reps(2)).toHaveValue("");
+      await expect(press.getByText("Type your reps first, then tick the set.")).toBeVisible();
+      await reps(1).fill("10");
+      await weight(1).fill("90");
+      await tick(1).click();
+      await expect(tick(1)).toBeChecked();
+      await expect(press.getByText("Type your reps first")).toHaveCount(0);
+      await expectNoAxeViolations(page);
+
+      // The tick survives a reload. A draft from before ticks existed still opens, with its numbers.
+      const draft = () => page.evaluate(() => window.localStorage.getItem("rvfit-workout-drafts"));
+      await expect.poll(draft).toContain('"done":true');
+      await page.reload();
+      await expect(page.getByText("Restored your unsaved workout.")).toBeVisible();
+      await expect(tick(1)).toBeChecked();
+      const old = (await draft())!.replaceAll(',"done":true', "");
+      expect(old).not.toContain("done");
+      await page.goto("/workouts");
+      await page.evaluate((text) => window.localStorage.setItem("rvfit-workout-drafts", text), old);
+      await open(page, "/workouts/log/new?day=a");
+      await expect(reps(1)).toHaveValue("10");
+      await expect(tick(1)).not.toBeChecked();
+      await expect(reps(2)).toHaveAttribute("placeholder", "8");
+
+      // Only the typed set is saved, ticked or not.
+      await save.click();
+      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      expect(await saved()).toEqual([["leg-press 10 x 90"]]);
+
+      // Use last time fills the boxes for real.
+      await open(page, "/workouts/log/new?day=a");
+      await expect(async () => {
+        await press.getByRole("button", { name: "Use last time for Leg press" }).click({ timeout: 1000 });
+        await expect(reps(3)).toHaveValue("8", { timeout: 1000 });
+      }).toPass();
+      await expect(tick(1)).not.toBeChecked();
+      await save.click();
+      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      expect((await saved())[1]).toEqual(["leg-press 8 x 100", "leg-press 8 x 100", "leg-press 8 x 100"]);
+
+      // Train lists each workout's best set, with no Delete. On a computer the list is beside the plan.
+      await open(page, "/workouts");
+      const recent = page.locator("section", { has: page.getByRole("heading", { name: "Recent workouts" }) });
+      await expect(recent.getByRole("listitem")).toHaveCount(3);
+      await expect(recent.getByText("Best set: Leg press, 10 × 90 kg")).toBeVisible();
+      await expect(recent.getByText("Best set: Leg press, 8 × 100 kg")).toHaveCount(2);
+      await expect(page.getByRole("button", { name: /Delete/ })).toHaveCount(0);
+      if ((page.viewportSize()?.width ?? 0) >= 1024) {
+        const plan = (await page.locator("section", { has: page.getByRole("link", { name: /^(Log this workout|Train today instead)$/ }) }).first().boundingBox())!;
+        expect((await recent.boundingBox())!.x).toBeGreaterThanOrEqual(plan.x + plan.width);
+      }
+      await expectNoAxeViolations(page);
+
+      // Delete is on the workout's own page and asks first.
+      await recent.getByRole("link", { name: /^Edit Full body A, / }).first().click();
+      await expect(page.getByRole("heading", { name: "Edit Full body A" })).toBeVisible();
+      await expect(tick(1)).toBeChecked();
+      const yes = page.getByRole("button", { name: "Yes", exact: true });
+      await expect(async () => {
+        await page.getByRole("button", { name: "Delete", exact: true }).click({ timeout: 1000 });
+        await expect(yes).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await page.getByRole("button", { name: "No", exact: true }).click();
+      expect(await saved()).toHaveLength(2);
+      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await yes.click();
+      await expect(page.getByText("Workout deleted.")).toBeVisible();
+      await expect(page).toHaveURL(/\/workouts\?saved=deleted/);
+      await expect(recent.getByRole("listitem")).toHaveCount(2);
+      expect(await saved()).toHaveLength(1);
+    } finally {
+      await admin.auth.admin.deleteUser(user_id);
     }
   });
 
@@ -1164,8 +1298,12 @@ test.describe("signed in", () => {
     await press("Delete everything");
 
     await open(page, "/workouts");
-    await page.getByText("Swap", { exact: true }).first().click();
-    const choice = page.locator("details[open] li button").first();
+    const choice = page.locator('li:has(button[aria-expanded="true"]) ul button').first();
+    // A click before the page is live does nothing, so it is tried again.
+    await expect(async () => {
+      if (!(await choice.isVisible())) await page.getByRole("button", { name: /^Swap / }).first().click({ timeout: 1000 });
+      await expect(choice).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await choice.click();
     await expect(message).toBeVisible();
     await expect(choice).toBeEnabled();

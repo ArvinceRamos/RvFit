@@ -153,15 +153,37 @@ export const strengthListShown = 5;
 export const strengthListNote = "Your best set, first time and latest: the heaviest weight, then the most reps.";
 export const strengthLimitNote = `Only your latest ${limits.max_workouts.toLocaleString("en-US")} workouts are read.`;
 
+/** The exercise details that a set needs to be put into words. */
+type SetSubject = Pick<StrengthEntry, "measure" | "loaded" | "perDumbbell">;
+
 function amountText(amount: number, measure: Measure): string {
   return measure === "seconds" ? `${amount} s` : `${amount} ${amount === 1 ? "rep" : "reps"}`;
 }
 
 // Examples: "10 × 45 kg", "10 × 12 kg per dumbbell", "12 reps", "30 s", "8 reps, no weight saved"
-export function strengthSetText(entry: StrengthEntry, set: StrengthSet, units: PreferredUnits): string {
+export function strengthSetText(entry: SetSubject, set: StrengthSet, units: PreferredUnits): string {
   if (set.weightKg === null) return `${amountText(set.amount, entry.measure)}${entry.loaded ? ", no weight saved" : ""}`;
   const amount = entry.measure === "seconds" ? `${set.amount} s` : String(set.amount);
   return `${amount} × ${formatWeight(set.weightKg, units)} ${weightUnit(units)}${entry.perDumbbell ? " per dumbbell" : ""}`;
+}
+
+/**
+ * The best set of one whole workout, for the Recent workouts list: "Barbell back squat, 8 × 45 kg". The same rule as the
+ * strength list: the heaviest weight, then the most reps. A weight per dumbbell counts as saved. Reps come before a
+ * hold, because seconds and reps cannot be compared. Null when no saved exercise is known.
+ */
+export function bestSetText(rows: EarlierLog["workout_log_sets"], units: PreferredUnits): string | null {
+  const sets = rows.flatMap((row) => {
+    const exercise = getExercise(row.exercise_key);
+    if (!exercise) return [];
+    return [{ exercise, set: { amount: row.reps ?? row.seconds ?? 0, weightKg: !exercise.loaded || row.weight_kg === null ? null : Number(row.weight_kg) } }];
+  });
+  const holds = (item: (typeof sets)[number]) => (item.set.weightKg === null && item.exercise.measure === "seconds" ? 1 : 0);
+  // The name settles a tie, so the list does not change between visits.
+  const [best] = sets.sort((a, b) => holds(a) - holds(b) || compareSets(b.set, a.set) || a.exercise.name.localeCompare(b.exercise.name));
+  if (!best) return null;
+  const { measure, loaded, name } = best.exercise;
+  return `${name}, ${strengthSetText({ measure, loaded, perDumbbell: isDumbbellExercise(best.exercise) }, best.set, units)}`;
 }
 
 /** From the first best set to the latest: the weight when it changed, otherwise the reps or seconds. Plain, never good or bad. */

@@ -1,16 +1,13 @@
 import * as Haptics from "expo-haptics";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { Icon } from "~/components/icon";
-import { Txt } from "~/components/ui";
+import { TickBox, Txt } from "~/components/ui";
 import { refreshAll } from "~/lib/query";
 import { setMealEaten } from "~/services/meals";
-import { useTheme } from "~/theme/theme";
 
 // "I ate this" for a saved meal (web: MealEatenToggle). Future days cannot be ticked. The tick shows
 // at once and is undone with a message if the save fails. The whole row, with the children, is the tap target.
 export function MealEatenToggle({ mealId, label, eaten, future, children }: { mealId: string; label: string; eaten: boolean; future: boolean; children: ReactNode }) {
-  const { colors } = useTheme();
   const [checked, setChecked] = useState(eaten);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -49,19 +46,7 @@ export function MealEatenToggle({ mealId, label, eaten, future, children }: { me
         onPress={toggle}
         style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}
       >
-        <View style={{
-          width: 22,
-          height: 22,
-          borderRadius: 7,
-          borderWidth: 2,
-          borderColor: checked ? colors.selectedEdge : colors.edge,
-          backgroundColor: checked ? colors.accent : "transparent",
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: busy || future ? 0.5 : 1,
-        }}>
-          {checked ? <Icon color={colors.onAccent} name="check" size={14} strokeWidth={3} /> : null}
-        </View>
+        <TickBox checked={checked} dimmed={busy || future} />
         {children}
       </Pressable>
       {error ? <Txt tone="danger">{error}</Txt> : null}

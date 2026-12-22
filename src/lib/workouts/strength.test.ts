@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculationConfig } from "@/lib/calc/config";
 import { addDays } from "@/lib/week";
 import type { EarlierLog } from "./progression";
-import { isStuck, sessionsByExercise, strengthChangeText, strengthEntries, strengthSetText, stuckTip } from "./strength";
+import { bestSetText, isStuck, sessionsByExercise, strengthChangeText, strengthEntries, strengthSetText, stuckTip } from "./strength";
 
 type Row = [amount: number, weightKg?: number | string | null];
 const start = "2026-10-05";
@@ -209,5 +209,30 @@ describe("strengthEntries", () => {
     expect(one(logs).first).toMatchObject({ performedOn: "2026-10-12" });
     expect(strengthChangeText(one(logs), "metric")).toBe("+5 kg");
     expect(strengthChangeText(one(logs.slice(1)), "metric")).toBe("Nothing to compare yet");
+  });
+});
+
+describe("bestSetText", () => {
+  const rows = (...logs: EarlierLog[]) => logs.flatMap((item) => item.workout_log_sets);
+  const squat = log(start, "barbell-back-squat", [[8, "45.00"], [10, "45.00"], [12, 40]]);
+  const bench = log(start, "dumbbell-bench-press", [[9, 16]]);
+  const pushUp = log(start, "push-up", [[15], [12]]);
+  const plank = log(start, "plank", [[40]], "seconds");
+
+  it("is the heaviest set of the workout, then the most reps, in the user's units", () => {
+    expect(bestSetText(rows(bench, squat, pushUp), "metric")).toBe("Barbell back squat, 10 × 45 kg");
+    expect(bestSetText(rows(squat), "imperial")).toBe("Barbell back squat, 10 × 99.2 lb");
+    expect(bestSetText(rows(bench), "metric")).toBe("Dumbbell bench press, 9 × 16 kg per dumbbell");
+  });
+
+  it("uses reps, then seconds, when no weight was saved", () => {
+    expect(bestSetText(rows(plank, pushUp), "metric")).toBe("Push-up, 15 reps");
+    expect(bestSetText(rows(plank), "metric")).toBe("Plank, 40 s");
+    expect(bestSetText(rows(log(start, "leg-press", [[10]])), "metric")).toBe("Leg press, 10 reps, no weight saved");
+  });
+
+  it("is left out when there is nothing to show", () => {
+    expect(bestSetText([], "metric")).toBeNull();
+    expect(bestSetText(rows(log(start, "gone", [[10, 50]])), "metric")).toBeNull();
   });
 });

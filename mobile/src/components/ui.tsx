@@ -189,6 +189,16 @@ export function IconButton({ icon, label, onPress, disabled, style }: { icon: Ic
   );
 }
 
+/** The 22 px box of a tick (web .tick). Put it inside a pressable with the checkbox role. */
+export function TickBox({ checked, dimmed }: { checked: boolean; dimmed?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: checked ? colors.selectedEdge : colors.edge, backgroundColor: checked ? colors.accent : "transparent", alignItems: "center", justifyContent: "center", opacity: dimmed ? 0.5 : 1 }}>
+      {checked ? <Icon color={colors.onAccent} name="check" size={14} strokeWidth={3} /> : null}
+    </View>
+  );
+}
+
 /** A small word beside a name: Today, Next up, Planned (web .badge). Soft, because solid Fit Green is for actions. */
 export function Badge({ children, quiet }: { children: ReactNode; quiet?: boolean }) {
   const { colors } = useTheme();

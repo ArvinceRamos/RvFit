@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { AuthFrame } from "@/components/auth-frame";
 import { Icon } from "@/components/icon";
-import { DeleteWorkoutButton } from "@/components/delete-workout-button";
 import { SwapControl } from "@/components/swap-control";
 import { requestClock } from "@/lib/request-clock";
 import { requireUser } from "@/lib/supabase/auth";
 import { weekStart } from "@/lib/week";
 import { formatCalendarDate } from "@/lib/calendar-date";
 import { choiceLabel, planSummary, restText, schemeText } from "@/lib/workouts/format";
+import type { EarlierLog } from "@/lib/workouts/progression";
+import { bestSetText } from "@/lib/workouts/strength";
 import { orderSwaps } from "@/lib/workouts/swaps";
 import { nextWorkout, restUntil } from "@/lib/workouts/next-up";
 import { scheduleSummary, weekdayByDayKey } from "@/lib/workouts/schedule";
 import { applySwaps, resolveTemplate, resolveTemplateByKey, swapOptions } from "@/lib/workouts/templates";
 
 const recentWorkoutLimit = 10;
+const savedNotices: Record<string, string> = { new: "Workout saved. Nice work.", updated: "Workout updated.", deleted: "Workout deleted." };
 
 function dayName(templateKey: string, dayKey: string): string {
   return resolveTemplateByKey(templateKey)?.days.find((day) => day.key === dayKey)?.name ?? dayKey;
@@ -21,21 +23,23 @@ function dayName(templateKey: string, dayKey: string): string {
 
 export default async function WorkoutsPage({ searchParams }: PageProps<"/workouts">) {
   const [{ supabase }, { today }] = await Promise.all([requireUser(), requestClock()]);
-  // Set by the log form after a save, so the user sees it worked.
+  // Set by the log form after a save or a delete, so the user sees it worked.
   const savedParam = (await searchParams).saved;
-  const savedNotice = savedParam === "new" || savedParam === "updated" ? savedParam : null;
+  const savedNotice = typeof savedParam === "string" ? savedNotices[savedParam] : undefined;
 
-  const [{ data: saved, error }, { data: recent, error: recentError }, { data: weekLogs }] = await Promise.all([
+  const [{ data: saved, error }, { data: recent, error: recentError }, { data: weekLogs }, { data: profile }] = await Promise.all([
     supabase.from("user_preferences").select("experience, equipment, training_days").maybeSingle(),
     supabase
       .from("workout_logs")
-      .select("id, template_key, day_key, performed_on, workout_log_sets(count)")
+      .select("id, template_key, day_key, performed_on, workout_log_sets(exercise_key, set_number, reps, seconds, weight_kg)")
       .order("performed_on", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(recentWorkoutLimit),
     // This week's logs, for "Next up". If they cannot be read, the badge is simply left out.
     supabase.from("workout_logs").select("template_key, day_key").gte("performed_on", weekStart(today)).lte("performed_on", today),
+    supabase.from("profiles").select("preferred_units").maybeSingle(),
   ]);
+  const units = profile?.preferred_units === "imperial" ? "imperial" : "metric";
 
   // Never guess level, equipment, or days. A saved row that no longer fits any template is treated as not set.
   const defaultTemplate = saved ? resolveTemplate(saved.experience, saved.training_days, saved.equipment) : null;
@@ -74,22 +78,24 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
     </>
   );
   const exercises = (day: PlanDay) => template && (
-    <ul className="mt-3 grid gap-2">
+    <ul className="mt-3 grid gap-x-8 gap-y-4 md:grid-cols-2 lg:grid-cols-1">
       {day.slots.map((slot) => {
         const defaultKey = defaultExerciseBySlot.get(slot.key);
         return (
           <li key={slot.key}>
-            <p className="font-semibold">{slot.exercise.name}</p>
-            <p className="text-muted">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</p>
-            {slot.exercise.cue && <p className="mt-1 side-note italic"><span className="sr-only">Form tip: </span>{slot.exercise.cue}</p>}
             <SwapControl
               choices={swapOptions(template, slot.key)
                 .filter((option) => option.key !== defaultKey)
                 .map((option) => ({ key: option.key, label: choiceLabel(option) }))}
+              exerciseName={slot.exercise.name}
               isSwapped={slot.exercise.key !== defaultKey}
               slotKey={slot.key}
               templateKey={template.key}
-            />
+            >
+              <p className="font-semibold">{slot.exercise.name}</p>
+              <p className="text-muted">{schemeText(slot.scheme, slot.exercise)} · {restText(slot.scheme)}</p>
+              {slot.exercise.cue && <p className="mt-1 side-note italic"><span className="sr-only">Form tip: </span>{slot.exercise.cue}</p>}
+            </SwapControl>
           </li>
         );
       })}
@@ -97,6 +103,57 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
   );
   const openDay = template?.days.find((day) => day.key === openDayKey);
   const otherDays = template?.days.filter((day) => day.key !== openDayKey) ?? [];
+
+  const dayList = otherDays.length > 0 && (
+    <ul className="card-grid">
+      {otherDays.map((day) => (
+        <li key={day.key}>
+          <details className="card group !py-0">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+              <span className="flex flex-wrap items-baseline gap-x-2 text-lg font-medium">{dayTitle(day)}</span>
+              <span className="flex shrink-0 items-center gap-2 side-note">
+                {day.slots.length} exercises
+                <Icon className="size-4 transition-transform group-open:rotate-90" name="chevron-right" />
+              </span>
+            </summary>
+            <div className="pb-4">
+              <Link className="btn-secondary btn-sm" href={`/workouts/log/new?day=${day.key}`}>Log this workout</Link>
+              {exercises(day)}
+            </div>
+          </details>
+        </li>
+      ))}
+    </ul>
+  );
+  const recentWorkouts = (
+    <section className="card">
+      <h2 className="section-title">Recent workouts</h2>
+      {recentError ? (
+        <p className="alert-danger mt-3" role="alert">Your recent workouts could not be loaded. Please try again.</p>
+      ) : !recent || recent.length === 0 ? (
+        <p className="mt-3 text-muted">No workouts logged yet.</p>
+      ) : (
+        <ul className="mt-1 divide-y divide-line">
+          {recent.map((log) => {
+            const sets = log.workout_log_sets as EarlierLog["workout_log_sets"];
+            const best = bestSetText(sets, units);
+            const name = dayName(log.template_key, log.day_key);
+            const date = formatCalendarDate(log.performed_on);
+            return (
+              <li className="flex items-center justify-between gap-3 py-3 last:pb-0" key={log.id}>
+                <div className="min-w-0">
+                  <p className="font-semibold">{name}</p>
+                  {best && <p className="side-note !text-ink">Best set: {best}</p>}
+                  <p className="side-note">{date} · {sets.length} {sets.length === 1 ? "set" : "sets"}</p>
+                </div>
+                <Link aria-label={`Edit ${name}, ${date}`} className="btn-icon -mr-3" href={`/workouts/log/${log.id}`} title="Edit"><Icon className="size-5" name="edit" /></Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
 
   return (
     <AuthFrame showNav>
@@ -106,19 +163,12 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
       </div>
       {savedNotice && (
         <p className="alert-success mt-4" role="status">
-          {savedNotice === "updated" ? "Workout updated." : "Workout saved. Nice work."}{" "}
-          <Link className="font-semibold underline" href="/progress">See your progress</Link>
+          {savedNotice}
+          {savedParam !== "deleted" && <> <Link className="font-semibold underline" href="/progress">See your progress</Link></>}
         </p>
       )}
 
-      {error || swapsError ? (
-        <p className="alert-danger mt-6" role="alert">Your workout plan could not be loaded. Please try again.</p>
-      ) : !template ? (
-        <div className="mt-6 grid gap-3">
-          <p className="text-muted">Save your experience, equipment, and training days to see your workout plan.</p>
-          <Link className="btn-primary w-fit" href="/workouts/plan">Set up training plan</Link>
-        </div>
-      ) : (
+      {template && !error && !swapsError && (
         <>
           <p className="mt-3 side-note">
             {planSummary(template.level, template.days.length, template.equipment)}
@@ -126,74 +176,38 @@ export default async function WorkoutsPage({ searchParams }: PageProps<"/workout
           </p>
           {suggestedWeek && <p className="mt-1 side-note">{suggestedWeek}</p>}
           {nextUp?.status === "done" && <p className="mt-6 font-semibold">All {nextUp.planned} workouts are done this week.</p>}
-          {openDay && (
-            <section className="card mt-6">
-              {restDay && <p className="mb-3 text-muted">Today is a rest day. This one is for {restDay}.</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="section-title flex items-center gap-2">
-                  {dayTitle(openDay)}
-                  {nextUp && <span className="badge">Next up</span>}
-                </h2>
-                <Link className={restDay ? "btn-secondary" : "btn-primary"} href={`/workouts/log/new?day=${openDay.key}`}>
-                  {restDay ? "Train today instead" : "Log this workout"}
-                </Link>
-              </div>
-              {exercises(openDay)}
-            </section>
-          )}
-          {otherDays.length > 0 && (
-            <ul className="card-grid mt-4 md:mt-6">
-              {otherDays.map((day) => (
-                <li key={day.key}>
-                  <details className="card group !py-0">
-                    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-                      <span className="flex flex-wrap items-baseline gap-x-2 text-lg font-medium">{dayTitle(day)}</span>
-                      <span className="flex shrink-0 items-center gap-2 side-note">
-                        {day.slots.length} exercises
-                        <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
-                      </span>
-                    </summary>
-                    <div className="pb-4">
-                      <Link className="btn-secondary btn-sm" href={`/workouts/log/new?day=${day.key}`}>Log this workout</Link>
-                      {exercises(day)}
-                    </div>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          )}
         </>
       )}
 
-      <section className="mt-8">
-        <h2 className="group-title">Recent workouts</h2>
-        {recentError ? (
-          <p className="alert-danger mt-4" role="alert">Your recent workouts could not be loaded. Please try again.</p>
-        ) : !recent || recent.length === 0 ? (
-          <p className="mt-4 text-muted">No workouts logged yet.</p>
-        ) : (
-          <ul className="mt-4 grid gap-4 md:gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {recent.map((log) => {
-              // PostgREST returns the set count as a one-item list.
-              const setCount = (log.workout_log_sets as unknown as { count: number }[])[0]?.count ?? 0;
-              return (
-                <li className="card !py-3" key={log.id}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold">{dayName(log.template_key, log.day_key)}</p>
-                      <p className="side-note">{formatCalendarDate(log.performed_on)} · {setCount} {setCount === 1 ? "set" : "sets"}</p>
-                    </div>
-                    <div className="-mr-3 flex shrink-0 items-center">
-                      <Link aria-label="Edit" className="btn-icon" href={`/workouts/log/${log.id}`} title="Edit"><Icon className="size-5" name="edit" /></Link>
-                      <DeleteWorkoutButton logId={log.id} />
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      {/* Two columns on a computer: the plan, then the workouts already done. */}
+      <div className="mt-6 card-grid items-start lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {error || swapsError ? (
+          <p className="alert-danger" role="alert">Your workout plan could not be loaded. Please try again.</p>
+        ) : !template ? (
+          <div className="grid gap-3">
+            <p className="text-muted">Save your experience, equipment, and training days to see your workout plan.</p>
+            <Link className="btn-primary w-fit" href="/workouts/plan">Set up training plan</Link>
+          </div>
+        ) : openDay ? (
+          <section className="card">
+            {restDay && <p className="mb-3 text-muted">Today is a rest day. This one is for {restDay}.</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="section-title flex items-center gap-2">
+                {dayTitle(openDay)}
+                {nextUp && <span className="badge">Next up</span>}
+              </h2>
+              <Link className={restDay ? "btn-secondary" : "btn-primary"} href={`/workouts/log/new?day=${openDay.key}`}>
+                {restDay ? "Train today instead" : "Log this workout"}
+              </Link>
+            </div>
+            {exercises(openDay)}
+          </section>
+        ) : dayList}
+        <div className="card-grid">
+          {openDay && dayList}
+          {recentWorkouts}
+        </div>
+      </div>
     </AuthFrame>
   );
 }

@@ -18,7 +18,9 @@
 6. The log screen shows each planned exercise with a "Last time" line and, when earned, an optional progression prompt. The user enters reps (or seconds) and weight per set, picks a date, and saves.
 7. **Recent workouts** lists the latest 10. The user can open one and edit it.
 
-There is no workout confirmation checkbox, no rest timer, no notes field, and no delete. Weekly plan and progress charts are Phase 4.
+**RD-4 (docs/REDESIGN.md, 2026-12-22):** in the log, last time's numbers also show as grey hints in the empty boxes. They are placeholders, so they are never saved unless typed or copied with **Use last time**. Each set has a tick to keep your place; it is not saved, and every set with numbers is saved, ticked or not. A set without reps (or seconds) cannot be ticked: the form asks for them and copies nothing. Recent workouts show the best set. Delete is on the workout's own page and asks first.
+
+There is no workout confirmation checkbox, no rest timer and no notes field. Weekly plan and progress charts are Phase 4.
 
 ## Content lives in code, not in the database
 

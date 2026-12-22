@@ -2,8 +2,8 @@
 
 Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/handoffs/redesign.md; each job has its own docs/handoffs/RD-<n>.md.
 
-- Done: RD-1, RD-2, RD-3 (see git log).
-- Next: RD-4.
+- Done: RD-1, RD-2, RD-3, RD-4 (see git log).
+- Next: RD-5.
 - Blocked: nothing.
 
 ## Rules for each job session
@@ -31,6 +31,8 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - Meals (RD-3): a meal is named after its foods with `mealName` (src/lib/meal-name.ts). It lowercases names after the first, except Greek and Brussels, so RD-6 must keep the capitals of a user's own foods. `usualMeals` (src/lib/usual-meals.ts) picks "Log again" on Today and must never offer a food the user avoids or is allergic to; own foods have no tags, so RD-6 must decide about them there.
 - Fiber (RD-3): totals keep the known sum and `fiber_incomplete`; show them only with `describeFiber`. Four foods have no value: Coconut milk (canned), Pancakes (plain), Tempeh, Vinegar (balsamic).
 - Today must stay under 1,266 px at 390 x 844 (tested). RD-7 adds the week strip in the title row, where "This week" is now.
+- Workout log (RD-4): `src/lib/workouts/log-sets.ts` holds the tick, hint and Use last time rules for web and phone. Hints are placeholders only. Ticks live in the draft and are never saved. `bestSetText` (src/lib/workouts/strength.ts) puts a workout's best set in words. Delete is on `/workouts/log/[id]` and opens `/workouts?saved=deleted`.
+- `scripts/screens.mjs` also takes `log-hints`, `log-edit`, `train-light`, `log-light` (web: also `train-phone-light`, `log-phone-light`). In the phone app's browser preview `accessibilityState` does not become `aria-checked`, so check ticks by eye there.
 - Keep error text outside the `<label>`.
 - Hosted databases still need: the food seed, and migrations `20261222010000_ux11_optional_training_answers.sql` and `20261222030000_rd3_fiber_values.sql`, before the new code goes live (`docs/RUNBOOK.md`).
 

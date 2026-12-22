@@ -14,6 +14,8 @@ export const maxSetsPerExercise = limits.max_sets_per_exercise;
 
 export type LogChoice = {
   key: string;
+  name: string;
+  /** The name with what it needs, for a list of choices: "Goblet squat (dumbbells)". */
   label: string;
   measure: Measure;
   loaded: boolean;
@@ -35,7 +37,8 @@ export type LogSlot = {
   choices: LogChoice[];
 };
 
-export type SetFields = { amount: string; weight: string };
+/** done: the user's tick on the form. It is never sent on to the database. */
+export type SetFields = { amount: string; weight: string; done?: true };
 export type EntryFields = { slotKey: string; exerciseKey: string; sets: SetFields[] };
 
 export type ValidSet = {
@@ -74,6 +77,7 @@ function failure(error: string): Result<never> {
 function toChoice(exercise: Exercise, slot: TemplateSlot, template: Template): LogChoice {
   return {
     key: exercise.key,
+    name: exercise.name,
     label: choiceLabel(exercise),
     measure: exercise.measure,
     loaded: exercise.loaded,

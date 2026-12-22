@@ -42,7 +42,11 @@ export function parseWorkoutDraft(value: unknown, slots: LogSlot[]): WorkoutDraf
     if (typeof entry.exerciseKey !== "string" || !slot.choices.some((choice) => choice.key === entry.exerciseKey)) return null;
     const sets = entry.sets;
     if (!Array.isArray(sets) || sets.length === 0 || sets.length > maxSetsPerExercise || !sets.every(isSet)) return null;
-    entries[slot.slotKey] = { exerciseKey: entry.exerciseKey, sets: sets.map((set) => ({ amount: set.amount, weight: set.weight })) };
+    entries[slot.slotKey] = {
+      exerciseKey: entry.exerciseKey,
+      // A draft from before ticks existed has none. Anything but a real tick on a filled set is dropped.
+      sets: sets.map((set) => ({ amount: set.amount, weight: set.weight, ...(set.done === true && set.amount.trim() !== "" ? { done: true as const } : {}) })),
+    };
   }
   return {
     date: draft.date,

@@ -24,6 +24,7 @@ const ok = (r, w) => { if (r.error) throw new Error(w + ": " + r.error.message);
 const base = process.env.SCREENS_URL ?? (process.env.SCREENS_APP ? "http://localhost:8081" : "http://localhost:3000");
 const app = !!process.env.SCREENS_APP;
 const users = [];
+let lastWorkout;
 async function mk() {
   const u = { email: `ux-${randomBytes(5).toString("hex")}@rvfit.test`, password: randomBytes(18).toString("base64url") };
   u.id = ok(await admin.auth.admin.createUser({ ...u, email_confirm: true }), "user").user.id; users.push(u); return u;
@@ -45,7 +46,9 @@ async function seed(u) {
   ok(await admin.from("meal_items").insert(meals.flatMap((m) => sets[+m.label.slice(5) - 1].map(([n, g]) => ({ meal_id: m.id, food_id: id(n), grams: g })))), "items");
   for (const [n, o] of [-19, -17, -14, -12, -10, -7, -5].entries()) {
     const w = ok(await admin.from("workout_logs").insert({ user_id: u.id, template_key: "full-body-abc.beginner.gym", day_key: "a", performed_on: day(o) }).select("id").single(), "log");
-    ok(await admin.from("workout_log_sets").insert([1, 2, 3].map((s) => ({ workout_log_id: w.id, slot_key: "a-squat-1", exercise_key: "barbell-back-squat", set_number: s, reps: 8, weight_kg: 40 + Math.min(n, 3) * 2.5 }))), "sets");
+    const done = [["a-squat-1", "barbell-back-squat", 8, 40 + Math.min(n, 3) * 2.5], ["a-horizontal-push-1", "dumbbell-bench-press", 9, 16], ["a-horizontal-pull-1", "seated-cable-row", 10, 42.5]];
+    ok(await admin.from("workout_log_sets").insert(done.flatMap(([slot_key, exercise_key, reps, weight_kg]) => [1, 2, 3].map((s) => ({ workout_log_id: w.id, slot_key, exercise_key, set_number: s, reps, weight_kg })))), "sets");
+    lastWorkout = w.id;
   }
 }
 const measure = () => {
@@ -60,13 +63,13 @@ try {
   const [rich, fresh] = await Promise.all([mk(), mk()]); await seed(rich);
   const login = async (u) => { const c = await browser.newContext({ baseURL: base, timezoneId: "Asia/Manila" }); const p = await c.newPage(); await p.goto("/login", { waitUntil: "networkidle" }); await p.getByLabel("Email").fill(u.email); await p.getByLabel("Password", { exact: true }).fill(u.password); await p.getByRole("button", { name: "Log in" }).click(); await p.waitForURL(app ? /today/ : /dashboard/, { timeout: 30000 }); const s = await c.storageState(); await c.close(); return s; };
   const richS = await login(rich), freshS = await login(fresh);
-  const D = { width: 1280, height: 800 }, P = { width: 390, height: 844 }, pages = { today: "/dashboard", week: "/week", food: "/meals", history: "/meals?view=past", add: "/meals/new", plan: "/meals/plan", foods: "/foods", train: "/workouts", log: "/workouts/log/new?day=b", progress: "/progress", me: "/profile", target: "/profile/target" };
+  const D = { width: 1280, height: 800 }, P = { width: 390, height: 844 }, pages = { today: "/dashboard", week: "/week", food: "/meals", history: "/meals?view=past", add: "/meals/new", plan: "/meals/plan", foods: "/foods", train: "/workouts", log: "/workouts/log/new?day=b", "log-hints": "/workouts/log/new?day=a", "log-edit": `/workouts/log/${lastWorkout}`, progress: "/progress", me: "/profile", target: "/profile/target" };
   const jobs = [];
   for (const [n, p] of Object.entries(pages)) jobs.push([`${n}-desk`, p, richS, D, "dark"], [`${n}-phone`, p, richS, P, "dark"]);
-  jobs.push(["today-light", "/dashboard", richS, D, "light"], ["progress-light", "/progress", richS, D, "light"], ["today-phone-light", "/dashboard", richS, P, "light"], ["food-light", "/meals", richS, D, "light"], ["food-phone-light", "/meals", richS, P, "light"], ["add-light", "/meals/new", richS, D, "light"], ["today-wide", "/dashboard", richS, { width: 1920, height: 1080 }, "dark"], ["today-tablet", "/dashboard", richS, { width: 768, height: 1024 }, "dark"], ["new-desk", "/dashboard", freshS, D, "dark"], ["new-phone", "/dashboard", freshS, P, "dark"], ["landing-desk", "/", undefined, D, "dark"], ["landing-phone", "/", undefined, P, "dark"], ["start-phone", "/start", undefined, P, "dark"]);
+  jobs.push(["today-light", "/dashboard", richS, D, "light"], ["progress-light", "/progress", richS, D, "light"], ["today-phone-light", "/dashboard", richS, P, "light"], ["food-light", "/meals", richS, D, "light"], ["food-phone-light", "/meals", richS, P, "light"], ["add-light", "/meals/new", richS, D, "light"], ["train-light", "/workouts", richS, D, "light"], ["train-phone-light", "/workouts", richS, P, "light"], ["log-light", "/workouts/log/new?day=a", richS, D, "light"], ["log-phone-light", "/workouts/log/new?day=a", richS, P, "light"], ["today-wide", "/dashboard", richS, { width: 1920, height: 1080 }, "dark"], ["today-tablet", "/dashboard", richS, { width: 768, height: 1024 }, "dark"], ["new-desk", "/dashboard", freshS, D, "dark"], ["new-phone", "/dashboard", freshS, P, "dark"], ["landing-desk", "/", undefined, D, "dark"], ["landing-phone", "/", undefined, P, "dark"], ["start-phone", "/start", undefined, P, "dark"]);
   if (app) {
-    const T = { width: 390, height: 2400 }, screens = { today: "/today", food: "/food", train: "/train", progress: "/progress", me: "/me", week: "/week", add: "/meal/new", plan: "/meal/plan", foods: "/foods", "food-settings": "/food-settings", "training-plan": "/training-plan", target: "/target", log: "/workout/new?day=b" };
-    jobs.splice(0, jobs.length, ...Object.entries(screens).map(([n, p]) => [n, p, richS, T, "dark"]), ["today-light", "/today", richS, T, "light"], ["food-light", "/food", richS, T, "light"], ["today-fold", "/today", richS, P, "dark"], ["new", "/today", freshS, T, "dark"], ["welcome", "/welcome", undefined, T, "dark"], ["login", "/login", undefined, P, "dark"]);
+    const T = { width: 390, height: 2400 }, screens = { today: "/today", food: "/food", train: "/train", progress: "/progress", me: "/me", week: "/week", add: "/meal/new", plan: "/meal/plan", foods: "/foods", "food-settings": "/food-settings", "training-plan": "/training-plan", target: "/target", log: "/workout/new?day=b", "log-hints": "/workout/new?day=a", "log-edit": `/workout/${lastWorkout}` };
+    jobs.splice(0, jobs.length, ...Object.entries(screens).map(([n, p]) => [n, p, richS, T, "dark"]), ["today-light", "/today", richS, T, "light"], ["food-light", "/food", richS, T, "light"], ["train-light", "/train", richS, T, "light"], ["log-light", "/workout/new?day=a", richS, T, "light"], ["today-fold", "/today", richS, P, "dark"], ["new", "/today", freshS, T, "dark"], ["welcome", "/welcome", undefined, T, "dark"], ["login", "/login", undefined, P, "dark"]);
   }
   if (only) jobs.splice(0, jobs.length, ...jobs.filter(([name]) => only.split(",").includes(name)));
   const run = async () => { for (let j; (j = jobs.shift()); ) { const [n, p, s, v, colorScheme] = j; const c = await browser.newContext({ baseURL: base, timezoneId: "Asia/Manila", storageState: s, viewport: v, colorScheme }); const pg = await c.newPage(); try { await pg.goto(p, { waitUntil: "load", timeout: 30000 }); await pg.waitForTimeout(app ? 4000 : 1300); report[n] = await pg.evaluate(measure); await pg.screenshot({ path: `${out}/${n}.png`, fullPage: !n.startsWith("landing") }); } catch (e) { report[n] = { error: e.message.slice(0, 200) }; } await c.close(); } };

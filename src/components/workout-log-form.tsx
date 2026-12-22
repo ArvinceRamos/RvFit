@@ -9,6 +9,7 @@ import { localToday } from "@/lib/calendar-date";
 import type { PreferredUnits } from "@/lib/weigh-in";
 import { clearWorkoutDraft, readWorkoutDraft, workoutDraftKey, writeWorkoutDraft, type WorkoutDraft } from "@/lib/workout-draft";
 import { convertWeightText, maxSetsPerExercise, weightUnit, type LogSlot, type SetFields } from "@/lib/workouts/log";
+import { blankSet, editSet, fillFromLast, fillNote, hintNote, swapNote, tickSet } from "@/lib/workouts/log-sets";
 import { isBarbellExercise, plateText } from "@/lib/workouts/plates";
 import { lastSessionSets, lastTimeText, progressionPrompt } from "@/lib/workouts/progression";
 import { stuckTip } from "@/lib/workouts/strength";
@@ -28,10 +29,8 @@ type EntryState = { exerciseKey: string; sets: SetFields[] };
 
 // The scroll margin keeps a focused field clear of the Save bar.
 const fieldClass = "field w-full min-w-0 scroll-mb-32";
-const blankSet: SetFields = { amount: "", weight: "" };
-// Set number, reps, weight, remove.
-const setRow = "grid grid-cols-[1.75rem_minmax(0,8rem)_minmax(0,8rem)_2.75rem] gap-x-3";
-
+// Tick and set number, reps, weight, remove.
+const setRow = "grid grid-cols-[2.75rem_minmax(0,8rem)_minmax(0,8rem)_2.75rem] gap-x-2 sm:gap-x-3";
 
 type WorkoutLogFormProps = {
   initial: WorkoutLogInitial;
@@ -134,6 +133,10 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
   }, [canLoadHistory, date, exerciseKeysText]);
   const earlier = history?.date === date && history.result.ok ? history.result : undefined;
   const sessions = earlier?.sessions;
+  const hasHints = slots.some((slot) => sessions?.[entries[slot.slotKey].exerciseKey]);
+  // The exercise whose other choices are open, and the empty box that a tick asked for.
+  const [swapSlot, setSwapSlot] = useState<string | null>(null);
+  const [needsAmount, setNeedsAmount] = useState<string | null>(null);
 
   function updateEntry(slotKey: string, change: (entry: EntryState) => EntryState) {
     setEntries((current) => ({ ...current, [slotKey]: change(current[slotKey]) }));
@@ -162,15 +165,17 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
     setUnits(next);
   }
 
-  function updateSet(slotKey: string, index: number, changes: Partial<SetFields>) {
+  function updateSet(slotKey: string, index: number, changes: Parameters<typeof editSet>[1]) {
+    setNeedsAmount(null);
     updateEntry(slotKey, (entry) => ({
       ...entry,
-      sets: entry.sets.map((set, setIndex) => (setIndex === index ? { ...set, ...changes } : set)),
+      sets: entry.sets.map((set, setIndex) => (setIndex === index ? editSet(set, changes) : set)),
     }));
   }
 
   // The last set stays: leaving it empty already skips the exercise.
   function removeSet(slotKey: string, index: number) {
+    setNeedsAmount(null);
     updateEntry(slotKey, (entry) => ({ ...entry, sets: entry.sets.filter((_, setIndex) => setIndex !== index) }));
   }
 
@@ -252,7 +257,7 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
         </label>
       </div>
 
-      <p className="text-muted">Fill in the sets you did. Leave a set empty to skip it.</p>
+      <p className="text-muted">{fillNote}{hasHints && ` ${hintNote}`}</p>
       {/* Placeholder effort guidance pending qualified review (docs/PHASE3.md). */}
       <p className="tile px-3 py-2"><span className="font-semibold">How hard?</span> <span className="text-muted">End each set when you could do about 1–3 more good reps. Stop if form breaks down or anything hurts.</span></p>
 
@@ -261,83 +266,139 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
         const choice = slot.choices.find((item) => item.key === entry.exerciseKey) ?? slot.choices[0];
         const amountLabel = choice.measure === "seconds" ? "Seconds" : "Reps";
         const weightLabel = `${choice.perDumbbell ? "Weight per dumbbell" : "Weight"} (${weightUnit(units)})`;
+        const last = sessions?.[entry.exerciseKey];
+        // Last time's numbers in the chosen unit. Shown as placeholders only, so they are never sent.
+        const hints = last ? lastSessionSets(last, choice, units) : [];
+        // One suggestion at most: reaching the top of the range comes before the stuck tip.
+        const prompt = last ? progressionPrompt(last, choice, slot.plannedSets, units) ?? (earlier?.stuck.includes(entry.exerciseKey) ? stuckTip(choice) : null) : null;
+        const swapId = `swap-${slot.slotKey}`;
+        const swapping = swapSlot === slot.slotKey;
         return (
-          <section aria-label={choice.label} className="card" key={slot.slotKey} tabIndex={-1}>
-            <label className="grid grid-cols-1 font-semibold">
-              <span className="sr-only">Exercise</span>
-              <select className={fieldClass} onChange={(event) => chooseExercise(slot, event.target.value)} value={entry.exerciseKey}>
-                {slot.choices.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-              </select>
-            </label>
-            <p className="mt-2 text-muted">Plan: {slot.planText}</p>
-            {choice.cue && <p className="mt-1 side-note italic"><span className="sr-only">Form tip: </span>{choice.cue}</p>}
-            {sessions && (() => {
-              const last = sessions[entry.exerciseKey];
-              // One suggestion at most: reaching the top of the range comes before the stuck tip.
-              const prompt = last ? progressionPrompt(last, choice, slot.plannedSets, units) ?? (earlier?.stuck.includes(entry.exerciseKey) ? stuckTip(choice) : null) : null;
-              return (
-                <>
-                  <p className="mt-1 text-muted">Last time: {last ? lastTimeText(last, choice.measure, units) : "not logged yet"}</p>
-                  {last && (
-                    <button
-                      aria-label={`Use last time for ${choice.label}`}
-                      className="btn-secondary btn-sm mt-2"
-                      onClick={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: lastSessionSets(last, choice, units) }))}
-                      type="button"
-                    >
-                      Use last time
-                    </button>
-                  )}
-                  {prompt && <p className="mt-1 font-semibold text-ink">{prompt}</p>}
-                </>
-              );
-            })()}
-
-            {/* The column names show once. Each field keeps its full name for screen readers. */}
-            <div aria-hidden className={`mt-3 ${setRow} items-end`}>
-              <span>Set</span>
-              <span>{amountLabel}</span>
-              {choice.loaded && <span>{weightLabel}</span>}
+          <section aria-label={choice.name} className="card grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-8" key={slot.slotKey} tabIndex={-1}>
+            <div className="min-w-0">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="section-title min-w-0 pt-2">{choice.name}</h2>
+                {slot.choices.length > 1 && (
+                  <button
+                    aria-expanded={swapping}
+                    aria-label={`Swap ${choice.name}`}
+                    className="btn-ghost btn-sm -mr-3 shrink-0"
+                    id={swapId}
+                    onClick={() => setSwapSlot(swapping ? null : slot.slotKey)}
+                    type="button"
+                  >
+                    <Icon name="swap" />
+                    Swap
+                  </button>
+                )}
+              </div>
+              {swapping && (
+                <div className="mb-3 mt-1 grid gap-2">
+                  <p className="side-note">{swapNote}</p>
+                  <ul className="grid gap-2">
+                    {slot.choices.filter((item) => item.key !== choice.key).map((item) => (
+                      <li key={item.key}>
+                        <button
+                          className="btn-secondary btn-sm !justify-start !text-left"
+                          onClick={() => {
+                            chooseExercise(slot, item.key);
+                            setSwapSlot(null);
+                            // The list goes away, so the focus goes back to its button.
+                            document.getElementById(swapId)?.focus();
+                          }}
+                          type="button"
+                        >
+                          {item.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <p className="text-muted">Plan: {slot.planText}</p>
+              {choice.cue && <p className="mt-1 side-note italic"><span className="sr-only">Form tip: </span>{choice.cue}</p>}
+              {sessions && <p className="mt-1 side-note">Last time: {last ? lastTimeText(last, choice.measure, units) : "not logged yet"}</p>}
+              {prompt && <p className="mt-2 font-semibold">{prompt}</p>}
             </div>
-            <ol className="mt-1 grid gap-2">
-              {entry.sets.map((set, index) => {
-                const plates = choice.loaded && isBarbellExercise(choice.key) ? plateText(set.weight, units) : null;
-                return (
-                  <li className={`${setRow} items-center`} key={index}>
-                    <span className="font-semibold"><span className="sr-only">Set </span>{index + 1}</span>
-                    <input aria-label={`Set ${index + 1} ${amountLabel.toLowerCase()}`} className={fieldClass} inputMode="numeric" onChange={(event) => updateSet(slot.slotKey, index, { amount: event.target.value })} type="text" value={set.amount} />
-                    {choice.loaded && (
-                      <input aria-label={`Set ${index + 1} ${weightLabel.toLowerCase()}`} className={fieldClass} inputMode="decimal" onChange={(event) => updateSet(slot.slotKey, index, { weight: event.target.value })} type="text" value={set.weight} />
-                    )}
-                    {entry.sets.length > 1 && (
-                      <button
-                        aria-label={`Remove set ${index + 1}`}
-                        className="btn-icon col-start-4"
-                        onClick={(event) => {
-                          // The button goes away, so the focus moves to its exercise.
-                          event.currentTarget.closest("section")?.focus({ preventScroll: true });
-                          removeSet(slot.slotKey, index);
-                        }}
-                        type="button"
-                      >
-                        <Icon className="size-4" name="close" />
-                      </button>
-                    )}
-                    {plates && <p className="col-span-full side-note">{plates}</p>}
-                  </li>
-                );
-              })}
-            </ol>
-            {entry.sets.length < maxSetsPerExercise && (
-              <button
-                className="btn-ghost btn-sm -ml-3 mt-1"
-                onClick={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: [...current.sets, { ...blankSet }] }))}
-                type="button"
-              >
-                <Icon name="add" />
-                Add set
-              </button>
-            )}
+
+            <div className="min-w-0">
+              {/* The column names show once. Each field keeps its full name for screen readers. */}
+              <div aria-hidden className={`${setRow} items-end`}>
+                <span>Set</span>
+                <span>{amountLabel}</span>
+                {choice.loaded && <span>{choice.perDumbbell ? `${weightUnit(units)} per dumbbell` : weightLabel}</span>}
+              </div>
+              <ol className="mt-1 grid gap-2">
+                {entry.sets.map((set, index) => {
+                  const plates = choice.loaded && isBarbellExercise(choice.key) ? plateText(set.weight, units) : null;
+                  const amountId = `${slot.slotKey}-${index}-amount`;
+                  return (
+                    <li className={`${setRow} items-center`} key={index}>
+                      <label className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
+                        <input
+                          aria-label={`Set ${index + 1} done`}
+                          checked={set.done ?? false}
+                          className="tick"
+                          onChange={(event) => {
+                            const ticked = tickSet(set, event.target.checked);
+                            setNeedsAmount(ticked ? null : amountId);
+                            if (ticked) updateEntry(slot.slotKey, (current) => ({ ...current, sets: current.sets.map((item, setIndex) => (setIndex === index ? ticked : item)) }));
+                            else document.getElementById(amountId)?.focus();
+                          }}
+                          type="checkbox"
+                        />
+                        {index + 1}
+                      </label>
+                      <input aria-label={`Set ${index + 1} ${amountLabel.toLowerCase()}`} autoComplete="off" className={fieldClass} id={amountId} inputMode="numeric" onChange={(event) => updateSet(slot.slotKey, index, { amount: event.target.value })} placeholder={hints[index]?.amount} type="text" value={set.amount} />
+                      {choice.loaded && (
+                        <input aria-label={`Set ${index + 1} ${weightLabel.toLowerCase()}`} autoComplete="off" className={fieldClass} inputMode="decimal" onChange={(event) => updateSet(slot.slotKey, index, { weight: event.target.value })} placeholder={hints[index]?.weight} type="text" value={set.weight} />
+                      )}
+                      {entry.sets.length > 1 && (
+                        <button
+                          aria-label={`Remove set ${index + 1}`}
+                          className="btn-icon col-start-4"
+                          onClick={(event) => {
+                            // The button goes away, so the focus moves to its exercise.
+                            event.currentTarget.closest("section")?.focus({ preventScroll: true });
+                            removeSet(slot.slotKey, index);
+                          }}
+                          type="button"
+                        >
+                          <Icon className="size-4" name="close" />
+                        </button>
+                      )}
+                      {needsAmount === amountId && <p className="col-span-full text-warn" role="status">Type your {amountLabel.toLowerCase()} first, then tick the set.</p>}
+                      {plates && <p className="col-span-full side-note">{plates}</p>}
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className={`mt-2 flex flex-wrap items-center gap-2 ${last ? "" : "-ml-3"}`}>
+                {last && (
+                  <button
+                    aria-label={`Use last time for ${choice.name}`}
+                    className="btn-secondary btn-sm"
+                    onClick={() => {
+                      setNeedsAmount(null);
+                      updateEntry(slot.slotKey, (current) => ({ ...current, sets: fillFromLast(current.sets, hints) }));
+                    }}
+                    type="button"
+                  >
+                    Use last time
+                  </button>
+                )}
+                {entry.sets.length < maxSetsPerExercise && (
+                  <button
+                    className="btn-ghost btn-sm"
+                    onClick={() => updateEntry(slot.slotKey, (current) => ({ ...current, sets: [...current.sets, { ...blankSet }] }))}
+                    type="button"
+                  >
+                    <Icon name="add" />
+                    Add set
+                  </button>
+                )}
+              </div>
+            </div>
           </section>
         );
       })}

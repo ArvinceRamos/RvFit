@@ -1,11 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { deleteWorkoutLogAction } from "@/app/workouts/actions";
 import { Icon } from "@/components/icon";
 import { notSent } from "@/lib/not-sent";
+import { clearWorkoutDraft } from "@/lib/workout-draft";
 
-export function DeleteWorkoutButton({ logId }: { logId: string }) {
+// On the page of a saved workout. Asks first, then goes back to Train.
+export function DeleteWorkoutButton({ logId, draftKey }: { logId: string; draftKey: string }) {
+  const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -20,15 +24,26 @@ export function DeleteWorkoutButton({ logId }: { logId: string }) {
       setError(result.error);
       return;
     }
+    try {
+      clearWorkoutDraft(window.localStorage, draftKey);
+    } catch {
+      // Nothing to clear when storage is blocked.
+    }
+    router.replace("/workouts?saved=deleted");
   }
 
   if (!asking) {
-    return <button aria-label="Delete" className="btn-icon btn-icon-danger" onClick={() => setAsking(true)} title="Delete" type="button"><Icon className="size-5" name="delete" /></button>;
+    return (
+      <button className="btn-ghost btn-sm -mr-3" onClick={() => setAsking(true)} type="button">
+        <Icon name="delete" />
+        Delete
+      </button>
+    );
   }
   return (
-    <div className="grid justify-items-end gap-1" role="group" aria-label="Confirm delete">
-      <p className="font-semibold">Delete this workout?</p>
-      <div className="flex gap-2">
+    <div aria-label="Confirm delete" className="grid gap-1" role="group">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-semibold">Delete this workout?</p>
         <button className="btn-danger-outline btn-sm" disabled={busy} onClick={confirmDelete} type="button">{busy ? "Deleting…" : "Yes"}</button>
         <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setAsking(false); setError(undefined); }} type="button">No</button>
       </div>

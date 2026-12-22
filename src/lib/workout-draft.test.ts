@@ -88,6 +88,16 @@ describe("workout drafts", () => {
     expect(parseWorkoutDraft(draft, slots)?.duration).toBeUndefined();
   });
 
+  it("keeps the ticks, and a draft saved before they existed opens with none", () => {
+    const [filled, empty] = draft.entries.a.sets;
+    const withSets = (sets: unknown[]) => ({ ...draft, entries: { a: { exerciseKey: "leg_press", sets } } });
+    writeWorkoutDraft(storage, "new:full_body:a", withSets([{ ...filled, done: true }, empty]) as WorkoutDraft);
+    expect(readWorkoutDraft(storage, "new:full_body:a", slots)?.entries.a.sets).toEqual([{ ...filled, done: true }, empty]);
+    expect(parseWorkoutDraft(draft, slots)?.entries.a.sets).toEqual([filled, empty]);
+    // A malformed tick, or one on an empty set, is dropped and the numbers stay.
+    expect(parseWorkoutDraft(withSets([{ ...filled, done: "yes" }, { ...empty, done: true }]), slots)?.entries.a.sets).toEqual([filled, empty]);
+  });
+
   it("ignores broken storage", () => {
     storage.setItem(WORKOUT_DRAFTS_STORAGE_KEY, "{not json");
     expect(readWorkoutDraft(storage, "new:full_body:a", slots)).toBeNull();

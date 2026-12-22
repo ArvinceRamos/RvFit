@@ -20,7 +20,8 @@ async function load(id: string) {
   const entries: WorkoutLogInitial["entries"] = {};
   for (const set of [...log.workout_log_sets].sort((a, b) => a.set_number - b.set_number)) {
     const entry = (entries[set.slot_key] ??= { exerciseKey: set.exercise_key, sets: [] });
-    entry.sets.push({ amount: String(set.reps ?? set.seconds ?? ""), weight: set.weight_kg === null ? "" : formatWeight(Number(set.weight_kg), rules.units) });
+    // A saved set was done, so it starts ticked.
+    entry.sets.push({ amount: String(set.reps ?? set.seconds ?? ""), weight: set.weight_kg === null ? "" : formatWeight(Number(set.weight_kg), rules.units), done: true });
   }
   return { ok: true as const, log, rules, templateDay, slots, entries };
 }
