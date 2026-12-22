@@ -287,6 +287,8 @@ test.describe("log out", () => {
       await page.getByRole("button", { name: "Log in" }).click();
       await expect(page).toHaveURL(/\/dashboard/);
       await page.evaluate(() => window.localStorage.setItem("rvfit-meal-drafts", "{}"));
+      // Log out is on Me.
+      await open(page, "/profile");
 
       // The phone app's Log out ends every session of the account (a global sign-out).
       const phone = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "", {
@@ -296,7 +298,7 @@ test.describe("log out", () => {
       expect((await phone.auth.signOut({ scope: "global" })).error).toBeNull();
 
       await expect(async () => {
-        await page.getByRole("button", { name: "Log out" }).locator("visible=true").first().click({ timeout: 1000 });
+        await page.getByRole("button", { name: "Log out" }).click({ timeout: 1000 });
         await expect(page).toHaveURL(/\/login/, { timeout: 2000 });
       }).toPass();
       expect(await page.evaluate(() => window.localStorage.getItem("rvfit-meal-drafts"))).toBeNull();
@@ -425,6 +427,29 @@ test.describe("signed in", () => {
       await expectNoAxeViolations(page);
     });
   }
+
+  // The logo, the menu and Me share one centre line, and the header lines up with the page on every width.
+  test("the header lines up with the page and itself", async ({ page }) => {
+    for (const width of [390, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "/profile");
+      // While the page streams in, the loading screen's header is still there too.
+      await expect(page.locator("header")).toHaveCount(1);
+      const box = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
+      const logo = await box(page.locator("header img"));
+      const title = await box(page.getByRole("heading", { level: 1 }));
+      expect(Math.abs(logo.x - title.x), `left edge at ${width}`).toBeLessThanOrEqual(1);
+      if (width < 768) continue;
+      const card = await box(page.locator("main section").last());
+      const links = page.locator("header nav a");
+      for (const link of await links.all()) {
+        const item = await box(link);
+        expect(Math.abs(item.y + item.height / 2 - (logo.y + logo.height / 2)), `centre line at ${width}`).toBeLessThanOrEqual(1);
+      }
+      const me = await box(links.last());
+      expect(Math.abs(me.x + me.width - (card.x + card.width)), `right edge at ${width}`).toBeLessThanOrEqual(1);
+    }
+  });
 
   // App pages have no ribbon at all, even after the auth page started the scene.
   test("an app page renders no ribbon", async ({ page }) => {
@@ -854,7 +879,7 @@ test.describe("signed in", () => {
       await open(page, "/profile");
       // A click before the page is live does nothing, so it is tried again.
       await expect(async () => {
-        await page.getByRole("button", { name: "Log out" }).first().click({ timeout: 1000 });
+        await page.getByRole("button", { name: "Log out" }).click({ timeout: 1000 });
         await expect(page).toHaveURL(/\/login/, { timeout: 3000 });
       }).toPass();
       expect(await page.evaluate(() => window.localStorage.getItem("rvfit-meal-drafts"))).toBeNull();
@@ -1243,8 +1268,12 @@ test.describe("signed in", () => {
     await expect(page.getByText("Weigh-in saved.")).toBeVisible();
     await expect(page.getByText("74.5", { exact: false }).first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Log out" }).first().click();
-    await expect(page).toHaveURL(/\/login/);
+    await open(page, "/profile");
+    // A click before the page is live does nothing, so it is tried again.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Log out" }).click({ timeout: 1000 });
+      await expect(page).toHaveURL(/\/login/, { timeout: 3000 });
+    }).toPass();
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login/);
   });

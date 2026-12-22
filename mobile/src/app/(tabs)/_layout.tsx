@@ -6,7 +6,7 @@ import { useTheme } from "~/theme/theme";
 import { fonts } from "~/theme/tokens";
 
 // The five signed-in sections, the same as the web phone tab bar (src/lib/nav.ts): Today, Food, Train,
-// Progress and Me. The current tab's icon sits in a Fit Green pill.
+// Progress and Me. The current tab's icon sits in a soft green tint.
 const tabs: { name: string; title: string; icon: IconName }[] = [
   { name: "today", title: "Today", icon: "dashboard" },
   { name: "food", title: "Food", icon: "meals" },
@@ -44,8 +44,8 @@ export default function TabLayout() {
             title: tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarIcon: ({ focused }) => (
-              <View style={{ width: 48, height: 28, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: focused ? colors.accent : "transparent" }}>
-                <Icon color={focused ? colors.onAccent : colors.muted} name={tab.icon} size={20} />
+              <View style={{ width: 48, height: 28, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: focused ? colors.selected : "transparent" }}>
+                <Icon color={focused ? colors.accentText : colors.muted} name={tab.icon} size={20} />
               </View>
             ),
           }}

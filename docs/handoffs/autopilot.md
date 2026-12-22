@@ -1,19 +1,17 @@
-# Autopilot status: UX-11 to UX-15
+# Autopilot status: redesign, RD-1 to RD-7
 
-Run 2026-12-22. Finished. One session per job; each was checked again in the coordinator chat, then committed locally. Nothing pushed or deployed.
+Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/handoffs/redesign.md; each job has its own docs/handoffs/RD-<n>.md.
 
-- UX-11 5942bf9, UX-12 ee3f545, UX-13 0bb3ad9, UX-14 c320f6a, UX-15 (see git log). UX-1 to UX-9 b5605e7, UX-10 3b67adc.
-- UX-15 stays unchecked: it needs 3 to 5 beginners (docs/BEGINNER-TEST.md), an expert review (docs/REVIEW-SHEET.md), a real phone, a screen reader and the hosted site.
-- Before the new code goes live, each hosted database needs migrations 20261222010000_ux11_optional_training_answers and 20261222020000_ux15_tofu_mayonnaise_name, and supabase/seed.sql (260 foods).
-- Ideas found, not built: fold Steps and Sleep on Progress and cut its main buttons to one (rest of U3); fewer places for the week's workout count (rest of U10); the open Recent workouts list on Train; Peanut butter and Tahini tagged dairy.
+- Done: RD-1 (see git log).
+- Next: RD-2.
+- Blocked: nothing.
 
-The rules and shared facts below still apply to any later job.
 ## Rules for each job session
 
 - The job is approved and the user is away. Ask nothing, decide yourself, report each choice with its reason.
 - Do not push, deploy, or run `supabase db push`, `config push` or `db reset`. Throwaway local users only; delete them after.
 - Do not commit, edit docs/TASKS.md or start other sessions.
-- Keep the colours, type and cards, the same calories every day, and the 18+ and account-deletion confirmations. Add nothing outside the job.
+- Keep the colours, the same calories every day, and the 18+ and account-deletion confirmations. Add nothing outside the job.
 - Up to three fixes for a failing check. Never weaken a test; change one only when its behaviour was meant to change.
 - Stop any servers you started.
 
@@ -29,3 +27,12 @@ The rules and shared facts below still apply to any later job.
 - Phone preview: launch config `mobile` (port 8081) at 390 px. Start it when no tests run; the first load takes over a minute.
 - Keep error text outside the `<label>`.
 - Hosted databases still need: the food seed, and migration `20261222010000_ux11_optional_training_answers.sql` before the new code goes live.
+
+## Earlier run: UX-11 to UX-15
+
+Run 2026-12-22. Finished. One session per job; each was checked again in the coordinator chat, then committed locally. Nothing pushed or deployed.
+
+- UX-11 5942bf9, UX-12 ee3f545, UX-13 0bb3ad9, UX-14 c320f6a, UX-15 (see git log). UX-1 to UX-9 b5605e7, UX-10 3b67adc.
+- UX-15 stays unchecked: it needs 3 to 5 beginners (docs/BEGINNER-TEST.md), an expert review (docs/REVIEW-SHEET.md), a real phone, a screen reader and the hosted site.
+- Before the new code goes live, each hosted database needs migrations 20261222010000_ux11_optional_training_answers and 20261222020000_ux15_tofu_mayonnaise_name, and supabase/seed.sql (260 foods).
+- Ideas found, not built: fold Steps and Sleep on Progress and cut its main buttons to one (rest of U3); fewer places for the week's workout count (rest of U10); the open Recent workouts list on Train; Peanut butter and Tahini tagged dairy.

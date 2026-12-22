@@ -521,9 +521,14 @@ body:has(.landing) {
     color: var(--ink);
   }
 
+  /* The current page is a quiet tint, so solid Fit Green stays for the main action. */
   .btn-ghost[aria-current="page"] {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--selected);
+    color: var(--ink);
+  }
+
+  .btn-ghost[aria-current="page"] svg {
+    color: var(--accent-text);
   }
 
   /* Phones: the five signed-in sections in a bar at the bottom of the screen. Solid, so nothing is blurred. */
@@ -565,8 +570,8 @@ body:has(.landing) {
   }
 
   .tab-link[aria-current="page"] .tab-icon {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--selected);
+    color: var(--accent-text);
   }
 
   .btn-danger {

@@ -4,8 +4,10 @@ import { useState } from "react";
 import { saveDisplayNameAction } from "@/app/profile/name-action";
 import { maxDisplayNameLength } from "@/lib/display-name";
 import { notSent } from "@/lib/not-sent";
+import { LogoutButton } from "./logout-button";
+import { ThemeToggle } from "./theme-toggle";
 
-// Account details: the email (read only) and an optional name used in the greeting on Today.
+// Account details: the email (read only), an optional name used in the greeting on Today, day or night, and Log out.
 export function AccountCard({ email, name }: { email: string; name: string }) {
   const [value, setValue] = useState(name);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
@@ -50,6 +52,13 @@ export function AccountCard({ email, name }: { email: string; name: string }) {
         <p className="mt-1 text-xs text-muted" id="display-name-hint">Used for the greeting on Today.</p>
         <div aria-live="polite">{message && <p className={`mt-3 ${message.ok ? "alert-success" : "alert-danger"}`}>{message.text}</p>}</div>
       </form>
+      <div className="mt-4 max-w-sm border-t border-line pt-2">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <span className="text-sm font-semibold">Appearance</span>
+          <ThemeToggle />
+        </div>
+        <div className="mt-1"><LogoutButton /></div>
+      </div>
     </section>
   );
 }

@@ -70,6 +70,8 @@ One slim row: logo on the left, nav items, Log out on the right. Active item has
 
 **AU-64 (audit 2026-10-24, section 3):** five sections in `src/lib/nav.ts`: Today (`/dashboard`, also lit on `/week`), Food (`/meals`, also `/foods`), Train (`/workouts`), Progress (`/progress`), Me (`/profile`, also `/preferences`). Addresses did not change. From 768px they sit in the header row with Log out. Under 768px the header keeps only Log out, and a solid tab bar (`.tab-bar`, `--tab-bar-space`) sits at the bottom of the screen; pages and the meal builder's sticky Save bar leave room for it. The Menu dropdown from AU-14 is gone. Food has Today / Plan / History tabs (`?view=upcoming|past`), Browse foods and Food settings links; Train marks the Next up day; Progress runs weigh in, weight numbers, chart and History, calories for the last 7 days, check-in, workouts; Today links to the Week page.
 
+**RD-1 (docs/REDESIGN.md, 2026-12-22):** Me sits at the right edge of the header. Log out and the day/night switch moved to Me; guest pages keep the switch in the header. The current page is a soft green tint (`--selected`) with a green icon, not solid Fit Green, on web and phone. The header's side padding is inside its width, so it lines up with the page.
+
 ## Layout per page
 
 All pages: one column on phones. Keep every existing form, field, action and safety wording. Move things, do not remove them.

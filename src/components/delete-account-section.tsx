@@ -25,33 +25,35 @@ export function DeleteAccountSection() {
     if (result && !result.ok) setError(result.error);
   }
 
+  // Closed, it is one quiet row like the settings links above it, so it is easy to find but never the loudest thing on Me.
+  if (!confirming) {
+    return (
+      <section aria-label="Delete account" className="card mt-5 !py-1 md:mt-[30px]">
+        <button className="flex min-h-11 w-full items-center text-left font-semibold text-danger hover:underline" onClick={() => setConfirming(true)} type="button">
+          Delete my account and data
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className="card card-danger mt-5 md:mt-[30px]">
       <h2 className="section-title">Delete my account and data</h2>
-      {!confirming ? (
-        <>
-          <p className="mt-2 text-sm text-muted">Remove your account and everything you have saved in RvFit.</p>
-          <button className="btn-danger-outline mt-4" onClick={() => setConfirming(true)} type="button">
-            Delete my account and data
+      <div className="mt-3 rounded-xl bg-danger-bg p-4" role="alertdialog" aria-labelledby="delete-account-title" aria-describedby="delete-account-detail">
+        <p className="font-bold text-danger" id="delete-account-title">Delete everything?</p>
+        <p className="mt-2 text-sm text-ink" id="delete-account-detail">
+          This deletes your account and all your saved data: profile, calorie targets, weigh-ins, preferences, meals, workouts, steps, sleep, and other activity. It cannot be undone.
+        </p>
+        {error && <p className="mt-3 text-sm font-semibold text-danger" role="alert">{error}</p>}
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button className="btn-danger" disabled={deleting} onClick={confirmDelete} type="button">
+            {deleting ? "Deleting…" : "Delete everything"}
           </button>
-        </>
-      ) : (
-        <div className="mt-3 rounded-xl bg-danger-bg p-4" role="alertdialog" aria-labelledby="delete-account-title" aria-describedby="delete-account-detail">
-          <p className="font-bold text-danger" id="delete-account-title">Delete everything?</p>
-          <p className="mt-2 text-sm text-ink" id="delete-account-detail">
-            This deletes your account and all your saved data: profile, calorie targets, weigh-ins, preferences, meals, workouts, steps, sleep, and other activity. It cannot be undone.
-          </p>
-          {error && <p className="mt-3 text-sm font-semibold text-danger" role="alert">{error}</p>}
-          <div className="mt-4 flex flex-wrap gap-3">
-            <button className="btn-danger" disabled={deleting} onClick={confirmDelete} type="button">
-              {deleting ? "Deleting…" : "Delete everything"}
-            </button>
-            <button className="btn-secondary" disabled={deleting} onClick={() => { setConfirming(false); setError(undefined); }} type="button">
-              Cancel
-            </button>
-          </div>
+          <button className="btn-secondary" disabled={deleting} onClick={() => { setConfirming(false); setError(undefined); }} type="button">
+            Cancel
+          </button>
         </div>
-      )}
+      </div>
     </section>
   );
 }

@@ -55,7 +55,7 @@ or published to a store. iOS has never been built or run.
 | Dates use a one-day stepper; pickers use chips | Simpler than native date and select pickers, and the same on Android and iOS. |
 | The workout log shows each exercise as one line with Change; the chips open under it | The web uses one select per exercise. Showing every swap as chips made a 4-exercise log about 3,760 px tall; one line brings it to about 2,170 px, shorter than the web's 2,600. |
 | Chips and segmented buttons look 38 px tall but take taps 3 px above and below (hitSlop) | Taps on frequent actions are at least 44 px without making rows taller than the web's. The 390 px browser preview ignores hitSlop, so this is only true on a phone. |
-| Me puts Appearance and Log out inside the Account card, and Privacy, Terms and Glossary as plain links under Delete | The web has the theme switch and Log out in its header. In cards of their own they made Me about 1.6 screens; now it is about 1.55, and nothing is hidden. |
+| Me puts Appearance and Log out inside the Account card, and Privacy, Terms and Glossary as plain links under Delete | The web's Me page does the same since RD-1. In cards of their own they made Me about 1.6 screens; now it is about 1.55, and nothing is hidden. |
 | Progress says "Log a weigh-in above" as plain text where the web links to its weigh-in form | The phone cannot jump to a place on the same screen, and the form is just above. |
 | Food remembers the tab only while the screen is open, and a save names the tab ("It is under Upcoming") | The web keeps the tab in its address; the phone has no address bar. |
 | Deletes ask with the phone's own Yes/No dialog | Familiar on each platform; the web shows inline Yes/No buttons. |

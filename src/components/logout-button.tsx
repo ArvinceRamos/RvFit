@@ -7,9 +7,7 @@ import { authCookieNames, expiredCookie, isSessionMissing } from "@/lib/log-out"
 import { MEAL_DRAFTS_STORAGE_KEY } from "@/lib/meal-form";
 import { WORKOUT_DRAFTS_STORAGE_KEY } from "@/lib/workout-draft";
 
-const defaultClassName = "mt-6 rounded-lg border border-edge bg-field px-4 py-3 font-semibold hover:bg-line";
-
-export function LogoutButton({ className = defaultClassName }: { className?: string }) {
+export function LogoutButton() {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -55,12 +53,11 @@ export function LogoutButton({ className = defaultClassName }: { className?: str
 
   return (
     <>
-      <button aria-busy={pending} className={`${className} disabled:opacity-60`} disabled={pending} onClick={logOut} type="button">
+      <button aria-busy={pending} className="btn-secondary" disabled={pending} onClick={logOut} type="button">
         <Icon name="log-out" />
         {pending ? "Logging out…" : "Log out"}
       </button>
-      {failed && <span className="sr-only" role="alert">Could not log out. Check your connection and try again.</span>}
-      {failed && <span aria-hidden className="text-xs text-danger">Try again</span>}
+      {failed && <p className="alert-danger mt-3" role="alert">Could not log out. Check your connection and try again.</p>}
     </>
   );
 }

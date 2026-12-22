@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { maxDisplayNameLength } from "@/lib/display-name";
 import { GUEST_DRAFT_STORAGE_KEY } from "@/lib/guest-draft";
 import { MEAL_DRAFTS_STORAGE_KEY } from "@/lib/meal-form";
@@ -13,7 +13,7 @@ import { deleteAccount, saveDisplayName } from "~/services/account";
 import { useTheme, type ThemeChoice } from "~/theme/theme";
 
 // Account details: the email (read only) and an optional name used in the Today greeting.
-// children: the phone's own account controls (appearance, log out), which sit in the web's header.
+// children: the phone's own account controls (appearance, log out), as on the web's Me page.
 export function AccountCard({ email, name, children }: { email: string; name: string; children?: ReactNode }) {
   const [value, setValue] = useState(name);
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
@@ -46,7 +46,7 @@ export function AccountCard({ email, name, children }: { email: string; name: st
   );
 }
 
-// Follow the phone's setting, or always light or dark (the web header toggle).
+// Follow the phone's setting, or always light or dark (the web's day/night switch).
 export function AppearanceSetting() {
   const { choice, setChoice } = useTheme();
   return (
@@ -115,26 +115,30 @@ export function DeleteAccountSection() {
     router.replace("/welcome?account=deleted");
   }
 
+  // Closed, it is one quiet row, as on the web.
+  if (!confirming) {
+    return (
+      <Card style={{ paddingVertical: 4 }}>
+        <Pressable accessibilityRole="button" onPress={() => setConfirming(true)} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Txt tone="danger" weight="semibold">Delete my account and data</Txt>
+        </Pressable>
+      </Card>
+    );
+  }
+
   return (
     <Card danger>
       <Stack gap={10}>
         <Txt variant="section">Delete my account and data</Txt>
-        {!confirming ? (
-          <>
-            <Txt tone="muted" variant="small">Remove your account and everything you have saved in RvFit.</Txt>
-            <Button onPress={() => setConfirming(true)} variant="dangerOutline">Delete my account and data</Button>
-          </>
-        ) : (
-          <View accessibilityRole="alert" style={{ borderRadius: 12, backgroundColor: colors.dangerBg, padding: 14, gap: 10 }}>
-            <Txt tone="danger" weight="bold">Delete everything?</Txt>
-            <Txt variant="small">This deletes your account and all your saved data: profile, calorie targets, weigh-ins, preferences, meals, workouts, steps, sleep, and other activity. It cannot be undone.</Txt>
-            {error ? <Txt tone="danger" variant="small" weight="semibold">{error}</Txt> : null}
-            <Row gap={10} wrap>
-              <Button loading={deleting} loadingText="Deleting…" onPress={confirmDelete} variant="danger">Delete everything</Button>
-              <Button disabled={deleting} onPress={() => { setConfirming(false); setError(undefined); }} variant="secondary">Cancel</Button>
-            </Row>
-          </View>
-        )}
+        <View accessibilityRole="alert" style={{ borderRadius: 12, backgroundColor: colors.dangerBg, padding: 14, gap: 10 }}>
+          <Txt tone="danger" weight="bold">Delete everything?</Txt>
+          <Txt variant="small">This deletes your account and all your saved data: profile, calorie targets, weigh-ins, preferences, meals, workouts, steps, sleep, and other activity. It cannot be undone.</Txt>
+          {error ? <Txt tone="danger" variant="small" weight="semibold">{error}</Txt> : null}
+          <Row gap={10} wrap>
+            <Button loading={deleting} loadingText="Deleting…" onPress={confirmDelete} variant="danger">Delete everything</Button>
+            <Button disabled={deleting} onPress={() => { setConfirming(false); setError(undefined); }} variant="secondary">Cancel</Button>
+          </Row>
+        </View>
       </Stack>
     </Card>
   );

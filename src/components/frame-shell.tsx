@@ -13,11 +13,12 @@ export function FrameShell({ children, nav, tabBar }: { children: React.ReactNod
   return (
     <div className={`flex min-h-screen flex-col text-ink ${tabBar ? "pb-[var(--tab-bar-space)] md:pb-0" : ""}`}>
       {/* Sticky glass header: content scrolls under it, so the blur has something to do. */}
-      <header className="surface-float sticky top-0 z-20 !rounded-none !border-x-0 !border-t-0 px-4 py-2.5 !shadow-none sm:px-5">
-        <div className={`mx-auto flex items-center gap-3 sm:gap-6 ${width}`}>
-          <Link className="shrink-0 text-lg font-bold tracking-tight" href="/"><Logo /></Link>
-          {nav ?? <div className="flex-1" />}
-          <ThemeToggle />
+      <header className="surface-float sticky top-0 z-20 !rounded-none !border-x-0 !border-t-0 py-1.5 !shadow-none">
+        {/* The side padding is inside the width, as in main, so the header lines up with the page. */}
+        <div className={`mx-auto flex w-full items-center gap-3 px-4 sm:gap-6 sm:px-5 ${width}`}>
+          <Link className="flex min-h-11 items-center text-lg font-bold tracking-tight shrink-0" href="/"><Logo /></Link>
+          {/* Signed in, the day/night switch and Log out are on Me. */}
+          {nav ?? <div className="ml-auto flex"><ThemeToggle /></div>}
         </div>
       </header>
       {nav ? (

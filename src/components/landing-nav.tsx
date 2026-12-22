@@ -8,7 +8,7 @@ export function LandingNav() {
   return (
     <header className="landing-nav sticky top-0 z-20 border-b border-line">
       <nav aria-label="Main" className="mx-auto flex w-full max-w-6xl items-center gap-1 px-5 py-3 text-sm sm:gap-2">
-        <Link className="mr-auto text-lg font-bold tracking-tight" href="/">
+        <Link className="mr-auto flex min-h-11 items-center text-lg font-bold tracking-tight" href="/">
           <Logo />
         </Link>
         <Link className="btn-ghost btn-sm hidden sm:inline-flex" href={HERO_ROADMAP.href}>

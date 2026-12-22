@@ -15,6 +15,7 @@ const current = (): Theme => (document.documentElement.dataset.theme === "light"
 
 // Day/night switch: a pill with a sliding knob. Day puts a white knob with a sun on the right of a sage track;
 // night puts a lime knob with a moon on the left of the dark card. The choice is remembered in this browser only.
+// The ::after makes the tap area 44px tall without making the switch bigger.
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, current, () => "dark" as Theme);
   const dark = theme === "dark";
@@ -33,7 +34,7 @@ export function ThemeToggle() {
     <button
       aria-checked={dark}
       aria-label="Night mode"
-      className={`relative inline-flex h-8 w-[5.5rem] shrink-0 items-center rounded-full border text-[11px] font-bold uppercase tracking-wide text-ink transition-colors duration-300 ${
+      className={`relative inline-flex h-8 w-[5.5rem] after:absolute after:-inset-1.5 shrink-0 items-center rounded-full border text-[11px] font-bold uppercase tracking-wide text-ink transition-colors duration-300 ${
         dark ? "border-btn2-edge bg-card" : "border-line bg-track"
       }`}
       onClick={toggle}
