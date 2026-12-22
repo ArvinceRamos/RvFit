@@ -116,6 +116,7 @@ until testers ask for them.
 **Needs a decision:** `docs/PHASE4.md` lists streaks and notifications as out of scope, and UX-12 and UX-13 ruled out streaks
 and "record" wording. The strip and recap contain no streaks or scores, but they are new features. UX-5 also removed the
 "Last 7 days" card from Today; the strip brings back a small part of it.
+(Decided yes, and built in RD-7; the rules are in `docs/PHASE4.md`, "Small rewards".)
 
 ## The bigger risk for a public launch
 

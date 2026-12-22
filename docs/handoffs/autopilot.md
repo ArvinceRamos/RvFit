@@ -2,8 +2,8 @@
 
 Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/handoffs/redesign.md; each job has its own docs/handoffs/RD-<n>.md.
 
-- Done: RD-1, RD-2, RD-3, RD-4, RD-5, RD-6 (see git log).
-- Next: RD-7, the last one.
+- Done: RD-1 to RD-7 (see git log). The redesign run is finished. Nothing is pushed or deployed.
+- Next: no more redesign jobs. What is left needs people: see "Left before a public launch" at the end.
 - Blocked: nothing.
 
 ## Rules for each job session
@@ -32,7 +32,10 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - Own foods (RD-6): rows of `public.foods` with `owner_id`; rules in docs/PHASE2.md, "Own foods". Every read that lists foods needs `.eq("deleted", false)`, or must keep hidden foods for the meals that have them (`loadMealContext` returns them with `deleted`). A list of the catalog only needs `.is("owner_id", null)`. Saves are in `src/lib/own-foods-service.ts`, form rules in `src/lib/own-food.ts`.
 - New phone screens: after adding a route file, run `npx expo customize tsconfig.json` in `mobile` to refresh the route types (it leaves tsconfig.json as it is), or `tsc` says the route does not exist. A phone preview that is running can write the old types back when a file changes, so run it right before `tsc`.
 - Fiber (RD-3): totals keep the known sum and `fiber_incomplete`; show them only with `describeFiber`. Four foods have no value: Coconut milk (canned), Pancakes (plain), Tempeh, Vinegar (balsamic).
-- Today must stay under 1,266 px at 390 x 844 (tested). RD-7 adds the week strip in the title row, where "This week" is now.
+- Today must stay under 1,266 px at 390 x 844 (tested). With the strip it is 1,243 px on the test account, and 20 px more with a saved name.
+- Small rewards (RD-7): rules in docs/PHASE4.md, "Small rewards"; words in `src/lib/rewards.ts` and `tickText` (src/lib/remaining-format.ts, apart because it runs in the browser). The finish screen is `/workouts/log/[id]/done` (phone: `/workout/done?id=`), read by `loadFinish` (src/lib/finish-data.ts). A new workout no longer opens `/workouts?saved=new`.
+- To see the Monday recap on another day, open Today with a browser time zone where it is Monday now (Pacific/Pago_Pago or Pacific/Kiritimati). An e2e test checks it only on Mondays; unit tests always do.
+- `scripts/screens.mjs` also takes `finish`, `finish-first` and `finish-light` (web: `finish-desk`, `finish-phone`, `finish-first-phone`, `finish-light`, `finish-phone-light`).
 - Workout log (RD-4): `src/lib/workouts/log-sets.ts` holds the tick, hint and Use last time rules for web and phone. Hints are placeholders only. Ticks live in the draft and are never saved. `bestSetText` (src/lib/workouts/strength.ts) puts a workout's best set in words. Delete is on `/workouts/log/[id]` and opens `/workouts?saved=deleted`.
 - Progress (RD-5): Training and Activity are closed; an e2e test opens them with `openPart`. They start open when one of their reads failed. The check-in stays outside, because links jump to `#check-in`. `weekRow` (src/lib/week-row.ts) holds the words of a Week row for web and phone.
 - "Your plan is ready" (RD-5): `planReady` in `loadDashboard` (rule: `isPlanReady`, src/lib/setup-steps.ts). It replaces Today's blocks from the end of setup until the first meal or workout is saved. An e2e test that needs "kcal left" on Today must save a meal first.
@@ -49,3 +52,15 @@ Run 2026-12-22. Finished. One session per job; each was checked again in the coo
 - UX-15 stays unchecked: it needs 3 to 5 beginners (docs/BEGINNER-TEST.md), an expert review (docs/REVIEW-SHEET.md), a real phone, a screen reader and the hosted site.
 - Before the new code goes live, each hosted database needs migrations 20261222010000_ux11_optional_training_answers and 20261222020000_ux15_tofu_mayonnaise_name, and supabase/seed.sql (260 foods).
 - Ideas found, not built: fold Steps and Sleep on Progress and cut its main buttons to one (rest of U3); fewer places for the week's workout count (rest of U10); the open Recent workouts list on Train; Peanut butter and Tahini tagged dairy.
+
+## Left before a public launch
+
+None of this can be done by a coding session alone.
+
+1. **Expert review** of every health number and sentence (docs/REVIEW-SHEET.md). RD-7 added words to check: the answer to a tick, "Up since last time", and the Monday recap.
+2. **Beginner tests** with 3 to 5 people (docs/BEGINNER-TEST.md). Watch whether they understand the week strip (filled circle, dot, ring) and what they do after the finish screen.
+3. **A real phone**, with a screen reader too (TalkBack or VoiceOver). The phone app was only checked in its browser preview: haptics, the answer read aloud after a tick, and reduced motion are untested on a device.
+4. **A staging site** with its own Supabase project (docs/RUNBOOK.md): real emails, Google sign-in, time zones, and the build on Vercel. A public launch needs Vercel Pro.
+5. **Hosted databases**, each one, before the new code goes live: migrations `20261222010000_ux11_optional_training_answers`, `20261222020000_ux15_tofu_mayonnaise_name`, `20261222030000_rd3_fiber_values` and `20261222040000_rd6_own_foods`, and `supabase/seed.sql` (260 foods). RD-7 needs no migration.
+
+Still open, not required: a weekly count of how many people come back (docs/REDESIGN.md, "The bigger risk"), once the privacy page covers it.

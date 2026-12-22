@@ -4,7 +4,7 @@ import { Pressable, View } from "react-native";
 import { loadDayTotals, loadMealDays } from "@/lib/meal-days-data";
 import { dayPrepList, describeMealDay, mealDaysWindow, type MealDay, type MealDayMeal, type MealDayView } from "@/lib/meal-days";
 import { mealName } from "@/lib/meal-name";
-import { formatGrams, formatKcal } from "@/lib/remaining-format";
+import { formatGrams, formatKcal, tickText } from "@/lib/remaining-format";
 import { addDays } from "@/lib/week";
 import { Icon } from "~/components/icon";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
@@ -102,7 +102,7 @@ export default function Food() {
       ) : data.days.length === 0 ? (
         <Txt tone="muted">{emptyText[view]}</Txt>
       ) : (
-        data.days.map((day) => <DayCard day={day} key={day.date} today={today} />)
+        data.days.map((day) => <DayCard day={day} key={day.date} proteinGoal={data.target?.protein_g ?? null} today={today} />)
       )}
 
       <Row gap={8} wrap>
@@ -139,7 +139,7 @@ function CopyYesterday({ count, today }: { count: number; today: string }) {
 }
 
 // A closed card shows one summary line; opening it lists the meals. Today starts open.
-function DayCard({ day, today }: { day: MealDay; today: string }) {
+function DayCard({ day, today, proteinGoal }: { day: MealDay; today: string; proteinGoal: number | null }) {
   const { colors } = useTheme();
   const isToday = day.date === today;
   const [open, setOpen] = useState(isToday);
@@ -160,7 +160,7 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
       </Pressable>
       {open ? (
         <Stack gap={12} style={{ marginTop: 12 }}>
-          {day.meals.map((meal) => <MealRow date={day.date} key={meal.id} meal={meal} today={today} />)}
+          {day.meals.map((meal) => <MealRow date={day.date} dayProtein={day.eaten.protein_g} key={meal.id} meal={meal} proteinGoal={proteinGoal} today={today} />)}
           {day.meals.length > 1 ? <PrepList day={day} /> : null}
         </Stack>
       ) : null}
@@ -195,7 +195,7 @@ function PrepList({ day }: { day: MealDay }) {
   );
 }
 
-function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today: string }) {
+function MealRow({ meal, date, today, dayProtein, proteinGoal }: { meal: MealDayMeal; date: string; today: string; dayProtein: number; proteinGoal: number | null }) {
   const { colors } = useTheme();
   const status = meal.eaten ? null : date < today ? "Not eaten" : "Planned";
   const [copied, setCopied] = useState<string>();
@@ -209,14 +209,16 @@ function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today
 
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 }}>
-      <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id}>
-        <Stack gap={0} style={{ flex: 1 }}>
-          <Txt weight="semibold">{mealName(meal.items) || meal.label}</Txt>
-          <Row gap={8} wrap>
-            <Txt tone="muted" variant="small">{meal.label} · {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein</Txt>
-            {status ? <Badge quiet>{status}</Badge> : null}
-          </Row>
-        </Stack>
+      <MealEatenToggle
+        answer={tickText(meal.totals, dayProtein, date === today ? proteinGoal : null)}
+        badge={status ? <Badge quiet>{status}</Badge> : null}
+        detail={`${formatKcal(meal.totals.kcal)} · ${formatGrams(meal.totals.protein_g)} protein`}
+        eaten={meal.eaten}
+        future={date > today}
+        label={meal.label}
+        mealId={meal.id}
+      >
+        {mealName(meal.items) || meal.label}
       </MealEatenToggle>
       {/* Lined up with the meal's name: the 22 px box and its 12 px gap. */}
       <Stack gap={4} style={{ paddingLeft: 34 }}>

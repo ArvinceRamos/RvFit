@@ -15,7 +15,8 @@ import { scheduleSummary, weekdayByDayKey } from "@/lib/workouts/schedule";
 import { applySwaps, resolveTemplate, resolveTemplateByKey, swapOptions } from "@/lib/workouts/templates";
 
 const recentWorkoutLimit = 10;
-const savedNotices: Record<string, string> = { new: "Workout saved. Nice work.", updated: "Workout updated.", deleted: "Workout deleted." };
+// A new workout opens its finish screen instead.
+const savedNotices: Record<string, string> = { updated: "Workout updated.", deleted: "Workout deleted." };
 
 function dayName(templateKey: string, dayKey: string): string {
   return resolveTemplateByKey(templateKey)?.days.find((day) => day.key === dayKey)?.name ?? dayKey;

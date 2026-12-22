@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { View } from "react-native";
 import { loadDashboard, type WorkoutPreview } from "@/lib/dashboard-data";
-import { todayLine } from "@/lib/display-name";
+import { formatShortDay } from "@/lib/calendar-date";
+import { greeting } from "@/lib/display-name";
 import { mealName } from "@/lib/meal-name";
-import { formatGrams, formatKcal } from "@/lib/remaining-format";
+import { formatGrams, formatKcal, tickText } from "@/lib/remaining-format";
 import { isFirstVisit } from "@/lib/setup-steps";
 import type { DailyTargets } from "@/lib/suggestions";
 import type { NextUp } from "@/lib/workouts/next-up";
@@ -15,6 +16,7 @@ import { FailedBlock } from "~/features/failed-block";
 import { LogAgain } from "~/features/log-again";
 import { MealEatenToggle } from "~/features/meal-eaten-toggle";
 import { DraftSaver, NextStepCard, SetupCard } from "~/features/today-cards";
+import { WeekRecap, WeekStrip } from "~/features/week-strip";
 import { useUser } from "~/lib/auth";
 import { clockNow } from "~/lib/clock";
 import { keys } from "~/lib/query";
@@ -99,14 +101,17 @@ export default function Today() {
   const screen = useScreenData([...keys.dashboard, today], () => loadDashboard(sharedClient, today, now));
   const firstVisit = screen.data ? isFirstVisit(screen.data.setup) : false;
 
+  const hello = greeting(user.user_metadata);
+  // The strip has nothing to show on a first visit, beside "Your plan is ready", or when Today could not be read.
+  const strip = screen.data && !firstVisit && !screen.data.planReady ? screen.data.week : null;
   const header = (
-    <Stack gap={4}>
-      <Row style={{ justifyContent: "space-between" }}>
+    <Row align="flex-start" style={{ justifyContent: "space-between" }}>
+      <Stack gap={4} style={{ flex: 1 }}>
         <Txt variant="title">Today</Txt>
-        {firstVisit ? null : <Button onPress={() => router.push("/week")} variant="secondary">This week</Button>}
-      </Row>
-      <Txt tone="muted" variant="small">{todayLine(user.user_metadata, today)}</Txt>
-    </Stack>
+        <Txt tone="muted" variant="small">{hello ? `${hello}\n` : ""}{formatShortDay(today)}</Txt>
+      </Stack>
+      {strip ? <WeekStrip {...strip} /> : firstVisit ? null : <Button onPress={() => router.push("/week")} variant="secondary">This week</Button>}
+    </Row>
   );
   const addFood = <Button icon="plus" onPress={() => router.push("/meal/new")}>Add food</Button>;
 
@@ -122,7 +127,7 @@ export default function Today() {
     );
   }
 
-  const { target, totals, planned_kcal, meals, usualMeals, workout, setup, planReady, checkIn } = screen.data;
+  const { target, totals, planned_kcal, meals, usualMeals, workout, setup, planReady, checkIn, recap } = screen.data;
   const { logged, nextUp, restUntil, preview } = workout === "error" ? { logged: [], nextUp: null, restUntil: null, preview: null } : workout;
   // The card is named after the workout to do, so it says what is next at a glance.
   const workoutTitle = logged.length > 0 || nextUp?.status !== "next" ? "Workout" : restUntil ? "Rest day" : nextUp.dayName;
@@ -149,6 +154,7 @@ export default function Today() {
   return (
     <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} topInset>
       {header}
+      {recap ? <WeekRecap text={recap} /> : null}
       <DraftSaver />
 
       <Card>
@@ -167,11 +173,15 @@ export default function Today() {
           ) : (
             meals.map((meal) => (
               <Row gap={8} key={meal.id} style={{ justifyContent: "space-between", minHeight: 52 }}>
-                <MealEatenToggle eaten={meal.eaten} future={false} label={meal.label} mealId={meal.id}>
-                  <Stack gap={0} style={{ flex: 1 }}>
-                    <Txt weight="semibold">{mealName(meal.items) || meal.label}</Txt>
-                    <Txt tone="muted" variant="small">{meal.label} · {formatKcal(meal.totals.kcal)}{meal.eaten ? "" : " · planned"}</Txt>
-                  </Stack>
+                <MealEatenToggle
+                  answer={tickText(meal.totals, totals.protein_g, target?.protein_g ?? null)}
+                  detail={`${formatKcal(meal.totals.kcal)}${meal.eaten ? "" : " · planned"}`}
+                  eaten={meal.eaten}
+                  future={false}
+                  label={meal.label}
+                  mealId={meal.id}
+                >
+                  {mealName(meal.items) || meal.label}
                 </MealEatenToggle>
                 <IconButton icon="chevron-right" label={`Edit ${meal.label}`} onPress={() => router.push(`/meal/${meal.id}`)} style={{ marginRight: -12 }} />
               </Row>

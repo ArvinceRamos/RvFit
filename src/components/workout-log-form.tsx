@@ -219,8 +219,10 @@ function LogForm({ initial, slots, units: savedUnits, showHistory, inBrowser }: 
     } catch {
       // Nothing to clear when storage is blocked.
     }
-    // Workouts reads its data on the server, so it shows the new log when it opens.
-    router.push(initial.logId ? "/workouts?saved=updated" : "/workouts?saved=new");
+    // Both pages read their data on the server, so they show the new log when they open.
+    if (initial.logId) router.push("/workouts?saved=updated");
+    // The finish screen takes the form's place, so Back does not open an empty form.
+    else router.replace(`/workouts/log/${result.logId}/done`);
   }
 
   return (

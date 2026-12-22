@@ -38,6 +38,20 @@ export function describeFiber(totals: { fiber_g: number; fiber_incomplete: boole
   return `${eaten} of ${formatGrams(goal)}`;
 }
 
+/**
+ * What ticking a meal did: "+32 g protein, 10 g to go". dayProtein is the day's eaten protein with this meal in it.
+ * goal is null without a target, and for a day that is over: then there is nothing "to go". Past the target it says the
+ * day's amount, with no praise and no warning. A meal with no protein says its calories.
+ */
+export function tickText(meal: { kcal: number; protein_g: number }, dayProtein: number, goal: number | null): string {
+  if (Math.round(meal.protein_g) <= 0) return `+${formatKcal(meal.kcal)}`;
+  const added = `+${formatGrams(meal.protein_g)} protein`;
+  if (goal === null || goal <= 0) return added;
+  const left = Math.round(goal - dayProtein);
+  if (left > 0) return `${added}, ${formatGrams(left)} to go`;
+  return left === 0 ? `${added}, target reached` : `${added}, ${formatGrams(dayProtein)} today`;
+}
+
 // How full a progress bar is, from 0 to 100. A target of 0 or less shows an empty bar.
 export function progressPercent(eaten: number, target: number): number {
   if (!Number.isFinite(eaten) || !Number.isFinite(target) || target <= 0) return 0;

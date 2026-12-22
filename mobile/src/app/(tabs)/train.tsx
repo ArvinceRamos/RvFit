@@ -24,7 +24,8 @@ import { resetSwap, saveSwap } from "~/services/workouts";
 import { useTheme } from "~/theme/theme";
 
 const recentWorkoutLimit = 10;
-const savedNotices: Record<string, string> = { new: "Workout saved. Nice work.", updated: "Workout updated.", deleted: "Workout deleted." };
+// A new workout opens its finish screen instead.
+const savedNotices: Record<string, string> = { updated: "Workout updated.", deleted: "Workout deleted." };
 
 function dayName(templateKey: string, dayKey: string): string {
   return resolveTemplateByKey(templateKey)?.days.find((day) => day.key === dayKey)?.name ?? dayKey;

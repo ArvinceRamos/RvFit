@@ -99,6 +99,16 @@ It uses saved Preferences and logs. It never edits anything.
 | Weigh-ins shown in history | 20 |
 | Weeks shown for workouts per week | 8 |
 
+## Small rewards (RD-7, 2026-12-22)
+
+Approved in `docs/REDESIGN.md` as the only exceptions to the list below. Aim: rewarding, not addictive. The rules and words are in `src/lib/rewards.ts` and `tickText` in `src/lib/remaining-format.ts`, shared by web and phone and unit-tested.
+
+- **Never:** streaks, scores, badges, notifications, praise for eating less, red for going over, or a word about something missed or lower. Nothing resets to zero: a part with nothing in it is left out.
+- **Tick.** Ticking a meal answers in its row: "+32 g protein, 10 g to go". At the target: "target reached". Past it: the day's amount, "142 g today". On an earlier day, or without a target: only "+32 g protein". A meal with no protein says its calories. Taking a tick back says nothing. The answer goes away when the day's totals change again.
+- **Week strip.** Monday to Sunday of the user's week, in Today's title row. A day is logged when a meal on it is ticked as eaten; a planned meal does not count. A dot is a workout. A missed day and a later day look the same. "1 of 3 workouts" shows only while the count is the plan's own count; an extra workout makes it "4 workouts". It is left out on a first visit and beside "Your plan is ready".
+- **Monday recap.** Shows on Monday, in the user's time zone, until the first meal is ticked or the first workout is saved that week. On Tuesday it is gone either way. It has no button and stores nothing. After a week with nothing logged there is no recap. It names one exercise at most: the one that gained the most weight, or else the most reps, since the last session before that week.
+- **Finish screen.** Opens after a new workout is saved, not after an edit. "Up since last time" compares each exercise with the last workout that has it: a heavier best set, more reps at the same weight, or, with the same best set, more reps over all sets. The same or less is left out. Without a gain it lists what was done, with no comment. A blank weight is unknown, so nothing is claimed from it. The assisted pull-up machine is left out, because more weight there is more help.
+
 ## Out of scope
 
 Deployment, goal weights, streaks, notifications, charts beyond the one weight chart, workout or nutrition analytics beyond the totals above, weekly scheduling, changing targets automatically, social features, AI plans, data export, password-confirm on deletion, and any new health or safety wording.

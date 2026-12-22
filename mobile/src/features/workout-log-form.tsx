@@ -178,9 +178,11 @@ export function WorkoutLogForm({ initial, slots, units: savedUnits, showHistory 
     try {
       clearWorkoutDraft(storage(), draftKey);
     } catch {}
-    // Go back straight away; every screen reloads its data in the background.
+    // Go on straight away; every screen reloads its data in the background.
     void refreshAll();
-    router.dismissTo({ pathname: "/train", params: { saved: initial.logId ? "updated" : "new" } });
+    if (initial.logId) router.dismissTo({ pathname: "/train", params: { saved: "updated" } });
+    // The finish screen takes the form's place, so Back does not open an empty form.
+    else router.replace({ pathname: "/workout/done", params: { id: result.logId } });
   }
 
   return (

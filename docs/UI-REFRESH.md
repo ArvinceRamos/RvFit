@@ -80,6 +80,8 @@ One slim row: logo on the left, nav items, Log out on the right. Active item has
 
 **RD-6 (docs/REDESIGN.md, 2026-12-22):** The own-food form is one `.card`, at most `max-w-xl`: name, grams, then the numbers two by two. In Add food it takes the place of the meal, which keeps its state. A food's second line comes from `foodKind` ("Protein · Cooked", or "Your food"). In a search list, an action such as "Add “lumpia” as your own food" is the last option, with a plus.
 
+**RD-7 (docs/REDESIGN.md, 2026-12-22):** The finish screen is the one place with a title larger than `.page-title` (`.finish-title`, 48px, 72px from 768px) and the one place in the app with the landing page's serif, for its last word (`src/app/serif.ts`). Its one movement is `.set-mark`: a mark per set lights up in order, in under a second, and is still with reduced motion. The week strip is seven 28px circles in Today's title row, 12px letters: `--accent-soft` for a logged day, a 6px dot for a workout, a `--selected-edge` ring for today. Each day has words for a screen reader. On phones the date beside it is short ("Tue, Dec 22"), with "Hi Sam" on its own line. A tick made on the page pops once (`.tick-pop`). The recap is one `.tile` line under the title.
+
 ## Layout per page
 
 All pages: one column on phones. Keep every existing form, field, action and safety wording. Move things, do not remove them.

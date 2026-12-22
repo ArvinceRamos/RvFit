@@ -61,6 +61,9 @@ async function savedTarget(): Promise<string> {
   return Number(data!.target_kcal).toLocaleString("en-US");
 }
 
+// Where a new workout opens after Save.
+const finishUrl = /\/workouts\/log\/[0-9a-f-]{36}\/done$/;
+
 const publicPages = ["/", "/login", "/signup", "/forgot-password", "/start", "/calculate", "/manual", "/privacy", "/terms", "/glossary"];
 const signedInPages = ["/dashboard", "/week", "/meals", "/meals/new", "/foods", "/foods/new", "/workouts", "/progress", "/profile", "/profile/target", "/meals/settings", "/workouts/plan", "/account"];
 
@@ -524,7 +527,7 @@ test.describe("signed in", () => {
     expect(await countWorkouts()).toBe(before + 1);
 
     await page.getByRole("button", { name: "Save workout" }).click();
-    await expect(page).toHaveURL(/\/workouts\?saved=new/);
+    await expect(page).toHaveURL(finishUrl);
     expect(await countWorkouts()).toBe(before + 1);
   });
 
@@ -647,7 +650,7 @@ test.describe("signed in", () => {
       const weight = page.locator('input[inputmode="decimal"]').first();
       if (await weight.count()) await weight.fill("20");
       await page.getByRole("button", { name: "Save workout" }).click();
-      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      await expect(page).toHaveURL(finishUrl);
       const [workout] = await created();
       expect(workout.duration_min).toBe(40);
 
@@ -1190,7 +1193,7 @@ test.describe("signed in", () => {
       await expect(save).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await save.click();
-      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      await expect(page).toHaveURL(finishUrl);
       const created = (await logs()).find((row) => !before.has(row.id));
       const { data: sets } = await admin.from("workout_log_sets").select("reps, seconds").eq("workout_log_id", created!.id);
       expect(sets).toHaveLength(1);
@@ -1262,7 +1265,7 @@ test.describe("signed in", () => {
         await form.getByRole("textbox", { name: `Set ${index + 1} weight (kg)` }).fill("40");
       }
       await page.getByRole("button", { name: "Save workout" }).click();
-      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      await expect(page).toHaveURL(finishUrl);
       await open(page, "/progress");
       await openPart(page, "Training");
       await expect(row).toContainText("+1 rep");
@@ -1362,7 +1365,7 @@ test.describe("signed in", () => {
 
       // Only the typed set is saved, ticked or not.
       await save.click();
-      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      await expect(page).toHaveURL(finishUrl);
       expect(await saved()).toEqual([["leg-press 10 x 90"]]);
 
       // Use last time fills the boxes for real.
@@ -1373,7 +1376,7 @@ test.describe("signed in", () => {
       }).toPass();
       await expect(tick(1)).not.toBeChecked();
       await save.click();
-      await expect(page).toHaveURL(/\/workouts\?saved=new/);
+      await expect(page).toHaveURL(finishUrl);
       expect((await saved())[1]).toEqual(["leg-press 8 x 100", "leg-press 8 x 100", "leg-press 8 x 100"]);
 
       // Train lists each workout's best set, with no Delete. On a computer the list is beside the plan.
@@ -1739,6 +1742,116 @@ test.describe("signed in", () => {
       await expect(marked.getByText(/ of 2,150 kcal$/)).toBeVisible();
       for (const height of await rows.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height))) expect(height).toBeLessThanOrEqual(120);
       await expectNoAxeViolations(page);
+    } finally {
+      await admin.auth.admin.deleteUser(user_id);
+    }
+  });
+
+  test("a tick says what it did, a saved workout ends on the finish screen, and the week strip shows both", async ({ page }) => {
+    // Its own account, so the week and last time are known.
+    const admin = adminClient();
+    const { email, password } = newTestUser();
+    const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    const user_id = created.user!.id;
+    const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(Date.now() + offset * 86_400_000));
+    const weekday = new Intl.DateTimeFormat("en", { timeZone: "Asia/Manila", weekday: "long" }).format(new Date());
+    const strip = page.getByRole("list", { name: "This week" });
+    const weekLink = page.getByRole("link", { name: "This week" });
+    const box = (exercise: string, name: string | RegExp) => page.getByRole("region", { name: exercise }).getByRole("textbox", { name });
+    try {
+      const setup = await Promise.all([
+        admin.from("calorie_targets").insert({
+          user_id, guest_draft_id: randomUUID(), source: "manual", target_kcal: 2000, protein_g: 120, carbs_g: 230, fat_g: 67, fiber_g: 28,
+          floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 75 },
+        }),
+        admin.from("user_preferences").insert({ user_id, experience: "beginner", equipment: "gym", training_days: 3 }),
+      ]);
+      expect(setup.map((result) => result.error)).toEqual([null, null]);
+      // Last week: one workout. Today: two planned meals of 32 g protein.
+      const { data: earlier } = await admin.from("workout_logs").insert({ user_id, template_key: "full-body-abc.beginner.gym", day_key: "a", performed_on: day(-7) }).select("id").single();
+      expect((await admin.from("workout_log_sets").insert([
+        { slot_key: "a-squat-1", exercise_key: "leg-press", reps: 8, weight_kg: 100 },
+        { slot_key: "a-horizontal-push-1", exercise_key: "dumbbell-bench-press", reps: 10, weight_kg: 16 },
+      ].map((set) => ({ workout_log_id: earlier!.id, set_number: 1, ...set })))).error).toBeNull();
+      const { data: food } = await admin.from("foods").select("id, protein_g_per_100g").eq("name", "Chicken breast, roasted").single();
+      const { data: meals } = await admin.from("meals").insert(["Meal 1", "Meal 2"].map((label) => ({ user_id, meal_date: day(0), label, eaten: false }))).select("id");
+      const grams = Math.round((32 / Number(food!.protein_g_per_100g)) * 1000) / 10;
+      expect((await admin.from("meal_items").insert(meals!.map((meal) => ({ meal_id: meal.id, food_id: food!.id, grams })))).error).toBeNull();
+
+      await page.context().clearCookies();
+      await open(page, "/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      // Seven days, today marked, and nothing counted yet: no zeros. Planned meals are not logged.
+      await expect(strip.getByRole("listitem")).toHaveCount(7);
+      await expect(strip.locator('[aria-current="date"]')).toContainText(`${weekday}, today: nothing logged yet`);
+      await expect(weekLink).toHaveText("This week");
+      await expect(weekLink).toHaveAttribute("href", "/week");
+      // The recap is for Monday, until something is logged.
+      const recap = page.getByText("1 workout.", { exact: true });
+      await expect(recap).toHaveCount(weekday === "Monday" ? 1 : 0);
+
+      // The tick answers in the row, and once for a screen reader. The next tick takes the old answer away.
+      const heard = page.getByRole("status").filter({ hasText: "protein" });
+      await page.getByRole("checkbox", { name: "Ate Meal 1" }).click();
+      await expect(heard).toHaveText("+32 g protein, 88 g to go");
+      await expect(page.locator("label").getByText("+32 g protein, 88 g to go")).toBeVisible();
+      await expect(strip.locator('[aria-current="date"]')).toContainText(`${weekday}, today: food logged`);
+      await expect(weekLink).toHaveText("This week1 day logged");
+      await expect(recap).toHaveCount(0);
+      await expectNoAxeViolations(page);
+      await page.getByRole("checkbox", { name: "Ate Meal 2" }).click();
+      await expect(heard).toHaveText(["+32 g protein, 56 g to go"]);
+      // Taking a tick back says nothing about it.
+      await page.getByRole("checkbox", { name: "Ate Meal 2" }).click();
+      await expect(heard).toHaveCount(0);
+
+      // One exercise heavier, one with fewer reps.
+      await open(page, "/workouts/log/new?day=a");
+      await fillDuration(page, "45");
+      await box("Leg press", "Set 1 reps").fill("8");
+      await box("Leg press", /^Set 1 weight/).fill("110");
+      await box("Leg press", "Set 2 reps").fill("8");
+      await box("Leg press", /^Set 2 weight/).fill("110");
+      await box("Dumbbell bench press", "Set 1 reps").fill("6");
+      await box("Dumbbell bench press", /^Set 1 weight/).fill("16");
+      await page.getByRole("button", { name: "Save workout" }).click();
+      await expect(page).toHaveURL(finishUrl);
+      await expect(page).toHaveTitle("Workout done · RvFit");
+      const main = page.locator("main");
+      await expect(main.getByRole("heading", { level: 1, name: "Workout done." })).toBeVisible();
+      await expect(main).toContainText("3 sets");
+      await expect(main).toContainText("2 exercises · 45 min");
+      await expect(main).toContainText("of 3 workouts this week");
+      await expect(main.locator(".set-mark")).toHaveCount(3);
+      const gains = main.locator("section", { has: page.getByRole("heading", { name: "Up since last time" }) });
+      await expect(gains.getByRole("listitem")).toHaveText(["Leg press +10 kgNow 8 × 110 kg, last time 8 × 100 kg"]);
+      // What went down is not mentioned.
+      await expect(main).not.toContainText("Dumbbell bench press");
+      await expect(main.locator(".btn-primary")).toHaveCount(1);
+      await expectNoAxeViolations(page);
+
+      // Still with reduced motion, and no sideways scroll on a small phone.
+      const moves = () => main.locator(".set-mark").first().evaluate((mark) => getComputedStyle(mark).animationName);
+      expect(await moves()).toBe("set-done");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      expect(await moves()).toBe("none");
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: 360, height: 780 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+      await page.setViewportSize(size);
+
+      await main.getByRole("link", { name: "Back to Today" }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+      await expect(strip.locator('[aria-current="date"]')).toContainText(`${weekday}, today: food logged, workout done`);
+      await expect(weekLink).toContainText("1 of 3 workouts");
+
+      // A workout that is not there, or belongs to someone else, shows nothing.
+      await open(page, `/workouts/log/${randomUUID()}/done`);
+      await expect(page.getByText("This workout could not be loaded.")).toBeVisible();
     } finally {
       await admin.auth.admin.deleteUser(user_id);
     }

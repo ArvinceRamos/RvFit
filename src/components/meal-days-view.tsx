@@ -11,7 +11,7 @@ import { formatShortDay } from "@/lib/calendar-date";
 import { dayPrepList, describeMealDay, mealDaysWindow, type MealDay, type MealDayMeal, type MealDayView } from "@/lib/meal-days";
 import type { DayTotalsResult, MealDaysResult } from "@/lib/meal-days-data";
 import { mealName } from "@/lib/meal-name";
-import { formatGrams, formatKcal } from "@/lib/remaining-format";
+import { formatGrams, formatKcal, tickText } from "@/lib/remaining-format";
 import type { DailyTargets } from "@/lib/suggestions";
 
 const tabs: { view: MealDayView; label: string }[] = [
@@ -28,17 +28,20 @@ const emptyText: Record<MealDayView, string> = {
 
 
 
-function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today: string }) {
+function MealRow({ meal, date, today, dayProtein, proteinGoal }: { meal: MealDayMeal; date: string; today: string; dayProtein: number; proteinGoal: number | null }) {
   const status = meal.eaten ? null : date < today ? "Not eaten" : "Planned";
   return (
     <li className="border-t border-line pt-2 sm:flex sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <MealEatenToggle eaten={meal.eaten} future={date > today} label={meal.label} mealId={meal.id}>
-          <span className="block font-semibold">{mealName(meal.items) || meal.label}</span>
-          <span className="block side-note">
-            <span>{meal.label}</span> · {formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein
-            {status && <> <span className="badge badge-quiet">{status}</span></>}
-          </span>
+        <MealEatenToggle
+          answer={tickText(meal.totals, dayProtein, date === today ? proteinGoal : null)}
+          detail={<>{formatKcal(meal.totals.kcal)} · {formatGrams(meal.totals.protein_g)} protein{status && <> <span className="badge badge-quiet">{status}</span></>}</>}
+          eaten={meal.eaten}
+          future={date > today}
+          label={meal.label}
+          mealId={meal.id}
+        >
+          {mealName(meal.items) || meal.label}
         </MealEatenToggle>
         {/* Lined up with the name: the 22 px tick and its 12 px gap. */}
         <div className="grid gap-1 pl-[2.125rem] side-note">
@@ -56,7 +59,7 @@ function MealRow({ meal, date, today }: { meal: MealDayMeal; date: string; today
   );
 }
 
-function DayCard({ day, today }: { day: MealDay; today: string }) {
+function DayCard({ day, today, proteinGoal }: { day: MealDay; today: string; proteinGoal: number | null }) {
   const isToday = day.date === today;
   return (
     <li>
@@ -73,7 +76,7 @@ function DayCard({ day, today }: { day: MealDay; today: string }) {
           </span>
         </summary>
         <ul className="mt-3 grid gap-3 pb-2">
-          {day.meals.map((meal) => <MealRow date={day.date} key={meal.id} meal={meal} today={today} />)}
+          {day.meals.map((meal) => <MealRow date={day.date} dayProtein={day.eaten.protein_g} key={meal.id} meal={meal} proteinGoal={proteinGoal} today={today} />)}
         </ul>
         {day.meals.length > 1 && (
           <details className="group/prep border-t border-line pt-1">
@@ -136,7 +139,7 @@ export function MealDaysView({ target, view, today, result, todayTotals }: {
         <p className="mt-6 text-muted">{emptyText[view]}</p>
       ) : (
         <ul className="card-grid mt-6">
-          {result.days.map((day) => <DayCard day={day} key={day.date} today={today} />)}
+          {result.days.map((day) => <DayCard day={day} key={day.date} proteinGoal={target?.protein_g ?? null} today={today} />)}
         </ul>
       )}
 

@@ -1,4 +1,3 @@
-import { Instrument_Serif } from "next/font/google";
 import { Suspense } from "react";
 import { AccountDeletedNotice } from "@/components/account-deleted-notice";
 import { AppFooter } from "@/components/app-footer";
@@ -8,9 +7,7 @@ import { LandingClosing } from "@/components/landing-closing";
 import { LandingNav } from "@/components/landing-nav";
 import { RoadmapTimeline } from "@/components/roadmap-timeline";
 import { HERO_HEADLINE, HERO_ITALIC_WORD, HERO_SUPPORT } from "@/lib/landing-content";
-
-// Loaded only for this page. Next hosts the file with the app, so there is no third-party request at runtime.
-const serif = Instrument_Serif({ weight: "400", style: "italic", subsets: ["latin"] });
+import { serif } from "./serif";
 
 // Static: no request data is read here, so the page is prerendered and served from the CDN.
 export default function Home() {

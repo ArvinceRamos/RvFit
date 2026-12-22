@@ -102,6 +102,7 @@ function Navigation() {
           <Stack.Screen name="own-food" options={{ title: "Add your own food" }} />
           <Stack.Screen name="workout/new" options={{ title: "Log workout" }} />
           <Stack.Screen name="workout/[id]" options={{ title: "Edit workout" }} />
+          <Stack.Screen name="workout/done" options={{ headerShown: false }} />
           <Stack.Screen name="target" options={{ title: "Change target" }} />
           <Stack.Screen name="training-plan" options={{ title: "Training plan" }} />
           <Stack.Screen name="food-settings" options={{ title: "Food settings" }} />

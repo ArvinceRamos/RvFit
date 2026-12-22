@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeFiber, describeMacroLeft, describeRemaining, formatGrams, formatKcal, formatWeeklyRate, progressPercent } from "./remaining-format";
+import { describeFiber, describeMacroLeft, describeRemaining, formatGrams, formatKcal, formatWeeklyRate, progressPercent, tickText } from "./remaining-format";
 
 describe("formatKcal", () => {
   it("rounds to a whole number with a thousands comma", () => {
@@ -84,5 +84,25 @@ describe("formatWeeklyRate", () => {
   it("shows no sign when the rate rounds to zero", () => {
     expect(formatWeeklyRate(0, "metric")).toBe("0.0 kg a week");
     expect(formatWeeklyRate(-0.04, "metric")).toBe("0.0 kg a week");
+  });
+});
+
+describe("tickText", () => {
+  it("says the protein a meal added and what is left today", () => {
+    expect(tickText({ kcal: 550, protein_g: 32.4 }, 99, 109)).toBe("+32 g protein, 10 g to go");
+    expect(tickText({ kcal: 550, protein_g: 32 }, 108.7, 109)).toBe("+32 g protein, target reached");
+  });
+
+  it("past the target it says the day's amount, with no praise and no warning", () => {
+    expect(tickText({ kcal: 550, protein_g: 32 }, 141.6, 109)).toBe("+32 g protein, 142 g today");
+  });
+
+  it("says only what was added without a target or on a day that is over", () => {
+    expect(tickText({ kcal: 550, protein_g: 32 }, 99, null)).toBe("+32 g protein");
+    expect(tickText({ kcal: 550, protein_g: 32 }, 99, 0)).toBe("+32 g protein");
+  });
+
+  it("says the calories of a meal with no protein", () => {
+    expect(tickText({ kcal: 1250, protein_g: 0.4 }, 40, 109)).toBe("+1,250 kcal");
   });
 });

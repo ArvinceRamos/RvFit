@@ -1,6 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
   Pressable,
   Text,
   TextInput,
@@ -189,13 +191,31 @@ export function IconButton({ icon, label, onPress, disabled, style }: { icon: Ic
   );
 }
 
-/** The 22 px box of a tick (web .tick). Put it inside a pressable with the checkbox role. */
-export function TickBox({ checked, dimmed }: { checked: boolean; dimmed?: boolean }) {
+/**
+ * The 22 px box of a tick (web .tick). Put it inside a pressable with the checkbox role. pop: a short pop each time it
+ * becomes true, for a tick made just now (web .tick-pop). It stays still with reduced motion.
+ */
+export function TickBox({ checked, dimmed, pop = false }: { checked: boolean; dimmed?: boolean; pop?: boolean }) {
   const { colors } = useTheme();
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (!pop) return;
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().catch(() => true).then((reduced) => {
+      if (reduced || !active) return;
+      Animated.sequence([
+        Animated.timing(scale, { toValue: 1.25, duration: 100, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1, duration: 150, useNativeDriver: true }),
+      ]).start();
+    });
+    return () => {
+      active = false;
+    };
+  }, [pop, scale]);
   return (
-    <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: checked ? colors.selectedEdge : colors.edge, backgroundColor: checked ? colors.accent : "transparent", alignItems: "center", justifyContent: "center", opacity: dimmed ? 0.5 : 1 }}>
+    <Animated.View style={{ transform: [{ scale }], width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: checked ? colors.selectedEdge : colors.edge, backgroundColor: checked ? colors.accent : "transparent", alignItems: "center", justifyContent: "center", opacity: dimmed ? 0.5 : 1 }}>
       {checked ? <Icon color={colors.onAccent} name="check" size={14} strokeWidth={3} /> : null}
-    </View>
+    </Animated.View>
   );
 }
 

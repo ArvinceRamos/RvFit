@@ -10,7 +10,7 @@ import type { DashboardResult, WorkoutPreview } from "@/lib/dashboard-data";
 import type { DailyTargets } from "@/lib/suggestions";
 import type { NextUp } from "@/lib/workouts/next-up";
 import { mealName } from "@/lib/meal-name";
-import { formatGrams, formatKcal } from "@/lib/remaining-format";
+import { formatGrams, formatKcal, tickText } from "@/lib/remaining-format";
 import { isFirstVisit } from "@/lib/setup-steps";
 
 // The first exercises of the next workout. When they could not be read there is only the button.
@@ -92,7 +92,7 @@ export function DashboardView({ result }: { result: DashboardResult }) {
   const workoutTitle = logged.length > 0 || nextUp?.status !== "next" ? "Workout" : restUntil ? "Rest day" : nextUp.dayName;
 
   return (
-    <div className="mt-6 card-grid md:grid-cols-2">
+    <div className="mt-4 card-grid md:mt-6 md:grid-cols-2">
       <section aria-label="Calories left" className="card md:col-span-2">
         <CaloriesLeft plannedKcal={planned_kcal} target={target} totals={totals} />
       </section>
@@ -109,9 +109,15 @@ export function DashboardView({ result }: { result: DashboardResult }) {
           <ul className="mt-2 grid">
             {meals.map((meal) => (
               <li className="flex min-h-13 items-center justify-between gap-2" key={meal.id}>
-                <MealEatenToggle eaten={meal.eaten} future={false} label={meal.label} mealId={meal.id}>
-                  <span className="block font-semibold">{mealName(meal.items) || meal.label}</span>
-                  <span className="block side-note"><span>{meal.label}</span> · {formatKcal(meal.totals.kcal)}{meal.eaten ? "" : " · planned"}</span>
+                <MealEatenToggle
+                  answer={tickText(meal.totals, totals.protein_g, target?.protein_g ?? null)}
+                  detail={`${formatKcal(meal.totals.kcal)}${meal.eaten ? "" : " · planned"}`}
+                  eaten={meal.eaten}
+                  future={false}
+                  label={meal.label}
+                  mealId={meal.id}
+                >
+                  {mealName(meal.items) || meal.label}
                 </MealEatenToggle>
                 <Link aria-label={`Edit ${meal.label}`} className="btn-icon -mr-3" href={`/meals/${meal.id}`} title="Edit"><Icon className="size-5" name="chevron-right" /></Link>
               </li>

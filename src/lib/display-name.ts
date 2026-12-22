@@ -18,10 +18,16 @@ export function savedDisplayName(metadata: Record<string, unknown> | undefined):
   return "";
 }
 
+// "Hi Sam", or nothing without a name. On a phone it has its own line, because the week strip is beside it.
+export function greeting(metadata: Record<string, unknown> | undefined): string {
+  const first = savedDisplayName(metadata).split(" ")[0];
+  return first ? `Hi ${first}` : "";
+}
+
 // The line under the title on Today: the date, with the first name when there is one. today is a calendar date.
 export function todayLine(metadata: Record<string, unknown> | undefined, today: string): string {
-  const first = savedDisplayName(metadata).split(" ")[0];
-  return first ? `Hi ${first} · ${formatLongDay(today)}` : formatLongDay(today);
+  const hello = greeting(metadata);
+  return hello ? `${hello} · ${formatLongDay(today)}` : formatLongDay(today);
 }
 
 // Checks a typed name. Empty is allowed and clears it.

@@ -4,6 +4,8 @@ import {
   eatenAndPlanned,
   loadMeals,
   loadSavedTarget,
+  loadStrengthLogs,
+  loadUnits,
   loadWorkouts,
   type DayMeal,
   type LoggedWorkout,
@@ -11,6 +13,7 @@ import {
 } from "@/lib/overview-data";
 import { hasTrainingPlan } from "@/lib/preferences";
 import { calculationConfig } from "@/lib/calc/config";
+import { isRecapTime, recapText, weekStrip, type WeekStrip } from "@/lib/rewards";
 import { isPlanReady, type SetupFlags } from "@/lib/setup-steps";
 import { usualMeals, type UsualMeal } from "@/lib/usual-meals";
 import { addDays, weekStart } from "@/lib/week";
@@ -25,6 +28,8 @@ import { failedReads, logError } from "@/lib/log";
 
 export type WorkoutPreview = { exercises: { name: string; sets: string }[]; more: number };
 const previewExercises = 2;
+// The Monday recap reads last week and the sessions before it. Placeholder bound, the same as "Last time" in the workout log.
+const recapWorkoutLimit = 100;
 
 export type DashboardResult =
   | {
@@ -52,13 +57,18 @@ export type DashboardResult =
       planReady: boolean;
       // The target check-in; null without a saved target.
       checkIn: CheckIn | null | "error";
+      // Monday to Sunday, for the title row.
+      week: WeekStrip;
+      // Last week in one line, on Monday until something is logged (see isRecapTime). Null at any other time.
+      recap: string | null;
     }
   | { ok: false; error: string };
 
 // Only the target and today's meals can fail the page: without them there is no "calories left".
 // today is the user's calendar date and now the render's moment (see requestClock).
 export async function loadDashboard(supabase: Awaited<ReturnType<typeof createClient>>, today: string, nowMs: number): Promise<DashboardResult> {
-  const [target, recentMeals, anyPreferences, anyMeal, anyWeighIn, weekWorkouts, checkInData, avoided, swaps, anyWorkout] = await Promise.all([
+  const mayRecap = isRecapTime(today, false);
+  const [target, recentMeals, anyPreferences, anyMeal, anyWeighIn, weekWorkouts, checkInData, avoided, swaps, anyWorkout, recapLogs, units] = await Promise.all([
     loadSavedTarget(supabase),
     // Today's meals, and the days before them for "Log again".
     loadMeals(supabase, addDays(today, -calculationConfig.usual_meals.window_days), today),
@@ -71,6 +81,8 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     supabase.from("user_avoided_foods").select("food_id"),
     supabase.from("user_exercise_swaps").select("template_key, slot_key, exercise_key, updated_at"),
     supabase.from("workout_logs").select("id").limit(1),
+    mayRecap ? loadStrengthLogs(supabase, recapWorkoutLimit) : [],
+    mayRecap ? loadUnits(supabase) : ("metric" as const),
   ]);
   const failed = failedReads({
     target: target === "error",
@@ -83,6 +95,7 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     avoidedFoods: avoided.error,
     swaps: swaps.error,
     anyWorkout: anyWorkout.error,
+    recap: !recapLogs || !units,
   });
   if (failed.length > 0) logError(`dashboard.load:${failed.join(",")}`, anyPreferences.error, anyMeal.error, anyWeighIn.error, avoided.error, swaps.error, anyWorkout.error);
   if (target === "error" || !recentMeals) return { ok: false, error: "Today could not be loaded. Please try again." };
@@ -108,6 +121,12 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     hasMeal: meals.length > 0 || (anyMeal.error ? null : (anyMeal.data ?? []).length > 0),
     hasWeighIn: anyWeighIn.error ? null : (anyWeighIn.data ?? []).length > 0,
   };
+
+  // If any part of last week could not be read there is no recap, so it never says less than what was done.
+  const loggedThisWeek = !weekWorkouts || weekWorkouts.length > 0 || meals.some((meal) => meal.eaten);
+  const recap = recapLogs && units && isRecapTime(today, loggedThisWeek)
+    ? recapText({ from: addDays(today, -7), to: addDays(today, -1), meals: recentMeals, logs: recapLogs, units })
+    : null;
 
   return {
     ok: true,
@@ -135,5 +154,7 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     setup,
     planReady: isPlanReady(setup, anyWorkout.error ? null : (anyWorkout.data ?? []).length > 0),
     checkIn: checkInData === "error" ? "error" : checkInData?.checkIn ?? null,
+    week: weekStrip({ today, meals: recentMeals, workouts: weekWorkouts, nextUp }),
+    recap,
   };
 }

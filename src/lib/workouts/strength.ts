@@ -19,7 +19,7 @@ export type StrengthSession = { performedOn: string; sets: StrengthSet[] };
  * Which set is better: the heavier one, and at the same weight the one with more reps (or seconds). Positive when a is.
  * A tiny difference, as left by changing kg to lb, is the same weight.
  */
-function compareSets(a: StrengthSet, b: StrengthSet): number {
+export function compareSets(a: StrengthSet, b: StrengthSet): number {
   const weight = (a.weightKg ?? 0) - (b.weightKg ?? 0);
   return Math.abs(weight) < limits.same_weight_kg ? a.amount - b.amount : weight;
 }
