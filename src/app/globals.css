@@ -541,6 +541,27 @@ body:has(.landing) {
     backdrop-filter: blur(16px) saturate(140%);
   }
 
+  /* A list that opens over the page. Solid, not glass, so what is under it never shows through the words.
+     Above the page's sticky Save bars (10), under the header (20). */
+  .dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 15;
+    margin-top: 0.25rem;
+    border-radius: 12px;
+    border: 1px solid var(--edge);
+    background: var(--card);
+    box-shadow: var(--shadow-float);
+  }
+
+  /* A card is its own layer (its glass makes it one), so the whole card comes forward while its list is open. */
+  .card:has(.dropdown) {
+    position: relative;
+    z-index: 15;
+  }
+
   /* Inputs */
   .field {
     border-radius: 12px;

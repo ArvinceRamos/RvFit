@@ -105,7 +105,7 @@ export function FoodAutocomplete({ foods, value, onValueChange, onSelect, onAddO
         value={value}
       />
       {showList && (
-        <ul className="surface-float absolute left-0 right-0 top-full z-10 mt-1 max-h-72 overflow-auto rounded-xl" id={listId} role="listbox">
+        <ul className="dropdown max-h-72 overflow-auto" id={listId} role="listbox">
           {nearest.length > 0 && <li className="px-3 py-2 side-note" role="presentation">Closest foods</li>}
           {noMatch && <li className="px-3 py-2 text-muted" role="presentation">No foods match &ldquo;{typed}&rdquo;.</li>}
           {suggestions.map((food, index) => (
@@ -122,7 +122,7 @@ export function FoodAutocomplete({ foods, value, onValueChange, onSelect, onAddO
         </ul>
       )}
       {showEmpty && (
-        <p className="surface-float absolute left-0 right-0 top-full z-10 mt-1 rounded-xl px-3 py-2 text-muted" role="status">
+        <p className="dropdown px-3 py-2 text-muted" role="status">
           No foods match &ldquo;{typed}&rdquo;. Try a shorter word.
         </p>
       )}

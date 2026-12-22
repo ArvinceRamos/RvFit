@@ -6,10 +6,12 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Only the pages that read the session on the server, plus log in and sign up (signed-in users are sent
-  // on to the Dashboard). Other public pages, /api/health and static files never wait on Supabase.
+  // Only the pages that read the session on the server, plus the landing page, log in and sign up (signed-in
+  // users are sent on to Today). Without a session those never wait on Supabase, and other public pages,
+  // /api/health and static files never do.
   // Keep this list in step with the pages that call requireUser or use SetupFrame (checked in src/proxy.test.ts).
   matcher: [
+    "/",
     "/dashboard",
     "/foods/:path*",
     "/meals/:path*",

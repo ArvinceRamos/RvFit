@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // response. Server Components cannot write cookies, so without this a refreshed
 // token is lost and the user is signed out once the old token expires.
 // It does not decide who may see a page: each page and action still checks the user.
-const signedOutOnly = ["/login", "/signup"];
+const signedOutOnly = ["/", "/login", "/signup"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -32,8 +32,10 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
 
-  // A signed-in user has no reason to see the log-in or sign-up forms.
-  if (signedIn && signedOutOnly.includes(request.nextUrl.pathname)) {
+  // A signed-in user has no reason to see the landing page or the log-in and sign-up forms. The landing page
+  // still opens right after an account is deleted, because it shows the confirmation.
+  const accountDeleted = request.nextUrl.searchParams.get("account") === "deleted";
+  if (signedIn && !accountDeleted && signedOutOnly.includes(request.nextUrl.pathname)) {
     const redirect = NextResponse.redirect(new URL("/dashboard", request.url));
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     return redirect;

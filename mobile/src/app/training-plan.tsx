@@ -54,6 +54,8 @@ function TrainingPlanForm({ initial, isSaved }: { initial: TrainingPlanValues; i
   async function submit() {
     setMessage(undefined);
     const result = await save.run(values);
+    // The first plan is a setup step, and Today shows the next one.
+    if (result.ok && !isSaved) return router.navigate("/today");
     setMessage(result.ok ? savedMessage : result.error);
   }
 

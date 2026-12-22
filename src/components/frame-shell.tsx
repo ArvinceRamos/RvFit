@@ -16,7 +16,7 @@ export function FrameShell({ children, nav, tabBar }: { children: React.ReactNod
       <header className="surface-float sticky top-0 z-20 !rounded-none !border-x-0 !border-t-0 py-1.5 !shadow-none">
         {/* The side padding is inside the width, as in main, so the header lines up with the page. */}
         <div className={`mx-auto flex w-full items-center gap-3 px-4 sm:gap-6 sm:px-5 ${width}`}>
-          <Link className="flex min-h-11 items-center text-lg font-bold tracking-tight shrink-0" href="/"><Logo /></Link>
+          <Link className="flex min-h-11 items-center text-lg font-bold tracking-tight shrink-0" href={nav ? "/dashboard" : "/"}><Logo /></Link>
           {/* Signed in, the day/night switch and Log out are on Me. */}
           {nav ?? <div className="ml-auto flex"><ThemeToggle /></div>}
         </div>

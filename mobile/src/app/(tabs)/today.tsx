@@ -76,7 +76,10 @@ function PlanReadyCard({ target, nextUp, restUntil, preview }: { target: DailyTa
               </Stack>
             ))}
           </Row>
-          <Button full onPress={() => router.push("/meal/new")}>Add your first meal</Button>
+          <Stack gap={8}>
+            <Button full onPress={() => router.push("/meal/new")}>Add your first meal</Button>
+            <Button full onPress={() => router.push("/meal/plan")} variant="ghost">Or plan a full day of meals</Button>
+          </Stack>
         </Stack>
         <Divider />
         <Stack gap={12}>

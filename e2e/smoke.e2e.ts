@@ -375,9 +375,17 @@ test.describe("settings", () => {
         await page.getByLabel("Equipment").selectOption("gym", { timeout: 1000 });
         await expect(page.getByText("Needs a pull-up bar", { exact: false })).toHaveCount(0, { timeout: 1000 });
       }).toPass();
+      // The first save goes on to Today, which shows the next setup step. A later change stays on the page.
       await page.getByRole("button", { name: "Save training plan" }).click();
-      await expect(page.getByText("Training plan saved.")).toBeVisible();
+      await expect(page).toHaveURL(/\/dashboard$/);
+      await expect(page.getByText("1 of 4 done")).toBeVisible();
       expect(await saved()).toEqual({ allergy_tags: ["peanuts"], experience: "beginner", equipment: "gym", training_days: 3 });
+      await open(page, "/workouts/plan");
+      await expect(async () => {
+        await page.getByRole("button", { name: "Save training plan" }).click({ timeout: 1000 });
+        await expect(page.getByText("Training plan saved.")).toBeVisible({ timeout: 3000 });
+      }).toPass();
+      await expect(page).toHaveURL(/\/workouts\/plan$/);
       expect(await avoided()).toHaveLength(1);
 
       // Then the reverse: changing the allergies keeps the plan.
@@ -487,6 +495,56 @@ test.describe("signed in", () => {
       }
       const me = await box(links.last());
       expect(Math.abs(me.x + me.width - (card.x + card.width)), `right edge at ${width}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("signed in, the logo and the site's address open Today, not the landing page", async ({ page }) => {
+    await open(page, "/progress");
+    await expect(page.locator("header")).toHaveCount(1);
+    await page.locator("header").getByRole("link", { name: "RvFit" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    // The glossary has no menu and does not know who is signed in, so its logo goes through the site's address.
+    await open(page, "/glossary");
+    await page.locator("header").getByRole("link", { name: "RvFit" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    // The confirmation after deleting an account is on the landing page, so that address still opens.
+    await page.goto("/?account=deleted");
+    await expect(page).toHaveURL(/\?account=deleted$/);
+    await page.context().clearCookies();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/");
+  });
+
+  test("the food search list is solid and nothing lies over it", async ({ page }) => {
+    for (const [path, text] of [["/meals/new", "chicke"], ["/meals/plan", "o"], ["/foods", "chicke"]]) {
+      await open(page, path);
+      await expect(page.locator("header")).toHaveCount(1);
+      // The last one: on Plan meals its list reaches the Preview plan button.
+      const search = page.locator("input[role=combobox]").last();
+      const list = page.locator("ul[role=listbox]");
+      await expect(async () => {
+        await search.fill("");
+        await search.fill(text);
+        await expect(list).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      const seen = await list.evaluate((element) => {
+        element.scrollIntoView({ block: "center" });
+        const box = element.getBoundingClientRect();
+        const over = new Set<string>();
+        for (let y = box.top + 6; y < box.bottom - 6; y += 12) {
+          for (let x = box.left + 6; x < box.right - 6; x += 12) {
+            const top = document.elementFromPoint(x, y);
+            if (top && !element.contains(top)) over.add(`${top.tagName} ${top.textContent?.slice(0, 30)}`);
+          }
+        }
+        return { over: [...over], background: getComputedStyle(element).backgroundColor };
+      });
+      expect(seen.over, path).toEqual([]);
+      // A color with an alpha part is written rgba(…) or with a slash.
+      expect(seen.background, path).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
     }
   });
 
@@ -1723,6 +1781,7 @@ test.describe("signed in", () => {
       await expect(ready.getByText("Full body A", { exact: true })).toBeVisible();
       await expect(ready.getByRole("link", { name: "Start workout" })).toHaveAttribute("href", "/workouts/log/new?day=a");
       await expect(ready.getByRole("link", { name: "Add your first meal" })).toHaveAttribute("href", "/meals/new");
+      await expect(ready.getByRole("link", { name: "Or plan a full day of meals" })).toHaveAttribute("href", "/meals/plan");
       await expect(page.locator("main .btn-primary")).toHaveCount(1);
       await expectNoAxeViolations(page);
 

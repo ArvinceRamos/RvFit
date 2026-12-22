@@ -33,10 +33,11 @@ describe("proxy matcher", () => {
     for (const file of signedIn) expect(matches(routeOf(file)), routeOf(file)).toBe(true);
   });
 
-  it("covers log in and sign up, and leaves public pages and the health check alone", () => {
+  it("covers the landing page, log in and sign up, and leaves other public pages and the health check alone", () => {
+    expect(matches("/")).toBe(true);
     expect(matches("/login")).toBe(true);
     expect(matches("/signup")).toBe(true);
-    for (const path of ["/", "/glossary", "/privacy", "/terms", "/api/health", "/auth/callback", "/favicon.ico"]) {
+    for (const path of ["/glossary", "/privacy", "/terms", "/api/health", "/auth/callback", "/favicon.ico"]) {
       expect(matches(path), path).toBe(false);
     }
   });

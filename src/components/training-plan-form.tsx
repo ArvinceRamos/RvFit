@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { saveTrainingPlanAction } from "@/app/workouts/plan/actions";
 import { notSent } from "@/lib/not-sent";
 import {
@@ -18,6 +19,7 @@ import {
 const savedMessage = "Training plan saved.";
 
 export function TrainingPlanForm({ initial, isSaved }: { initial: TrainingPlanValues; isSaved: boolean }) {
+  const router = useRouter();
   const [values, setValues] = useState<TrainingPlanValues>(initial);
   const [message, setMessage] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -37,6 +39,8 @@ export function TrainingPlanForm({ initial, isSaved }: { initial: TrainingPlanVa
     setSaving(true);
     setMessage(undefined);
     const result = await saveTrainingPlanAction(values).catch(notSent);
+    // The first plan is a setup step, and Today shows the next one. The button stays off while Today loads.
+    if (result.ok && !isSaved) return router.push("/dashboard");
     setSaving(false);
     setMessage(result.ok ? savedMessage : result.error);
   }

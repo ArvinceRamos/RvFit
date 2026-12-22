@@ -47,13 +47,15 @@ function PlanReadyCard({ target, nextUp, restUntil, preview }: { target: DailyTa
             {macros.map(([name, grams]) => <div key={name}><dt className="side-note">{name}</dt><dd className="font-semibold tabular-nums">{formatGrams(grams)}</dd></div>)}
           </dl>
           <Link className="btn-primary mt-auto" href="/meals/new">Add your first meal</Link>
+          <Link className="btn-ghost mt-2" href="/meals/plan">Or plan a full day of meals</Link>
         </div>
         <div className="flex flex-col border-t border-line pt-6 md:border-l md:border-t-0 md:pl-8 md:pt-0">
           <h3 className="side-note">Your first workout</h3>
           <p className="mt-1 section-title">{nextUp.dayName}</p>
           {restUntil && <p className="side-note">Suggested for {restUntil}. Any day is fine.</p>}
           <Exercises preview={preview} />
-          <Link className="btn-secondary mt-auto" href={`/workouts/log/new?day=${nextUp.dayKey}`}>Start workout</Link>
+          {/* The space under it is as tall as the link beside it, so the two buttons line up. */}
+          <Link className="btn-secondary mt-auto md:mb-13" href={`/workouts/log/new?day=${nextUp.dayKey}`}>Start workout</Link>
         </div>
       </div>
     </section>
