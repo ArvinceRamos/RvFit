@@ -107,7 +107,7 @@ export function StepsSleepCard({ steps, sleepMinutes }: { steps: number | null; 
         <Stack gap={12}>
           <NumberField decimal={false} label="Steps today" onChangeText={setSteps} onSubmitEditing={submitSteps} returnKeyType="done" value={stepsValue} />
           <Message message={stepsMessage} />
-          <Button loading={stepsAction.pending} loadingText="Saving…" onPress={submitSteps} size="sm">Save</Button>
+          <Button loading={stepsAction.pending} loadingText="Saving…" onPress={submitSteps} size="sm" variant="secondary">Save</Button>
         </Stack>
         <Stack gap={12}>
           <Txt variant="label">Sleep last night</Txt>
@@ -116,7 +116,7 @@ export function StepsSleepCard({ steps, sleepMinutes }: { steps: number | null; 
             <NumberField decimal={false} label="Minutes" onChangeText={(minutes) => setSleep((current) => ({ ...current, minutes }))} style={{ flex: 1 }} value={sleep.minutes} />
           </Row>
           <Message message={sleepMessage} />
-          <Button loading={sleepAction.pending} loadingText="Saving…" onPress={submitSleep} size="sm">Save</Button>
+          <Button loading={sleepAction.pending} loadingText="Saving…" onPress={submitSleep} size="sm" variant="secondary">Save</Button>
         </Stack>
       </Stack>
     </Card>
@@ -164,7 +164,7 @@ export function OtherActivityCard({ entries }: { entries: ActivityEntry[] | "err
         </Stack>
         <NumberField decimal={false} label="Minutes" onChangeText={setMinutes} onSubmitEditing={submit} returnKeyType="done" value={minutes} />
         <Message message={message} />
-        <Button loading={add.pending} loadingText="Saving…" onPress={submit} size="sm">Add activity</Button>
+        <Button loading={add.pending} loadingText="Saving…" onPress={submit} size="sm" variant="secondary">Add activity</Button>
         <Stack gap={8}>
           <Txt variant="label">Today</Txt>
           {entries === "error" ? (

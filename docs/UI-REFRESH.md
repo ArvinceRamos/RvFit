@@ -76,6 +76,8 @@ One slim row: logo on the left, nav items, Log out on the right. Active item has
 
 **RD-4 (docs/REDESIGN.md, 2026-12-22):** Train has two columns from 1,024 px: the next workout, then the other days and one Recent workouts card with a best set per row. Swap sits beside the exercise's name and its choices open under it. In the workout log the exercise's name is a `.section-title` with Swap at the right; from 768 px the details are at the left of the card and the sets at the right. A set row is a `.tick` with its number, the boxes, and Remove at the far end, so a tick never lands on Remove. Last time's numbers are placeholders in `--muted`.
 
+**RD-5 (docs/REDESIGN.md, 2026-12-22):** Progress is the answer, the weight chart and the weigh-in form (its button is the only `.btn-primary`), then the check-in, one Your weight card with History folded in it, and the 7 days of calories. Training and Activity are closed `<details>`: the row is a `.card` and the cards sit under it, never inside it. A list with nothing in it is left out. Chart words are normal 12 px text over a plot that stretches (`vector-effect="non-scaling-stroke"`), and the latest value sits right of the last point. Bars: now is `--accent`, earlier is `--accent-text` at 60%, empty is a 2 px `--track` line, the target is a dashed `--ink` line, and numbers go under the bars. Week is one card of seven rows (`divide-y`), today with `--selected`. This replaces the UI-7 Fit Green weight tile.
+
 ## Layout per page
 
 All pages: one column on phones. Keep every existing form, field, action and safety wording. Move things, do not remove them.

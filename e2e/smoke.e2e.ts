@@ -19,6 +19,15 @@ async function open(page: Page, path: string): Promise<void> {
   await expect(page.locator("h1").first()).toBeVisible();
 }
 
+// Training and Activity on Progress are closed at first. A click before the page is live can be lost, so it is tried again.
+async function openPart(page: Page, title: "Training" | "Activity"): Promise<void> {
+  const part = page.locator("main details", { has: page.getByRole("heading", { level: 2, name: title, exact: true }) });
+  await expect(async () => {
+    if ((await part.getAttribute("open")) === null) await part.locator("summary").first().click({ timeout: 1000 });
+    await expect(part).toHaveAttribute("open", "", { timeout: 1000 });
+  }).toPass();
+}
+
 // The workout form starts again from the browser's draft once it hydrates, which drops text typed before
 // that. Filling until the form's own draft holds the value proves the field is live.
 async function fillDuration(page: Page, value: string): Promise<void> {
@@ -424,6 +433,7 @@ test.describe("signed in", () => {
   for (const path of signedInPages) {
     test(`${path} loads with no accessibility violations`, async ({ page }) => {
       await open(page, path);
+      if (path === "/progress") for (const part of ["Training", "Activity"] as const) await openPart(page, part);
       await expectNoAxeViolations(page);
     });
   }
@@ -435,6 +445,7 @@ test.describe("signed in", () => {
     for (const path of signedInPages) {
       await open(page, path);
       await expect(page.locator("header")).toHaveCount(1);
+      if (path === "/progress") for (const part of ["Training", "Activity"] as const) await openPart(page, part);
       // Compared with 360, not innerWidth: phone Chrome widens its own viewport to fit content that is too wide.
       const found = await page.evaluate(() => ({
         width: document.documentElement.scrollWidth,
@@ -548,6 +559,7 @@ test.describe("signed in", () => {
       (await admin.from("daily_activity").select("steps, sleep_minutes").eq("user_id", user.id).eq("on_date", today)).data;
 
     await open(page, "/progress");
+    await openPart(page, "Activity");
     const stepsForm = page.getByRole("form", { name: "Steps today" });
     const sleepForm = page.getByRole("form", { name: "Sleep last night" });
     await stepsForm.getByLabel("Steps today").fill("8500");
@@ -569,6 +581,7 @@ test.describe("signed in", () => {
 
     await page.reload();
     await expect(page.locator("h1").first()).toBeVisible();
+    await openPart(page, "Activity");
     await expect(stepsForm.getByLabel("Steps today")).toHaveValue("9000");
     await expect(sleepForm.getByLabel("Hours")).toHaveValue("7");
     await expect(sleepForm.getByLabel("Minutes")).toHaveValue("30");
@@ -592,6 +605,7 @@ test.describe("signed in", () => {
 
     // The e2e user has a manual target and no height, age or sex.
     await open(page, "/progress");
+    await openPart(page, "Activity");
     await expect(part("Resting").getByRole("link", { name: "Add your details in Me" })).toHaveAttribute("href", "/profile/target");
     await expect(part("Steps")).toHaveText(`${stepsKcal} kcal`);
     await expect(card.getByText(/by end of day/)).toHaveCount(0);
@@ -600,6 +614,7 @@ test.describe("signed in", () => {
     try {
       await admin.from("profiles").update({ age_years: 30, height_cm: 180, sex_formula_branch: "male" }).eq("user_id", user.id);
       await page.reload();
+      await openPart(page, "Activity");
       await expect(part("Resting")).toHaveText(/^[\d,]+ kcal$/);
       await expect(part("Steps")).toHaveText(`${stepsKcal} kcal`);
       await expect(card.locator(".metric")).toHaveText(/^[\d,]+$/);
@@ -684,6 +699,7 @@ test.describe("signed in", () => {
 
     try {
       await open(page, "/progress");
+      await openPart(page, "Activity");
       await expect(tile).toHaveText("0 kcal");
       await expect(card.getByText("No activity added today.")).toBeVisible();
       // Walking is not an option: steps count it.
@@ -738,13 +754,12 @@ test.describe("signed in", () => {
 
     await clean();
     try {
-      // Nothing saved: no average, and a dash on every one of the 7 days.
+      // Nothing saved: no lists of dashes, only the form.
       await open(page, "/progress");
-      await expect(stepsCard.getByText("Not enough data yet.")).toBeVisible();
-      await expect(sleepCard.getByText("Not enough data yet.")).toBeVisible();
-      await expect(stepsCard.locator("li")).toHaveCount(7);
-      await expect(dayLine(stepsCard, 0)).toContainText("—");
-      await expect(dayLine(stepsCard, 6)).toContainText("—");
+      await openPart(page, "Activity");
+      await expect(page.getByRole("form", { name: "Steps today" })).toBeVisible();
+      await expect(stepsCard).toHaveCount(0);
+      await expect(sleepCard).toHaveCount(0);
 
       // Today's numbers come from the Steps and sleep form further down.
       const stepsForm = page.getByRole("form", { name: "Steps today" });
@@ -759,8 +774,11 @@ test.describe("signed in", () => {
 
       // One day each is still not enough.
       await open(page, "/progress");
+      await openPart(page, "Activity");
       await expect(stepsCard.getByText("Not enough data yet.")).toBeVisible();
+      await expect(stepsCard.locator("li")).toHaveCount(7);
       await expect(dayLine(stepsCard, 0)).toContainText("9,000");
+      await expect(dayLine(stepsCard, 6)).toContainText("—");
       await expect(dayLine(sleepCard, 0)).toContainText("7 h 30 min");
 
       // Two earlier days: steps reach 3 days, sleep has 2. A day outside the window is ignored.
@@ -768,6 +786,7 @@ test.describe("signed in", () => {
       await put(2, 3000, null);
       await put(8, 99999, 600);
       await open(page, "/progress");
+      await openPart(page, "Activity");
       await expect(stepsCard.locator("p.metric")).toHaveText("6,000");
       await expect(dayLine(stepsCard, 1)).toContainText("6,000");
       await expect(dayLine(stepsCard, 2)).toContainText("3,000");
@@ -779,6 +798,7 @@ test.describe("signed in", () => {
       // A third sleep day gives the sleep average: (450 + 420 + 480) / 3 = 450 minutes.
       await put(3, null, 480);
       await open(page, "/progress");
+      await openPart(page, "Activity");
       await expect(sleepCard.locator("p.metric")).toHaveText("7 h 30 min");
       await expect(stepsCard.locator("p.metric")).toHaveText("6,000");
       await expectNoAxeViolations(page);
@@ -1071,9 +1091,11 @@ test.describe("signed in", () => {
     try {
       await logSquat(-12);
       await open(page, "/progress");
+      await openPart(page, "Training");
       await expect(row).toContainText("Nothing to compare yet");
       await logSquat(-9);
       await open(page, "/progress");
+      await openPart(page, "Training");
       await expect(row).toContainText("No change");
       await expect(row).toContainText("8 × 40 kg");
 
@@ -1097,6 +1119,7 @@ test.describe("signed in", () => {
       await page.getByRole("button", { name: "Save workout" }).click();
       await expect(page).toHaveURL(/\/workouts\?saved=new/);
       await open(page, "/progress");
+      await openPart(page, "Training");
       await expect(row).toContainText("+1 rep");
       await expect(row).toContainText("9 × 40 kg");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -1312,8 +1335,18 @@ test.describe("signed in", () => {
   test("the calorie target is the same on every page and every day", async ({ page }) => {
     // The test user trains 3 days a week, which used to change the target by weekday.
     const target = await savedTarget();
-    await open(page, "/dashboard");
-    await expect(page.getByText(`of ${target} eaten`, { exact: true })).toBeVisible();
+    const admin = adminClient();
+    // Before the first meal Today shows "Your plan is ready" instead of what is left, so one meal is saved for today.
+    const { data: meal, error } = await admin.from("meals").insert({
+      user_id: readTestUser().id, meal_date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()), label: "Target test", eaten: false,
+    }).select("id").single();
+    expect(error).toBeNull();
+    try {
+      await open(page, "/dashboard");
+      await expect(page.getByText(`of ${target} eaten`, { exact: true })).toBeVisible();
+    } finally {
+      await admin.from("meals").delete().eq("id", meal!.id);
+    }
     await open(page, "/meals");
     await expect(page.getByText(`of ${target} kcal`, { exact: true })).toBeVisible();
     await open(page, "/progress");
@@ -1448,6 +1481,7 @@ test.describe("signed in", () => {
 
       await open(page, "/dashboard");
       const card = page.getByRole("region", { name: "Next step" });
+      await expect(page.getByRole("heading", { name: "Your plan is ready" })).toHaveCount(0);
       await expect(card.getByText("Your weight has been steady for 3 weeks. Want to try 1,900 kcal?", { exact: true })).toBeVisible();
       await expect(page.locator("main .btn-primary")).toHaveCount(1);
       await expectNoAxeViolations(page);
@@ -1464,6 +1498,23 @@ test.describe("signed in", () => {
       const answer = page.getByRole("region", { name: "Is it working?" });
       await expect(answer.getByText("Your weight is not going down as planned.", { exact: true })).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole("img", { name: /^Weight in kg, 21 weigh-ins/ })).toBeInViewport({ ratio: 1 });
+      // Short, one main button, and chart words of at least 12 px that stay clear of the line.
+      await expect(page.locator("header")).toHaveCount(1);
+      await expect(page.locator("main .btn-primary:visible")).toHaveCount(1);
+      if ((page.viewportSize()?.width ?? 0) < 768) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(844 * 3);
+      const chart = page.getByRole("img", { name: /^Weight in kg, 21 weigh-ins/ });
+      const words = await chart.evaluate((box) => {
+        const line = box.querySelector("polyline")!.getBoundingClientRect();
+        const spans = [...box.querySelectorAll("span")].filter((span) => span.textContent);
+        return { sizes: spans.map((span) => parseFloat(getComputedStyle(span).fontSize)), gap: (() => {
+          const range = document.createRange();
+          range.selectNodeContents(spans.at(-1)!);
+          return range.getBoundingClientRect().left - line.right;
+        })(), last: spans.at(-1)!.textContent };
+      });
+      expect(words.last).toMatch(/^80\.\d kg$/);
+      expect(Math.min(...words.sizes)).toBeGreaterThanOrEqual(12);
+      expect(words.gap).toBeGreaterThan(4);
       // The check-in link stays on the page and goes to the card.
       await answer.getByRole("link", { name: "See your check-in" }).click();
       await expect(page).toHaveURL(/\/progress#check-in$/);
@@ -1492,6 +1543,58 @@ test.describe("signed in", () => {
       expect((await targets()).map((row) => Number(row.target_kcal))).toEqual([1900, 2100]);
     } finally {
       await page.context().setOffline(false);
+      await admin.auth.admin.deleteUser(user_id);
+    }
+  });
+
+  test("setup ends with the plan until the first meal, and Week is seven rows with today marked", async ({ page }) => {
+    // Its own account, because the shared one has meals and workouts from other tests.
+    const admin = adminClient();
+    const { email, password } = newTestUser();
+    const { data: created } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    const user_id = created.user!.id;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    try {
+      const saves = await Promise.all([
+        admin.from("calorie_targets").insert({
+          user_id, guest_draft_id: randomUUID(), source: "manual", target_kcal: 2150, protein_g: 120, carbs_g: 260, fat_g: 70, fiber_g: 30,
+          floor_applied: false, config_version: "e2e", calculation_inputs: { weight_kg: 75 },
+        }),
+        admin.from("user_preferences").insert({ user_id, experience: "beginner", equipment: "gym", training_days: 3 }),
+      ]);
+      expect(saves.map((save) => save.error)).toEqual([null, null]);
+      await page.context().clearCookies();
+      await open(page, "/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      const ready = page.getByRole("region", { name: "Your plan is ready" });
+      await expect(ready.getByText("2,150", { exact: true })).toBeVisible();
+      await expect(ready.getByText("Full body A", { exact: true })).toBeVisible();
+      await expect(ready.getByRole("link", { name: "Start workout" })).toHaveAttribute("href", "/workouts/log/new?day=a");
+      await expect(ready.getByRole("link", { name: "Add your first meal" })).toHaveAttribute("href", "/meals/new");
+      await expect(page.locator("main .btn-primary")).toHaveCount(1);
+      await expectNoAxeViolations(page);
+
+      const { data: food } = await admin.from("foods").select("id").limit(1).single();
+      const { data: meal } = await admin.from("meals").insert({ user_id, meal_date: today, label: "Meal 1", eaten: true }).select("id").single();
+      expect((await admin.from("meal_items").insert({ meal_id: meal!.id, food_id: food!.id, grams: 100 })).error).toBeNull();
+      await page.reload();
+      await expect(page.getByText("of 2,150 eaten", { exact: true })).toBeVisible();
+      await expect(ready).toHaveCount(0);
+
+      await open(page, "/week");
+      const rows = page.locator("main ul.card > li");
+      await expect(rows).toHaveCount(7);
+      const marked = page.locator('main li[aria-current="date"]');
+      await expect(marked).toHaveCount(1);
+      await expect(marked.getByText("Today", { exact: true })).toBeVisible();
+      await expect(marked.getByText(/ of 2,150 kcal$/)).toBeVisible();
+      for (const height of await rows.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height))) expect(height).toBeLessThanOrEqual(120);
+      await expectNoAxeViolations(page);
+    } finally {
       await admin.auth.admin.deleteUser(user_id);
     }
   });

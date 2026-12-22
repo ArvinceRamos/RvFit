@@ -101,7 +101,7 @@ export function CheckInCard({ checkIn, units, onSaved, onEditTarget }: { checkIn
             <Txt tone="muted" variant="small">
               {adjustReason(checkIn)} Daily weight swings with water and food, so give any change 2–3 weeks before judging it.
             </Txt>
-            <Button loading={accept.pending} loadingText="Saving…" onPress={() => use(suggested)} size="sm">{`Use ${formatKcal(suggested)}`}</Button>
+            <Button loading={accept.pending} loadingText="Saving…" onPress={() => use(suggested)} size="sm" variant={formBelow ? "primary" : "secondary"}>{`Use ${formatKcal(suggested)}`}</Button>
             <Txt tone="muted" variant="small">Saves a new target. Your goal, pace and macro split stay the same.</Txt>
             <FormError message={accept.error} />
             <Txt tone="muted" variant="small">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFirstVisit, setupSteps } from "./setup-steps";
+import { isFirstVisit, isPlanReady, setupSteps } from "./setup-steps";
 
 const none = { hasTarget: false, hasTrainingPlan: false, hasMeal: false, hasWeighIn: false };
 
@@ -20,5 +20,16 @@ describe("setupSteps", () => {
     expect(isFirstVisit({ ...none, hasTrainingPlan: true })).toBe(true);
     expect(isFirstVisit({ ...none, hasTarget: true, hasTrainingPlan: true })).toBe(false);
     expect(isFirstVisit({ ...none, hasMeal: true })).toBe(false);
+  });
+
+  it("ends with a ready plan until the first meal or workout, and never when a read failed", () => {
+    const ready = { ...none, hasTarget: true, hasTrainingPlan: true };
+    expect(isPlanReady(ready, false)).toBe(true);
+    expect(isPlanReady({ ...ready, hasWeighIn: true }, false)).toBe(true);
+    expect(isPlanReady(ready, true)).toBe(false);
+    expect(isPlanReady(ready, null)).toBe(false);
+    expect(isPlanReady({ ...ready, hasMeal: true }, false)).toBe(false);
+    expect(isPlanReady({ ...ready, hasMeal: null }, false)).toBe(false);
+    expect(isPlanReady({ ...ready, hasTrainingPlan: false }, false)).toBe(false);
   });
 });

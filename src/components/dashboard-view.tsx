@@ -7,8 +7,10 @@ import { NextStepCard } from "@/components/next-step-card";
 import { SetupCard } from "@/components/setup-card";
 import { CaloriesLeft } from "@/components/today-summary";
 import type { DashboardResult, WorkoutPreview } from "@/lib/dashboard-data";
+import type { DailyTargets } from "@/lib/suggestions";
+import type { NextUp } from "@/lib/workouts/next-up";
 import { mealName } from "@/lib/meal-name";
-import { formatKcal } from "@/lib/remaining-format";
+import { formatGrams, formatKcal } from "@/lib/remaining-format";
 import { isFirstVisit } from "@/lib/setup-steps";
 
 // The first exercises of the next workout. When they could not be read there is only the button.
@@ -24,6 +26,37 @@ function Exercises({ preview }: { preview: WorkoutPreview | null }) {
       ))}
       {preview.more > 0 && <li className="side-note">and {preview.more} more</li>}
     </ul>
+  );
+}
+
+// The end of setup, in place of the usual blocks until the first meal or workout is saved (isPlanReady): there is nothing
+// to count yet, so it shows what the plan is and the two ways to begin.
+function PlanReadyCard({ target, nextUp, restUntil, preview }: { target: DailyTargets; nextUp: Extract<NextUp, { status: "next" }>; restUntil: string | null; preview: WorkoutPreview | null }) {
+  const macros = [["Protein", target.protein_g], ["Carbs", target.carbs_g], ["Fat", target.fat_g]] as const;
+  return (
+    <section aria-labelledby="ready-title" className="card">
+      <h2 className="group-title flex items-center gap-3" id="ready-title">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-on-accent"><Icon className="size-5" name="check" /></span>
+        Your plan is ready
+      </h2>
+      <div className="mt-6 grid gap-6 md:grid-cols-2 md:gap-8">
+        <div className="flex flex-col">
+          <h3 className="side-note">Your target every day</h3>
+          <p className="mt-1"><span className="metric-main">{Math.round(target.kcal).toLocaleString("en-US")}</span> <span className="ml-1 text-xl font-medium">kcal</span></p>
+          <dl className="mb-4 mt-4 grid grid-cols-3 gap-4">
+            {macros.map(([name, grams]) => <div key={name}><dt className="side-note">{name}</dt><dd className="font-semibold tabular-nums">{formatGrams(grams)}</dd></div>)}
+          </dl>
+          <Link className="btn-primary mt-auto" href="/meals/new">Add your first meal</Link>
+        </div>
+        <div className="flex flex-col border-t border-line pt-6 md:border-l md:border-t-0 md:pl-8 md:pt-0">
+          <h3 className="side-note">Your first workout</h3>
+          <p className="mt-1 section-title">{nextUp.dayName}</p>
+          {restUntil && <p className="side-note">Suggested for {restUntil}. Any day is fine.</p>}
+          <Exercises preview={preview} />
+          <Link className="btn-secondary mt-auto" href={`/workouts/log/new?day=${nextUp.dayKey}`}>Start workout</Link>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -45,6 +78,15 @@ export function DashboardView({ result }: { result: DashboardResult }) {
   const { target, totals, planned_kcal, meals, usualMeals, workout, setup, checkIn } = result;
   if (isFirstVisit(setup)) return <SetupCard flags={setup} />;
   const { logged, nextUp, restUntil, preview } = workout === "error" ? { logged: [], nextUp: null, restUntil: null, preview: null } : workout;
+
+  if (result.planReady && target && nextUp?.status === "next") {
+    return (
+      <div className="mt-6 card-grid">
+        <PlanReadyCard nextUp={nextUp} preview={preview} restUntil={restUntil} target={target} />
+        <NextStepCard checkIn={checkIn} setup={setup} />
+      </div>
+    );
+  }
 
   // The card is named after the workout to do, so it says what is next at a glance.
   const workoutTitle = logged.length > 0 || nextUp?.status !== "next" ? "Workout" : restUntil ? "Rest day" : nextUp.dayName;

@@ -50,6 +50,14 @@ export function setupSteps(flags: SetupFlags): SetupStep[] {
 }
 
 /**
+ * The end of setup, "Your plan is ready": a target and a training plan exist, and no meal or workout was ever saved.
+ * The first of either ends it. Something that could not be read (null) never brings it back.
+ */
+export function isPlanReady(flags: SetupFlags, hasWorkout: boolean | null): boolean {
+  return flags.hasTarget === true && flags.hasTrainingPlan === true && flags.hasMeal === false && hasWorkout === false;
+}
+
+/**
  * Until a target and a training plan exist, Today shows only the setup steps. Someone who already
  * logs meals keeps the full page, so skipping the training plan never hides their food.
  */

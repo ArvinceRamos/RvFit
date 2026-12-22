@@ -54,7 +54,9 @@ describe("Progress", () => {
   const html = async (...failing: string[]) => renderToStaticMarkup(<ProgressView now={now} result={await load(...failing)} timeZone="UTC" />);
 
   it("shows no failure when every read works", async () => {
-    expect(await html()).not.toContain("could not be loaded");
+    const page = await html();
+    expect(page).not.toContain("could not be loaded");
+    expect(page).not.toMatch(/<details[^>]* open=""/);
     expect(log).not.toHaveBeenCalled();
   });
 
@@ -62,13 +64,35 @@ describe("Progress", () => {
     const page = await html("daily_activity");
     expect(page).toContain("74.5 kg");
     expect(page).toContain("Weight chart");
-    expect(page).toContain("Workouts per week");
+    expect(page).toContain("Workouts this week");
+    // The closed Activity part starts open, so the failure is seen.
+    expect(page.match(/<details[^>]* open=""/g)).toHaveLength(1);
     expect(page).toContain("Your steps and sleep could not be loaded.");
     expect(page).toContain("Today&#x27;s steps and sleep could not be loaded.");
     // The burned total would be too low without steps.
     expect(page).toContain("Your burned calories could not be loaded.");
     expect(page).not.toContain("Steps today");
     expect(log.mock.calls[0][0]).toContain("progress.load:daily");
+  });
+
+  it("leaves out the lists with nothing in them", async () => {
+    const page = await html();
+    // Nothing eaten and no workouts, but steps and sleep for today.
+    expect(page).toContain("your days show here");
+    expect(page).not.toContain("nothing ticked as eaten");
+    expect(page).not.toContain("Workouts per week");
+    expect(page.match(/7-day average/g)).toHaveLength(3);
+    saved.daily_activity = [];
+    saved.body_logs = [];
+    try {
+      const empty = await html();
+      expect(empty).not.toContain("7-day average");
+      expect(empty).toContain("Add your first weigh-in");
+      expect(empty).toContain("Steps today");
+    } finally {
+      saved.daily_activity = [{ on_date: today, steps: 8500, sleep_minutes: 450 }];
+      saved.body_logs = [weighIn];
+    }
   });
 
   it("keeps the steps when the weigh-ins fail, and never says there are none", async () => {
@@ -126,6 +150,17 @@ describe("Progress", () => {
 
 describe("Today", () => {
   const load = async (failing: string[], rows: unknown = [preferences]) => loadDashboard(database(failing, rows), today, now);
+
+  it("ends setup with the plan until a meal or workout is saved, and not when that could not be read", async () => {
+    const page = renderToStaticMarkup(<DashboardView result={await load([])} />);
+    expect(page).toContain("Your plan is ready");
+    expect(page).toContain("2,100");
+    expect(page).toContain("Your first workout");
+    expect(page.match(/btn-primary/g)).toHaveLength(1);
+    for (const table of ["workout_logs", "user_preferences"]) {
+      expect(renderToStaticMarkup(<DashboardView result={await load([table])} />)).not.toContain("Your plan is ready");
+    }
+  });
 
   it("keeps the calories when workouts fail", async () => {
     const page = renderToStaticMarkup(<DashboardView result={await load(["workout_logs"])} />);

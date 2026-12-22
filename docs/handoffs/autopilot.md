@@ -2,8 +2,8 @@
 
 Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/handoffs/redesign.md; each job has its own docs/handoffs/RD-<n>.md.
 
-- Done: RD-1, RD-2, RD-3, RD-4 (see git log).
-- Next: RD-5.
+- Done: RD-1, RD-2, RD-3, RD-4, RD-5 (see git log).
+- Next: RD-6.
 - Blocked: nothing.
 
 ## Rules for each job session
@@ -32,6 +32,9 @@ Started 2026-12-22. The plan is docs/REDESIGN.md; the shared brief is docs/hando
 - Fiber (RD-3): totals keep the known sum and `fiber_incomplete`; show them only with `describeFiber`. Four foods have no value: Coconut milk (canned), Pancakes (plain), Tempeh, Vinegar (balsamic).
 - Today must stay under 1,266 px at 390 x 844 (tested). RD-7 adds the week strip in the title row, where "This week" is now.
 - Workout log (RD-4): `src/lib/workouts/log-sets.ts` holds the tick, hint and Use last time rules for web and phone. Hints are placeholders only. Ticks live in the draft and are never saved. `bestSetText` (src/lib/workouts/strength.ts) puts a workout's best set in words. Delete is on `/workouts/log/[id]` and opens `/workouts?saved=deleted`.
+- Progress (RD-5): Training and Activity are closed; an e2e test opens them with `openPart`. They start open when one of their reads failed. The check-in stays outside, because links jump to `#check-in`. `weekRow` (src/lib/week-row.ts) holds the words of a Week row for web and phone.
+- "Your plan is ready" (RD-5): `planReady` in `loadDashboard` (rule: `isPlanReady`, src/lib/setup-steps.ts). It replaces Today's blocks from the end of setup until the first meal or workout is saved. An e2e test that needs "kcal left" on Today must save a meal first.
+- `scripts/screens.mjs` has a third user who just finished setup: `ready-phone`, `ready-desk`, `progress-empty`; also `progress-open`, `progress-phone-light`, `progress-tablet`, `week-light` (app: `ready`, `progress-open`, `progress-light`, `progress-empty`, `week-light`).
 - `scripts/screens.mjs` also takes `log-hints`, `log-edit`, `train-light`, `log-light` (web: also `train-phone-light`, `log-phone-light`). In the phone app's browser preview `accessibilityState` does not become `aria-checked`, so check ticks by eye there.
 - Keep error text outside the `<label>`.
 - Hosted databases still need: the food seed, and migrations `20261222010000_ux11_optional_training_answers.sql` and `20261222030000_rd3_fiber_values.sql`, before the new code goes live (`docs/RUNBOOK.md`).

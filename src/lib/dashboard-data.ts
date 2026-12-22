@@ -11,7 +11,7 @@ import {
 } from "@/lib/overview-data";
 import { hasTrainingPlan } from "@/lib/preferences";
 import { calculationConfig } from "@/lib/calc/config";
-import type { SetupFlags } from "@/lib/setup-steps";
+import { isPlanReady, type SetupFlags } from "@/lib/setup-steps";
 import { usualMeals, type UsualMeal } from "@/lib/usual-meals";
 import { addDays, weekStart } from "@/lib/week";
 import { schemeText } from "@/lib/workouts/format";
@@ -48,6 +48,8 @@ export type DashboardResult =
         preview: WorkoutPreview | null;
       };
       setup: SetupFlags;
+      // True from the end of setup until the first meal or workout: Today shows "Your plan is ready" (see isPlanReady).
+      planReady: boolean;
       // The target check-in; null without a saved target.
       checkIn: CheckIn | null | "error";
     }
@@ -56,7 +58,7 @@ export type DashboardResult =
 // Only the target and today's meals can fail the page: without them there is no "calories left".
 // today is the user's calendar date and now the render's moment (see requestClock).
 export async function loadDashboard(supabase: Awaited<ReturnType<typeof createClient>>, today: string, nowMs: number): Promise<DashboardResult> {
-  const [target, recentMeals, anyPreferences, anyMeal, anyWeighIn, weekWorkouts, checkInData, avoided, swaps] = await Promise.all([
+  const [target, recentMeals, anyPreferences, anyMeal, anyWeighIn, weekWorkouts, checkInData, avoided, swaps, anyWorkout] = await Promise.all([
     loadSavedTarget(supabase),
     // Today's meals, and the days before them for "Log again".
     loadMeals(supabase, addDays(today, -calculationConfig.usual_meals.window_days), today),
@@ -68,6 +70,7 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     loadCheckInData(supabase, nowMs, today),
     supabase.from("user_avoided_foods").select("food_id"),
     supabase.from("user_exercise_swaps").select("template_key, slot_key, exercise_key, updated_at"),
+    supabase.from("workout_logs").select("id").limit(1),
   ]);
   const failed = failedReads({
     target: target === "error",
@@ -79,8 +82,9 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
     checkIn: checkInData === "error",
     avoidedFoods: avoided.error,
     swaps: swaps.error,
+    anyWorkout: anyWorkout.error,
   });
-  if (failed.length > 0) logError(`dashboard.load:${failed.join(",")}`, anyPreferences.error, anyMeal.error, anyWeighIn.error, avoided.error, swaps.error);
+  if (failed.length > 0) logError(`dashboard.load:${failed.join(",")}`, anyPreferences.error, anyMeal.error, anyWeighIn.error, avoided.error, swaps.error, anyWorkout.error);
   if (target === "error" || !recentMeals) return { ok: false, error: "Today could not be loaded. Please try again." };
 
   const meals = recentMeals.filter((meal) => meal.meal_date === today);
@@ -97,6 +101,13 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
   const nextDay = template && nextUp?.status === "next" && swaps.data
     ? applySwaps(template, orderSwaps(swaps.data.filter((swap) => swap.template_key === template.key))).days.find((day) => day.key === nextUp.dayKey)
     : null;
+
+  const setup: SetupFlags = {
+    hasTarget: target !== null,
+    hasTrainingPlan: anyPreferences.error ? null : hasTrainingPlan(preferences),
+    hasMeal: meals.length > 0 || (anyMeal.error ? null : (anyMeal.data ?? []).length > 0),
+    hasWeighIn: anyWeighIn.error ? null : (anyWeighIn.data ?? []).length > 0,
+  };
 
   return {
     ok: true,
@@ -121,12 +132,8 @@ export async function loadDashboard(supabase: Awaited<ReturnType<typeof createCl
               }
             : null,
         },
-    setup: {
-      hasTarget: target !== null,
-      hasTrainingPlan: anyPreferences.error ? null : hasTrainingPlan(preferences),
-      hasMeal: meals.length > 0 || (anyMeal.error ? null : (anyMeal.data ?? []).length > 0),
-      hasWeighIn: anyWeighIn.error ? null : (anyWeighIn.data ?? []).length > 0,
-    },
+    setup,
+    planReady: isPlanReady(setup, anyWorkout.error ? null : (anyWorkout.data ?? []).length > 0),
     checkIn: checkInData === "error" ? "error" : checkInData?.checkIn ?? null,
   };
 }

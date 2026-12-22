@@ -38,6 +38,12 @@ export function workoutsPerWeek(
   return [...counts].map(([week_start, count]) => ({ week_start, count }));
 }
 
+/** The words beside the closed Training part of Progress: "1 of 3 workouts this week". */
+export function workoutsNote(count: number, plannedDays: number | null | "error"): string {
+  const planned = typeof plannedDays === "number" ? ` of ${plannedDays}` : "";
+  return `${count}${planned} ${(planned ? plannedDays : count) === 1 ? "workout" : "workouts"} this week`;
+}
+
 export type KcalDay = { date: string; kcal: number; logged: boolean };
 
 /** The first of the 7 days, so callers load just enough. */

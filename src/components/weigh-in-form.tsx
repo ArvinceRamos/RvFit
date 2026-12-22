@@ -35,7 +35,7 @@ export function WeighInForm({ preferredUnits, onSaved }: { preferredUnits: Prefe
 
   return (
     <section className="card h-full scroll-mt-24" id="weigh-in">
-      <h3 className="section-title">Add a weigh-in</h3>
+      <h2 className="section-title">Add a weigh-in</h2>
       <form className="mt-4 grid gap-4" onSubmit={submit}>
         <Field label={`Weight (${weightUnit})`} name="weight" required value={fields.weight} onChange={updateField} />
         <details className="group">

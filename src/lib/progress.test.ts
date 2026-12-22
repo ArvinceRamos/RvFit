@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculationConfig } from "./calc/config";
-import { sevenDayKcal, sevenDayStart, weightTrend, workoutsPerWeek } from "./progress";
+import { sevenDayKcal, sevenDayStart, weightTrend, workoutsNote, workoutsPerWeek } from "./progress";
 
 const now = new Date("2026-10-10T12:00:00Z");
 const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -100,5 +100,14 @@ describe("sevenDayKcal", () => {
     expect(days[6]).toEqual({ date: "2026-10-25", kcal: 1200, logged: true });
     expect(days[2]).toEqual({ date: "2026-10-21", kcal: 1800, logged: true });
     expect(days[0]).toEqual({ date: "2026-10-19", kcal: 0, logged: false });
+  });
+});
+
+describe("workoutsNote", () => {
+  it("counts the week's workouts, against the plan when there is one", () => {
+    expect(workoutsNote(0, 3)).toBe("0 of 3 workouts this week");
+    expect(workoutsNote(1, 1)).toBe("1 of 1 workout this week");
+    expect(workoutsNote(1, null)).toBe("1 workout this week");
+    expect(workoutsNote(2, "error")).toBe("2 workouts this week");
   });
 });

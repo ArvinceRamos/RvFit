@@ -1,12 +1,15 @@
 import { router } from "expo-router";
+import { View } from "react-native";
 import { loadDashboard, type WorkoutPreview } from "@/lib/dashboard-data";
 import { todayLine } from "@/lib/display-name";
 import { mealName } from "@/lib/meal-name";
-import { formatKcal } from "@/lib/remaining-format";
+import { formatGrams, formatKcal } from "@/lib/remaining-format";
 import { isFirstVisit } from "@/lib/setup-steps";
+import type { DailyTargets } from "@/lib/suggestions";
+import type { NextUp } from "@/lib/workouts/next-up";
 import { Icon, type IconName } from "~/components/icon";
 import { ErrorView, LoadingView, Screen } from "~/components/screen";
-import { Button, Card, IconButton, Row, Stack, TextLink, Txt } from "~/components/ui";
+import { Button, Card, Divider, IconButton, Row, Stack, TextLink, Txt } from "~/components/ui";
 import { CaloriesLeft } from "~/features/day-totals";
 import { FailedBlock } from "~/features/failed-block";
 import { LogAgain } from "~/features/log-again";
@@ -45,6 +48,49 @@ function Exercises({ preview }: { preview: WorkoutPreview | null }) {
   );
 }
 
+// The end of setup, in place of the usual blocks until the first meal or workout is saved (web: PlanReadyCard).
+function PlanReadyCard({ target, nextUp, restUntil, preview }: { target: DailyTargets; nextUp: Extract<NextUp, { status: "next" }>; restUntil: string | null; preview: WorkoutPreview | null }) {
+  const { colors } = useTheme();
+  const macros = [["Protein", target.protein_g], ["Carbs", target.carbs_g], ["Fat", target.fat_g]] as const;
+  return (
+    <Card>
+      <Stack gap={24}>
+        <Row gap={12}>
+          <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent }}>
+            <Icon color={colors.onAccent} name="check" size={20} strokeWidth={3} />
+          </View>
+          <Txt variant="h1">Your plan is ready</Txt>
+        </Row>
+        <Stack gap={16}>
+          <Stack gap={4}>
+            <Txt tone="muted" variant="small">Your target every day</Txt>
+            <Txt><Txt variant="metricMain">{Math.round(target.kcal).toLocaleString("en-US")}</Txt><Txt variant="section">{"  "}kcal</Txt></Txt>
+          </Stack>
+          <Row align="flex-start" gap={16}>
+            {macros.map(([name, grams]) => (
+              <Stack gap={0} key={name} style={{ flex: 1 }}>
+                <Txt tone="muted" variant="small">{name}</Txt>
+                <Txt weight="semibold">{formatGrams(grams)}</Txt>
+              </Stack>
+            ))}
+          </Row>
+          <Button full onPress={() => router.push("/meal/new")}>Add your first meal</Button>
+        </Stack>
+        <Divider />
+        <Stack gap={12}>
+          <Stack gap={4}>
+            <Txt tone="muted" variant="small">Your first workout</Txt>
+            <Txt variant="section">{nextUp.dayName}</Txt>
+            {restUntil ? <Txt tone="muted" variant="small">Suggested for {restUntil}. Any day is fine.</Txt> : null}
+          </Stack>
+          <Exercises preview={preview} />
+          <Button full onPress={() => router.push(`/workout/new?day=${nextUp.dayKey}`)} variant="secondary">Start workout</Button>
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
 // Today (web: /dashboard) in four blocks: calories left, meals, workout, and one next step. Add food is the
 // only primary button. The same loader as the web page, run with the phone's date and clock.
 export default function Today() {
@@ -76,7 +122,7 @@ export default function Today() {
     );
   }
 
-  const { target, totals, planned_kcal, meals, usualMeals, workout, setup, checkIn } = screen.data;
+  const { target, totals, planned_kcal, meals, usualMeals, workout, setup, planReady, checkIn } = screen.data;
   const { logged, nextUp, restUntil, preview } = workout === "error" ? { logged: [], nextUp: null, restUntil: null, preview: null } : workout;
   // The card is named after the workout to do, so it says what is next at a glance.
   const workoutTitle = logged.length > 0 || nextUp?.status !== "next" ? "Workout" : restUntil ? "Rest day" : nextUp.dayName;
@@ -86,6 +132,16 @@ export default function Today() {
         {header}
         <DraftSaver />
         <SetupCard flags={setup} />
+      </Screen>
+    );
+  }
+  if (planReady && target && nextUp?.status === "next") {
+    return (
+      <Screen onRefresh={screen.refresh} refreshing={screen.refreshing} topInset>
+        {header}
+        <DraftSaver />
+        <PlanReadyCard nextUp={nextUp} preview={preview} restUntil={restUntil} target={target} />
+        <NextStepCard checkIn={checkIn} setup={setup} />
       </Screen>
     );
   }

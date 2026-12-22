@@ -43,7 +43,7 @@ function Message({ message }: { message?: string }) {
 
 function SaveButton({ saving }: { saving: boolean }) {
   return (
-    <button className="btn-primary btn-sm w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} type="submit">
+    <button className="btn-secondary btn-sm w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} type="submit">
       {saving ? "Saving…" : "Save"}
     </button>
   );

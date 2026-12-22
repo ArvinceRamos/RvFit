@@ -82,7 +82,7 @@ function AddActivityForm() {
         value={minutes}
       />
       <div aria-live="polite">{message && <p className={message.ok ? "alert-success" : "alert-danger"}>{message.text}</p>}</div>
-      <button className="btn-primary btn-sm w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} type="submit">
+      <button className="btn-secondary btn-sm w-fit disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} type="submit">
         {saving ? "Saving…" : "Add activity"}
       </button>
     </form>

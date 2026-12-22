@@ -6,7 +6,7 @@ import { deleteWeighInAction, loadWeightChartAction, type WeightChartResult } fr
 import { formatSleepMinutes, type ActivityBlock } from "@/lib/activity/progress";
 import { BurnedTodayCard } from "@/components/burned-today-card";
 import { CheckInCard } from "@/components/check-in-card";
-import { FailedBlock } from "@/components/failed-block";
+import { FailedBlock, FailedText } from "@/components/failed-block";
 import { Icon } from "@/components/icon";
 import { OtherActivityCard } from "@/components/other-activity-card";
 import { StepsSleepCard } from "@/components/steps-sleep-card";
@@ -14,7 +14,7 @@ import { WeighInForm } from "@/components/weigh-in-form";
 import { calculationConfig } from "@/lib/calc/config";
 import { checkInReady } from "@/lib/check-in";
 import type { WeighInRow } from "@/lib/overview-data";
-import type { KcalDay, WeekCount } from "@/lib/progress";
+import { workoutsNote, type KcalDay, type WeekCount, type WeightTrend } from "@/lib/progress";
 import { progressAnswer, type ProgressAnswer } from "@/lib/progress-answer";
 import type { ChartPoint, ProgressResult } from "@/lib/progress-data";
 import { formatKcal } from "@/lib/remaining-format";
@@ -46,43 +46,54 @@ function shortWeek(date: string): string {
   return weekFormat.format(new Date(year, month - 1, day));
 }
 
-function StatTile({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <div className="card">
-      <p className="side-note">{label}</p>
-      <p className="mt-1 metric">{value}</p>
-      <p className="mt-1 side-note">{note}</p>
-    </div>
-  );
-}
-
 const changeDays = 30;
 
-// The Fit Green tile. Black text on Fit Green only. The chip compares weekly averages (see weightChange) in plain numbers, with no
-// good or bad colour, because the app does not know or judge the user's goal here.
-function LatestWeightTile({ history, units, now, timeZone }: { history: WeighInRow[]; units: PreferredUnits; now: number; timeZone: string }) {
-  const { dateFormat } = momentFormats(timeZone);
-  const latest = history.find((row) => row.weight_kg !== null);
+// "−1.2 kg in 30 days", comparing weekly averages (see weightChange). A plain number with no good or bad colour,
+// because the app does not know or judge the user's goal here.
+function changeText(history: WeighInRow[], units: PreferredUnits, now: number): string | null {
   const points = history
     .filter((row) => row.weight_kg !== null)
     .map((row) => ({ time: new Date(row.logged_at).getTime(), value: inUnits(row.weight_kg as number, units) }));
   const change = weightChange(points, changeDays, now);
+  if (change === null) return null;
   const unit = units === "metric" ? "kg" : "lb";
-  const chip = change === null
-    ? null
-    : Math.abs(change) < 0.05
-      ? `No change in ${changeDays} days (weekly avg)`
-      : `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(1)} ${unit} in ${changeDays} days (weekly avg)`;
+  return Math.abs(change) < 0.05
+    ? `No change in ${changeDays} days (weekly avg)`
+    : `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(1)} ${unit} in ${changeDays} days (weekly avg)`;
+}
 
+// The latest weigh-in and the 7-day average side by side, then every weigh-in, closed. Hidden until there is a weigh-in.
+function WeightCard({ history, trend, units, now, timeZone }: { history: WeighInRow[] | "error"; trend: WeightTrend | "error"; units: PreferredUnits; now: number; timeZone: string }) {
+  if (history !== "error" && trend !== "error" && history.length === 0) return null;
+  const { dateFormat } = momentFormats(timeZone);
+  const latest = history === "error" ? undefined : history.find((row) => row.weight_kg !== null);
+  const change = history === "error" ? null : changeText(history, units, now);
   return (
-    <div className="rounded-[22px] bg-accent p-4 text-on-accent md:p-6">
-      <p className="text-sm">Latest weight</p>
-      <p className="mt-1 metric">{latest ? formatWeightKg(latest.weight_kg as number, units) : "—"}</p>
-      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-        <span>{latest ? dateFormat.format(new Date(latest.logged_at)) : "No weigh-ins yet"}</span>
-        {chip && <span className="badge !bg-on-accent !text-accent">{chip}</span>}
-      </div>
-    </div>
+    <section className="card">
+      <h2 className="section-title">Your weight</h2>
+      <dl className="mt-3 grid grid-cols-2 gap-4">
+        <div>
+          <dt className="side-note">Latest</dt>
+          {history === "error" ? <dd><FailedText what="Your latest weight" /></dd> : (
+            <>
+              <dd className="metric">{latest ? formatWeightKg(latest.weight_kg as number, units) : "—"}</dd>
+              <dd className="mt-1 side-note">{latest ? dateFormat.format(new Date(latest.logged_at)) : "No weight saved yet"}</dd>
+            </>
+          )}
+        </div>
+        <div>
+          <dt className="side-note">{calculationConfig.progress.trend_window_days}-day average</dt>
+          {trend === "error" ? <dd><FailedText what="Your weight trend" /></dd> : (
+            <>
+              <dd className="metric">{trend.status === "ok" ? formatWeightKg(trend.average_kg, units) : "—"}</dd>
+              <dd className="mt-1 side-note">{trend.status === "ok" ? `From ${trend.count} weigh-ins` : "Not enough data yet"}</dd>
+            </>
+          )}
+        </div>
+      </dl>
+      {change && <p className="mt-3">{change}</p>}
+      {history === "error" ? <FailedText what="Your weigh-ins" /> : history.length > 0 && <History history={history} timeZone={timeZone} units={units} />}
+    </section>
   );
 }
 
@@ -127,9 +138,21 @@ function WorkoutsRingTile({ week, plannedDays }: { week: WeekCount; plannedDays:
 }
 
 const chartError = "Your weight chart could not be loaded. Please try again.";
-const chartWidth = 640;
-const chartHeight = 300;
-const chartBox = { width: chartWidth, height: chartHeight, left: 56, right: 20, top: 24, bottom: 44 };
+// The plot is laid out in percent and stretched to its box. The words are normal text over it, so they stay 12 px at any width.
+const chartBox = { width: 100, height: 100, left: 0, right: 0, top: 0, bottom: 0 };
+const chartFrame = "relative mt-4 h-52 md:h-auto md:min-h-64 md:flex-1";
+// Room for the weights at the left, the latest value at the right and the dates below.
+const chartPlot = "absolute bottom-7 left-8 right-16 top-2";
+
+function ChartGrid() {
+  return (
+    <>
+      <span aria-hidden className="absolute inset-x-0 top-0 border-t border-line" />
+      <span aria-hidden className="absolute inset-x-0 top-1/2 border-t border-line" />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 border-t border-edge" />
+    </>
+  );
+}
 
 // A line chart of the recorded weigh-ins, drawn as inline SVG. Only recorded points: no smoothing, no goal line.
 // Each range loads its own weigh-ins, so longer ranges are not limited to the History list. The page renders the
@@ -169,21 +192,19 @@ function WeightChartCard({ hasWeighIns, initialPoints, units, now, timeZone }: {
   // One point makes no line, so it is laid out as two identical points and drawn as a single dot.
   const layout = shown.length === 0 ? null : chartLayout(shown.length === 1 ? [shown[0], shown[0]] : shown, chartBox);
   const unit = units === "metric" ? "kg" : "lb";
-  const baseline = chartHeight - chartBox.bottom;
-  const plotRight = chartWidth - chartBox.right;
 
   let body: React.ReactNode;
   if (current && !current.result.ok) {
     body = <p className="alert-danger mt-4" role="alert">{current.result.error}</p>;
   } else if (!layout) {
     body = (
-      <div className="relative mt-4">
-        <svg aria-hidden className="h-auto w-full opacity-40" viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
-          <line className="stroke-line" strokeWidth="1" x1={chartBox.left} x2={plotRight} y1={chartBox.top} y2={chartBox.top} />
-          <line className="stroke-line" strokeWidth="1" x1={chartBox.left} x2={plotRight} y1={(chartBox.top + baseline) / 2} y2={(chartBox.top + baseline) / 2} />
-          <line className="stroke-edge" strokeWidth="1" x1={chartBox.left} x2={plotRight} y1={baseline} y2={baseline} />
-          <polyline className="stroke-muted" fill="none" points="56,200 150,170 240,185 330,130 420,150 510,90 620,70" strokeDasharray="6 8" strokeLinecap="round" strokeWidth="3" />
-        </svg>
+      <div className={chartFrame}>
+        <div aria-hidden className="absolute inset-0 opacity-40">
+          <ChartGrid />
+          <svg className="size-full" preserveAspectRatio="none" viewBox="0 0 100 100">
+            <polyline className="stroke-muted" fill="none" points="0,70 17,58 33,64 50,42 67,50 83,25 100,16" strokeDasharray="6 8" strokeLinecap="round" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-muted">
           {loading ? "Loading your chart…" : hasWeighIns ? "No weigh-ins in this range. Try a longer one." : "Add your first weigh-in to start your chart."}
         </p>
@@ -195,41 +216,45 @@ function WeightChartCard({ hasWeighIns, initialPoints, units, now, timeZone }: {
     const points = shown.length === 1 ? [layout.points[0]] : layout.points;
     const line = points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
     const area = points.length > 1
-      ? `M${points[0].x.toFixed(1)},${baseline} ${points.map((point) => `L${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} L${points[points.length - 1].x.toFixed(1)},${baseline} Z`
+      ? `M${points[0].x.toFixed(1)},100 ${points.map((point) => `L${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} L${points[points.length - 1].x.toFixed(1)},100 Z`
       : null;
     const latest = points[points.length - 1];
     const summary = shown.length === 1
       ? `Weight in ${unit}, one weigh-in on ${dateFormat.format(first)}.`
       : `Weight in ${unit}, ${shown.length} weigh-ins from ${dateFormat.format(first)} to ${dateFormat.format(last)}.`;
     body = (
-      <svg aria-label={summary} className="mt-4 h-auto w-full" role="img" viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
-        <defs>
-          <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" style={{ stopColor: "var(--accent)", stopOpacity: 0.45 }} />
-            <stop offset="100%" style={{ stopColor: "var(--accent)", stopOpacity: 0 }} />
-          </linearGradient>
-        </defs>
-        <line className="stroke-line" strokeWidth="1" x1={chartBox.left} x2={plotRight} y1={chartBox.top} y2={chartBox.top} />
-        <line className="stroke-line" strokeWidth="1" x1={chartBox.left} x2={plotRight} y1={(chartBox.top + baseline) / 2} y2={(chartBox.top + baseline) / 2} />
-        <line className="stroke-edge" strokeWidth="1" x1={chartBox.left} x2={plotRight} y1={baseline} y2={baseline} />
-        <text className="fill-muted" fontSize="16" textAnchor="end" x={chartBox.left - 8} y={chartBox.top + 5}>{layout.yMax}</text>
-        <text className="fill-muted" fontSize="16" textAnchor="end" x={chartBox.left - 8} y={baseline + 5}>{layout.yMin}</text>
-        <text className="fill-muted" fontSize="16" textAnchor="start" x={chartBox.left} y={chartHeight - 14}>{shortDateFormat.format(first)}</text>
-        {shown.length > 1 && <text className="fill-muted" fontSize="16" textAnchor="end" x={plotRight} y={chartHeight - 14}>{shortDateFormat.format(last)}</text>}
-        {area && <path d={area} fill={`url(#${gradientId})`} />}
-        {points.length > 1 && <polyline className="stroke-accent-text" fill="none" points={line} strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" />}
-        {points.map((point, index) => (
-          <circle className="fill-accent-text" cx={point.x} cy={point.y} key={index} r={index === points.length - 1 ? 6 : 3.5} />
-        ))}
-        <text className="fill-ink stroke-card" fontSize="16" fontWeight="600" paintOrder="stroke" strokeLinejoin="round" strokeWidth="5" textAnchor={latest.x > chartWidth - 90 ? "end" : "middle"} x={latest.x} y={latest.y - 14}>
-          {shown[shown.length - 1].value.toFixed(1)} {unit}
-        </text>
-      </svg>
+      <div aria-label={summary} className={chartFrame} role="img">
+        <div className={chartPlot}>
+          <ChartGrid />
+          <svg className="absolute inset-0 size-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 100">
+            <defs>
+              <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" style={{ stopColor: "var(--accent)", stopOpacity: 0.45 }} />
+                <stop offset="100%" style={{ stopColor: "var(--accent)", stopOpacity: 0 }} />
+              </linearGradient>
+            </defs>
+            {area && <path d={area} fill={`url(#${gradientId})`} />}
+            {points.length > 1 && <polyline className="stroke-accent-text" fill="none" points={line} strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />}
+            {/* A very short line with round ends is a dot that stays round while the plot stretches. */}
+            {points.map((point, index) => (
+              <path className="stroke-accent-text" d={`M${point.x.toFixed(2)},${point.y.toFixed(2)}h0.01`} key={index} strokeLinecap="round" strokeWidth={index === points.length - 1 ? 11 : 6} vectorEffect="non-scaling-stroke" />
+            ))}
+          </svg>
+          <span className="absolute right-full top-0 -translate-y-1/2 pr-2 text-xs tabular-nums text-muted">{layout.yMax}</span>
+          <span className="absolute bottom-0 right-full translate-y-1/2 pr-2 text-xs tabular-nums text-muted">{layout.yMin}</span>
+          <span className="absolute left-0 top-full whitespace-nowrap pt-2 text-xs text-muted">{shortDateFormat.format(first)}</span>
+          {shown.length > 1 && <span className="absolute right-0 top-full whitespace-nowrap pt-2 text-xs text-muted">{shortDateFormat.format(last)}</span>}
+          {/* The latest value sits to the right of the last point, where the line never goes. A dot alone has it above. */}
+          <span className={`absolute whitespace-nowrap text-xs font-semibold tabular-nums ${points.length > 1 ? "-translate-y-1/2 pl-3" : "-translate-x-1/2 -translate-y-full pb-2"}`} style={{ left: `${latest.x}%`, top: `${latest.y}%` }}>
+            {shown[shown.length - 1].value.toFixed(1)} {unit}
+          </span>
+        </div>
+      </div>
     );
   }
 
   return (
-    <section className="card h-full">
+    <section className="card flex h-full flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="section-title">Weight chart</h2>
         <div aria-label="Chart range" className="segmented" role="group">
@@ -250,46 +275,62 @@ function WeightChartCard({ hasWeighIns, initialPoints, units, now, timeZone }: {
   );
 }
 
-// Bars for the last weeks, oldest on the left. The current week is Fit Green.
 const weekdayFormat = new Intl.DateTimeFormat("en", { weekday: "short" });
 
-// Eaten calories for the last 7 days (from the Week page, AU-64). Plain numbers, no good or bad colours,
-// no streaks. A day with nothing ticked as eaten shows a dash, not 0.
+// Bars in both charts: today or this week is Fit Green, the ones before it a dimmer green, and an empty one a thin grey line.
+const barColor = (current: boolean, empty: boolean) => (empty ? "bg-track" : current ? "bg-accent" : "bg-accent-text/60");
+
+// Eaten calories for the last 7 days (from the Week page, AU-64) with a line at the target. Plain numbers, no good or bad
+// colours, no streaks. A day with nothing ticked as eaten shows a dash, not 0. The numbers sit under the bars, clear of the line.
 const kcalTitle = "Calories, last 7 days";
 
 function KcalStrip({ days, targetKcal }: { days: KcalDay[]; targetKcal: number | null | "error" }) {
-  const most = Math.max(1, typeof targetKcal === "number" ? targetKcal : 0, ...days.map((day) => day.kcal));
+  const target = typeof targetKcal === "number" ? targetKcal : null;
+  const most = Math.max(1, target ?? 0, ...days.map((day) => day.kcal));
+  const anyLogged = days.some((day) => day.logged);
   return (
     <section className="card">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="section-title">{kcalTitle}</h3>
-        <p className="side-note">
-          {targetKcal === "error" ? "Your target could not be loaded." : targetKcal === null ? "Meals ticked as eaten" : <>Target <span className="font-semibold text-ink">{formatKcal(targetKcal)}</span> a day</>}
-        </p>
-      </div>
-      <ul className="mt-4 flex h-40 items-end gap-2">
-        {days.map((day, index) => {
-          const today = index === days.length - 1;
-          const [year, month, date] = day.date.split("-").map(Number);
-          const weekday = weekdayFormat.format(new Date(year, month - 1, date));
-          return (
-            <li className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" key={day.date}>
-              <span className={`text-xs tabular-nums ${today ? "font-semibold text-ink" : "text-muted"}`}>{day.logged ? day.kcal.toLocaleString("en-US") : "—"}</span>
-              <span className={`w-full rounded-t-lg ${today ? "bg-accent" : "bg-track"}`} style={{ height: `${day.logged ? Math.max(4, (day.kcal / most) * 100) : 4}px` }} />
-              <span className="text-xs text-muted">{today ? "Today" : weekday}</span>
-              <span className="sr-only">{formatCalendarDate(day.date)}: {day.logged ? formatKcal(day.kcal) : "nothing ticked as eaten"}</span>
-            </li>
-          );
-        })}
-      </ul>
+      <h2 className="section-title">{kcalTitle}</h2>
+      <p className="mt-1 flex items-center gap-2 side-note">
+        {target !== null && anyLogged && <span aria-hidden className="w-5 shrink-0 border-t-2 border-dashed border-ink" />}
+        <span>{targetKcal === "error" ? "Your target could not be loaded." : target === null ? "Meals ticked as eaten" : <>Target <span className="font-semibold text-ink">{formatKcal(target)}</span> a day</>}</span>
+      </p>
+      {anyLogged ? (
+        <div className="relative mt-4">
+          {target !== null && (
+            // The bars are 7rem high, so the line is placed from the top of the list.
+            <span aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-ink" style={{ top: `${(1 - target / most) * 7}rem` }} />
+          )}
+          <ul className="flex gap-2">
+            {days.map((day, index) => {
+              const today = index === days.length - 1;
+              const [year, month, date] = day.date.split("-").map(Number);
+              const weekday = weekdayFormat.format(new Date(year, month - 1, date));
+              return (
+                <li className="min-w-0 flex-1 text-center text-xs" key={day.date}>
+                  <span className="flex h-28 items-end">
+                    <span className={`w-full rounded-t-lg ${barColor(today, !day.logged)}`} style={{ height: day.logged ? `max(4px, ${(day.kcal / most) * 100}%)` : "2px" }} />
+                  </span>
+                  <span className="mt-2 block font-semibold tabular-nums">{day.logged ? day.kcal.toLocaleString("en-US") : "—"}</span>
+                  <span className={`block ${today ? "font-semibold text-ink" : "text-muted"}`}>{today ? "Today" : weekday}</span>
+                  <span className="sr-only">{formatCalendarDate(day.date)}: {day.logged ? formatKcal(day.kcal) : "nothing ticked as eaten"}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : (
+        <p className="mt-3 text-muted">Tick a meal as eaten and your days show here.</p>
+      )}
     </section>
   );
 }
 
 // Steps or Sleep: the 7-day average, then the last 7 dates (newest first) with that day's number or a dash.
-// Plain numbers only: no goals, no good or bad colours. The average needs at least 3 days with a number.
+// Hidden when all 7 days are empty. Plain numbers only: no goals, no good or bad colours. The average needs at least 3 days with a number.
 function ActivityListCard({ title, block, format }: { title: string; block: ActivityBlock; format: (value: number) => string }) {
   const { average, days } = block;
+  if (days.every((day) => day.value === null)) return null;
   return (
     <section className="card h-full">
       <h3 className="section-title">{title}</h3>
@@ -313,11 +354,13 @@ function ActivityListCard({ title, block, format }: { title: string; block: Acti
   );
 }
 
+// Hidden until a workout is logged in one of the weeks: "Workouts this week" already says 0.
 function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
   const ordered = [...weeks].reverse();
   const most = Math.max(1, ...ordered.map((week) => week.count));
+  if (weeks.every((week) => week.count === 0)) return null;
   return (
-    <section className="card h-full">
+    <section className="card h-full md:col-span-2">
       <h3 className="section-title">Workouts per week</h3>
       <ul className="mt-4 flex h-44 items-end gap-2">
         {ordered.map((week, index) => {
@@ -325,7 +368,7 @@ function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
           return (
             <li className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" key={week.week_start}>
               <span className={`text-xs ${current ? "font-semibold text-ink" : "text-muted"}`}>{week.count}</span>
-              <span className={`w-full rounded-t-lg ${current ? "bg-accent" : "bg-track"}`} style={{ height: `${Math.max(4, (week.count / most) * 100)}px` }} />
+              <span className={`w-full rounded-t-lg ${barColor(current, week.count === 0)}`} style={{ height: week.count === 0 ? "2px" : `${(week.count / most) * 100}px` }} />
               {/* On a phone every second week, ending with this one: eight dates do not fit side by side. */}
               <span className={`whitespace-nowrap text-xs text-muted ${(ordered.length - index) % 2 === 1 ? "" : "invisible sm:visible"}`}>{shortWeek(week.week_start)}</span>
               <span className="sr-only">Week of {formatCalendarDate(week.week_start)}: {week.count} {week.count === 1 ? "workout" : "workouts"}{current ? " (this week)" : ""}</span>
@@ -415,22 +458,19 @@ function DeleteWeighInButton({ weighInId }: { weighInId: string }) {
   );
 }
 
-// What the weigh-ins looked like: closed, because the chart above already tells the story.
-function HistoryCard({ history, units, timeZone }: { history: WeighInRow[]; units: PreferredUnits; timeZone: string }) {
+// Every weigh-in on its own row: closed, because the chart above already tells the story.
+function History({ history, units, timeZone }: { history: WeighInRow[]; units: PreferredUnits; timeZone: string }) {
   const { dateFormat } = momentFormats(timeZone);
   return (
-    <details className="card group !py-2">
+    <details className="group mt-3 border-t border-line pt-2">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
-        <h3 className="section-title">History</h3>
+        <h3 className="font-semibold">History</h3>
         <span className="flex items-center gap-2 side-note">
-          {history.length === 0 ? "No weigh-ins yet" : `Last ${history.length === 1 ? "weigh-in" : `${history.length} weigh-ins`}`}
-          <span aria-hidden className="transition-transform group-open:rotate-90">▸</span>
+          {`Last ${history.length === 1 ? "weigh-in" : `${history.length} weigh-ins`}`}
+          <Icon className="size-5 transition-transform group-open:rotate-90" name="chevron-right" />
         </span>
       </summary>
-      {history.length === 0 ? (
-        <p className="mt-3 text-muted">No weigh-ins saved yet.</p>
-      ) : (
-        <ol className="mt-3 divide-y divide-line">
+        <ol className="mt-1 divide-y divide-line">
           {history.map((row) => {
             const measurements = [
               row.waist_cm !== null && `Waist ${formatLengthCm(row.waist_cm, units)}`,
@@ -449,12 +489,11 @@ function HistoryCard({ history, units, timeZone }: { history: WeighInRow[]; unit
             );
           })}
         </ol>
-      )}
     </details>
   );
 }
 
-// The answer to "is it working?" (see progressAnswer), with links to the check-in card and the weigh-in form below.
+// The answer to "is it working?" (see progressAnswer), with a link to the check-in card when there is one.
 function AnswerCard({ answer, goalLabel, unitsFailed, showCheckIn }: { answer: ProgressAnswer; goalLabel: string | null; unitsFailed: boolean; showCheckIn: boolean }) {
   return (
     <section aria-label="Is it working?" className="card h-full">
@@ -462,27 +501,32 @@ function AnswerCard({ answer, goalLabel, unitsFailed, showCheckIn }: { answer: P
       <p className="text-xl font-medium">{answer.text}</p>
       {answer.detail && <p className="mt-1 text-muted">{answer.detail}</p>}
       {unitsFailed && <p className="alert-warn mt-2">Your units could not be loaded, so weights are in kg for now.</p>}
-      <p className="mt-3 flex flex-wrap gap-2">
-        {showCheckIn && <a className="btn-secondary" href="#check-in">See your check-in</a>}
-        {!unitsFailed && <a className="btn-secondary" href="#weigh-in">Add a weigh-in</a>}
-      </p>
+      {showCheckIn && <p className="mt-3"><a className="btn-secondary" href="#check-in">See your check-in</a></p>}
     </section>
   );
 }
 
-// One part of the page. A plain div: each block inside is its own section.
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+// A closed part of the page: a row that opens the cards under it. It starts open when one of its reads failed, so a
+// failure is never hidden behind a closed row.
+function Group({ title, note, failed, children }: { title: string; note: string; failed: boolean; children: React.ReactNode }) {
   return (
-    <div className="card-grid mt-2">
-      <h2 className="group-title">{title}</h2>
-      {children}
-    </div>
+    <details className="group/part" open={failed}>
+      <summary className="card flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 !py-3 [&::-webkit-details-marker]:hidden">
+        <h2 className="section-title">{title}</h2>
+        <span className="flex items-center gap-2 text-right side-note">
+          {note}
+          <Icon className="size-5 shrink-0 transition-transform group-open/part:rotate-90" name="chevron-right" />
+        </span>
+      </summary>
+      <div className="card-grid mt-4 md:mt-6">{children}</div>
+    </details>
   );
 }
 
-// Progress leads with the answer: one sentence and the weight chart, then the check-in when it has something to say.
-// The rest is grouped under Weight, Training and Activity. Each block fails alone. Rendered on the server with the
-// user's today, time zone and one moment (now). Saves and deletes re-render the page from their server actions.
+// Progress leads with the answer, the weight chart and the weigh-in form, whose button is the only main one on the page.
+// Then the check-in when it has something to say, the weight numbers and the week's calories. Training and Activity are
+// closed. Each block fails alone, and a list with nothing in it is left out. Rendered on the server with the user's today,
+// time zone and one moment (now). Saves and deletes re-render the page from their server actions.
 export function ProgressView({ result, now, timeZone }: { result: ProgressResult; now: number; timeZone: string }) {
   // After a check-in is accepted, its card stays to show the confirmation while progress reloads.
   const [keepCheckIn, setKeepCheckIn] = useState(false);
@@ -495,51 +539,48 @@ export function ProgressView({ result, now, timeZone }: { result: ProgressResult
   const shownCheckIn = checkIn && checkIn !== "error" && (keepCheckIn || checkInReady(checkIn)) ? checkIn : null;
   return (
     <div className="mt-6 card-grid">
-      <div className="card-grid md:grid-cols-3">
+      {/* On a computer the chart fills the height of the two cards at its left. */}
+      <div className="card-grid md:grid-cols-3 md:grid-rows-[auto_1fr]">
         <AnswerCard
           answer={progressAnswer({ checkIn, chart, units, now, timeZone })}
           goalLabel={goalPaceLabel(goal, pace)}
           showCheckIn={shownCheckIn !== null}
           unitsFailed={result.units === "error"}
         />
-        <div className="min-w-0 md:col-span-2">
+        <div className="min-w-0 md:col-span-2 md:row-span-2">
           <WeightChartCard hasWeighIns={history === "error" || history.some((row) => row.weight_kg !== null)} initialPoints={chart} now={now} timeZone={timeZone} units={units} />
         </div>
+        {/* A number typed in the wrong unit would be saved wrong, so without the units there is no form. */}
+        {result.units === "error" ? <FailedBlock as="h2" title="Add a weigh-in" what="Your units" /> : <WeighInForm preferredUnits={units} />}
       </div>
 
-      {shownCheckIn && <CheckInCard checkIn={shownCheckIn} onSaved={() => setKeepCheckIn(true)} units={units} />}
+      {shownCheckIn && <CheckInCard checkIn={shownCheckIn} className="" onSaved={() => setKeepCheckIn(true)} units={units} />}
       {checkIn === "error" && <FailedBlock as="h2" title="Target check-in" what="Your check-in" />}
 
-      <Group title="Weight">
-        <div className="card-grid md:grid-cols-3">
-          {/* A number typed in the wrong unit would be saved wrong, so without the units there is no form. */}
-          {result.units === "error" ? <FailedBlock title="Add a weigh-in" what="Your units" /> : <WeighInForm preferredUnits={units} />}
-          {history === "error" ? <FailedBlock title="Latest weight" what="Your latest weight" /> : <LatestWeightTile history={history} now={now} timeZone={timeZone} units={units} />}
-          {trend === "error" ? <FailedBlock title="Weight trend" what="Your weight trend" /> : (
-            <StatTile
-              label="Weight trend"
-              note={trend.status === "ok" ? `Average of ${trend.count} weigh-ins in the last ${calculationConfig.progress.trend_window_days} days` : "Not enough data yet"}
-              value={trend.status === "ok" ? formatWeightKg(trend.average_kg, units) : "—"}
-            />
-          )}
-        </div>
-        {history === "error" ? <FailedBlock title="History" what="Your weigh-ins" /> : <HistoryCard history={history} timeZone={timeZone} units={units} />}
-        {kcalDays === "error" ? <FailedBlock title={kcalTitle} what="Your meals" /> : <KcalStrip days={kcalDays} targetKcal={targetKcal} />}
-      </Group>
+      <div className="card-grid md:grid-cols-2 md:[&>:only-child]:col-span-2">
+        <WeightCard history={history} now={now} timeZone={timeZone} trend={trend} units={units} />
+        {kcalDays === "error" ? <FailedBlock as="h2" title={kcalTitle} what="Your meals" /> : <KcalStrip days={kcalDays} targetKcal={targetKcal} />}
+      </div>
 
-      <Group title="Training">
-        <div className="card-grid md:grid-cols-3">
-          {weeks === "error" ? <FailedBlock className="md:col-span-3" title="Workouts" what="Your workouts" /> : (
-            <>
-              <div className="md:col-span-2"><WorkoutBars weeks={weeks} /></div>
-              <WorkoutsRingTile plannedDays={plannedDays} week={weeks[0]} />
-            </>
-          )}
-        </div>
+      <Group
+        failed={weeks === "error" || plannedDays === "error" || strength === "error"}
+        note={weeks === "error" ? "Could not be loaded" : workoutsNote(weeks[0].count, plannedDays)}
+        title="Training"
+      >
+        {weeks === "error" ? <FailedBlock title="Workouts" what="Your workouts" /> : (
+          <div className="card-grid md:grid-cols-3 md:[&>:only-child]:col-span-3">
+            <WorkoutBars weeks={weeks} />
+            <WorkoutsRingTile plannedDays={plannedDays} week={weeks[0]} />
+          </div>
+        )}
         {strength === "error" ? <FailedBlock title="Strength" what="Your strength list" /> : <StrengthCard strength={strength} units={units} />}
       </Group>
 
-      <Group title="Activity">
+      <Group
+        failed={activity === "error" || Object.values(todayActivity).includes("error")}
+        note="Steps, sleep, burned"
+        title="Activity"
+      >
         <div className="card-grid md:grid-cols-2">
           {activity === "error" ? <FailedBlock className="md:col-span-2" title="Steps and sleep, last 7 days" what="Your steps and sleep" /> : (
             <>

@@ -6,7 +6,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Polyline, Stop, Text as 
 import type { ActivityBlock } from "@/lib/activity/progress";
 import { calculationConfig } from "@/lib/calc/config";
 import type { WeighInRow } from "@/lib/overview-data";
-import type { KcalDay, WeekCount } from "@/lib/progress";
+import type { KcalDay, WeekCount, WeightTrend } from "@/lib/progress";
 import type { ProgressAnswer } from "@/lib/progress-answer";
 import type { ChartPoint } from "@/lib/progress-data";
 import { formatKcal } from "@/lib/remaining-format";
@@ -16,6 +16,7 @@ import { formatCalendarDate } from "@/lib/calendar-date";
 import { strengthChangeText, strengthLimitNote, strengthListNote, strengthListShown, strengthSetText, type StrengthEntry } from "@/lib/workouts/strength";
 import { Icon } from "~/components/icon";
 import { Alert, Button, Card, IconButton, NumberField, Row, Segmented, Stack, Txt } from "~/components/ui";
+import { FailedText } from "~/features/failed-block";
 import { confirmAction, useAction } from "~/lib/actions";
 import { fonts } from "~/theme/tokens";
 import { saveWeighIn } from "~/services/account";
@@ -38,7 +39,7 @@ function plainDate(date: string): Date {
 }
 
 // A line that opens what is under it (web: <details>). Closed at first.
-function Fold({ title, note, children }: { title: ReactNode; note?: string; children: ReactNode }) {
+export function Fold({ title, note, children }: { title: ReactNode; note?: string; children: ReactNode }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   return (
@@ -53,8 +54,8 @@ function Fold({ title, note, children }: { title: ReactNode; note?: string; chil
   );
 }
 
-// The answer to "is it working?" (see progressAnswer), with links to the check-in card and the weigh-in form below.
-export function AnswerCard({ answer, goalLabel, unitsFailed, onCheckIn, onWeighIn }: { answer: ProgressAnswer; goalLabel: string | null; unitsFailed: boolean; onCheckIn?: () => void; onWeighIn?: () => void }) {
+// The answer to "is it working?" (see progressAnswer), with a link to the check-in card when there is one.
+export function AnswerCard({ answer, goalLabel, unitsFailed, onCheckIn }: { answer: ProgressAnswer; goalLabel: string | null; unitsFailed: boolean; onCheckIn?: () => void }) {
   return (
     <Card>
       <Stack gap={4}>
@@ -62,10 +63,7 @@ export function AnswerCard({ answer, goalLabel, unitsFailed, onCheckIn, onWeighI
         <Txt variant="section">{answer.text}</Txt>
         {answer.detail ? <Txt tone="muted">{answer.detail}</Txt> : null}
         {unitsFailed ? <Alert tone="warn">Your units could not be loaded, so weights are in kg for now.</Alert> : null}
-        <Row gap={8} style={{ marginTop: 8 }} wrap>
-          {onCheckIn ? <Button onPress={onCheckIn} variant="secondary">See your check-in</Button> : null}
-          {onWeighIn ? <Button onPress={onWeighIn} variant="secondary">Add a weigh-in</Button> : null}
-        </Row>
+        {onCheckIn ? <Button onPress={onCheckIn} style={{ marginTop: 8 }} variant="secondary">See your check-in</Button> : null}
       </Stack>
     </Card>
   );
@@ -110,39 +108,70 @@ export function WeighInForm({ preferredUnits }: { preferredUnits: PreferredUnits
 
 const changeDays = 30;
 
-// The Fit Green tile. Black text on Fit Green only. The chip compares weekly averages in plain numbers.
-export function LatestWeightTile({ history, units, now }: { history: WeighInRow[]; units: PreferredUnits; now: number }) {
-  const { colors } = useTheme();
-  const latest = history.find((row) => row.weight_kg !== null);
+// "−1.2 kg in 30 days", comparing weekly averages. A plain number with no good or bad colour.
+function changeText(history: WeighInRow[], units: PreferredUnits, now: number): string | null {
   const points = history.filter((row) => row.weight_kg !== null).map((row) => ({ time: new Date(row.logged_at).getTime(), value: inUnits(row.weight_kg as number, units) }));
   const change = weightChange(points, changeDays, now);
+  if (change === null) return null;
   const unit = units === "metric" ? "kg" : "lb";
-  const chip = change === null ? null : Math.abs(change) < 0.05 ? `No change in ${changeDays} days (weekly avg)` : `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(1)} ${unit} in ${changeDays} days (weekly avg)`;
+  return Math.abs(change) < 0.05 ? `No change in ${changeDays} days (weekly avg)` : `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(1)} ${unit} in ${changeDays} days (weekly avg)`;
+}
+
+function WeightNumber({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <View style={{ borderRadius: 22, backgroundColor: colors.accent, padding: 16, gap: 4 }}>
-      <Txt tone="onAccent" variant="small" weight="medium">Latest weight</Txt>
-      <Txt tone="onAccent" variant="metric">{latest ? formatWeightKg(latest.weight_kg as number, units) : "—"}</Txt>
-      <Row gap={8} wrap>
-        <Txt tone="onAccent" variant="small">{latest ? dateFormat.format(new Date(latest.logged_at)) : "No weigh-ins yet"}</Txt>
-        {chip ? (
-          <View style={{ borderRadius: 999, backgroundColor: colors.onAccent, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Txt style={{ color: colors.accent }} weight="semibold">{chip}</Txt>
+    <>
+      <Txt tone="muted" variant="small">{label}</Txt>
+      <Txt variant="metric">{value}</Txt>
+      <Txt tone="muted" variant="small">{note}</Txt>
+    </>
+  );
+}
+
+// The latest weigh-in and the 7-day average side by side, then every weigh-in, closed. Hidden until there is a weigh-in.
+export function WeightCard({ history, trend, units, now }: { history: WeighInRow[] | "error"; trend: WeightTrend | "error"; units: PreferredUnits; now: number }) {
+  const { colors } = useTheme();
+  if (history !== "error" && trend !== "error" && history.length === 0) return null;
+  const latest = history === "error" ? undefined : history.find((row) => row.weight_kg !== null);
+  const change = history === "error" ? null : changeText(history, units, now);
+  return (
+    <Card>
+      <Stack gap={12}>
+        <Txt variant="section">Your weight</Txt>
+        <Row align="flex-start" gap={16}>
+          <Stack gap={4} style={{ flex: 1 }}>
+            {history === "error" ? <FailedText what="Your latest weight" /> : (
+              <WeightNumber label="Latest" note={latest ? dateFormat.format(new Date(latest.logged_at)) : "No weight saved yet"} value={latest ? formatWeightKg(latest.weight_kg as number, units) : "—"} />
+            )}
+          </Stack>
+          <Stack gap={4} style={{ flex: 1 }}>
+            {trend === "error" ? <FailedText what="Your weight trend" /> : (
+              <WeightNumber label={`${calculationConfig.progress.trend_window_days}-day average`} note={trend.status === "ok" ? `From ${trend.count} weigh-ins` : "Not enough data yet"} value={trend.status === "ok" ? formatWeightKg(trend.average_kg, units) : "—"} />
+            )}
+          </Stack>
+        </Row>
+        {change ? <Txt>{change}</Txt> : null}
+        {history === "error" ? <FailedText what="Your weigh-ins" /> : history.length > 0 ? (
+          <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 }}>
+            <History history={history} units={units} />
           </View>
         ) : null}
-      </Row>
-    </View>
+      </Stack>
+    </Card>
   );
 }
 
 const chartError = "Your weight chart could not be loaded. Please try again.";
-const chartWidth = 640;
-const chartHeight = 300;
-const chartBox = { width: chartWidth, height: chartHeight, left: 70, right: 24, top: 30, bottom: 50 };
+const chartHeight = 208;
+// Room for the weights at the left, the latest value at the right and the dates below.
+const chartEdges = { left: 32, right: 64, top: 8, bottom: 28 };
 
 // Recorded weigh-ins only: no smoothing, no goal line. Each range loads its own weigh-ins.
 export function WeightChartCard({ hasWeighIns, initialPoints, units, now }: { hasWeighIns: boolean; initialPoints: ChartPoint[] | null; units: PreferredUnits; now: number }) {
   const { colors } = useTheme();
   const [range, setRange] = useState<ChartRangeKey>(DEFAULT_CHART_RANGE);
+  // The chart is drawn at its real width, so its words are really 12 px. 0 until the first layout.
+  const [chartWidth, setChartWidth] = useState(0);
+  const chartBox = { width: chartWidth, height: chartHeight, ...chartEdges };
   const other = useQuery({ queryKey: ["progress", "chart", range], queryFn: () => fetchWeightChart(range), enabled: range !== DEFAULT_CHART_RANGE });
   const result = range === DEFAULT_CHART_RANGE
     ? initialPoints ? { ok: true as const, points: initialPoints } : { ok: false as const, error: chartError }
@@ -170,10 +199,10 @@ export function WeightChartCard({ hasWeighIns, initialPoints, units, now }: { ha
     body = <Alert tone="danger">{result.error}</Alert>;
   } else if (!layout) {
     body = (
-      <View>
-        <Svg accessibilityElementsHidden height={undefined} importantForAccessibility="no-hide-descendants" style={{ width: "100%", aspectRatio: chartWidth / chartHeight, opacity: 0.4 }} viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
+      <View style={{ height: chartHeight }}>
+        <Svg accessibilityElementsHidden height={chartHeight} importantForAccessibility="no-hide-descendants" style={{ opacity: 0.4 }} width={chartWidth}>
           {grid}
-          <Polyline fill="none" points="70,200 160,170 250,185 340,130 430,150 520,90 610,70" stroke={colors.muted} strokeDasharray="6 8" strokeLinecap="round" strokeWidth={3} />
+          <Polyline fill="none" points={[70, 58, 64, 42, 50, 25, 16].map((y, index) => `${chartEdges.left + (index / 6) * Math.max(0, plotRight - chartEdges.left)},${(y / 100) * baseline}`).join(" ")} stroke={colors.muted} strokeDasharray="6 8" strokeLinecap="round" strokeWidth={2} />
         </Svg>
         <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 }}>
           <Txt center tone="muted">{loading ? "Loading your chart…" : hasWeighIns ? "No weigh-ins in this range. Try a longer one." : "Add your first weigh-in to start your chart."}</Txt>
@@ -188,10 +217,10 @@ export function WeightChartCard({ hasWeighIns, initialPoints, units, now }: { ha
     const area = points.length > 1 ? `M${points[0].x.toFixed(1)},${baseline} ${points.map((point) => `L${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} L${points[points.length - 1].x.toFixed(1)},${baseline} Z` : null;
     const latest = points[points.length - 1];
     const summary = shown.length === 1 ? `Weight in ${unit}, one weigh-in on ${dateFormat.format(first)}.` : `Weight in ${unit}, ${shown.length} weigh-ins from ${dateFormat.format(first)} to ${dateFormat.format(last)}.`;
-    const label = { fill: colors.muted, fontSize: 20, fontFamily: fonts.regular };
+    const label = { fill: colors.muted, fontSize: 12, fontFamily: fonts.regular };
     body = (
       <View accessibilityLabel={summary} accessibilityRole="image" accessible>
-        <Svg style={{ width: "100%", aspectRatio: chartWidth / chartHeight }} viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
+        <Svg height={chartHeight} width={chartWidth}>
           <Defs>
             <LinearGradient id="weightFill" x1="0" x2="0" y1="0" y2="1">
               <Stop offset="0" stopColor={colors.accent} stopOpacity={0.45} />
@@ -199,18 +228,15 @@ export function WeightChartCard({ hasWeighIns, initialPoints, units, now }: { ha
             </LinearGradient>
           </Defs>
           {grid}
-          <SvgText {...label} textAnchor="end" x={chartBox.left - 10} y={chartBox.top + 7}>{String(layout.yMax)}</SvgText>
-          <SvgText {...label} textAnchor="end" x={chartBox.left - 10} y={baseline + 7}>{String(layout.yMin)}</SvgText>
-          <SvgText {...label} textAnchor="start" x={chartBox.left} y={chartHeight - 14}>{shortDateFormat.format(first)}</SvgText>
-          {shown.length > 1 ? <SvgText {...label} textAnchor="end" x={plotRight} y={chartHeight - 14}>{shortDateFormat.format(last)}</SvgText> : null}
+          <SvgText {...label} textAnchor="end" x={chartBox.left - 8} y={chartBox.top + 4}>{String(layout.yMax)}</SvgText>
+          <SvgText {...label} textAnchor="end" x={chartBox.left - 8} y={baseline + 4}>{String(layout.yMin)}</SvgText>
+          <SvgText {...label} textAnchor="start" x={chartBox.left} y={chartHeight - 8}>{shortDateFormat.format(first)}</SvgText>
+          {shown.length > 1 ? <SvgText {...label} textAnchor="end" x={plotRight} y={chartHeight - 8}>{shortDateFormat.format(last)}</SvgText> : null}
           {area ? <Path d={area} fill="url(#weightFill)" /> : null}
-          {points.length > 1 ? <Polyline fill="none" points={line} stroke={colors.accentText} strokeLinecap="round" strokeLinejoin="round" strokeWidth={3.5} /> : null}
-          {points.map((point, index) => <Circle cx={point.x} cy={point.y} fill={colors.accentText} key={index} r={index === points.length - 1 ? 7 : 4} />)}
-          {/* The latest value, drawn twice: a card-coloured halo, then the text, so it stays readable over the line. */}
-          <SvgText fill={colors.card} fontFamily={fonts.semibold} fontSize={20} stroke={colors.card} strokeLinejoin="round" strokeWidth={6} textAnchor={latest.x > chartWidth - 110 ? "end" : "middle"} x={latest.x} y={latest.y - 16}>
-            {`${shown[shown.length - 1].value.toFixed(1)} ${unit}`}
-          </SvgText>
-          <SvgText fill={colors.ink} fontFamily={fonts.semibold} fontSize={20} textAnchor={latest.x > chartWidth - 110 ? "end" : "middle"} x={latest.x} y={latest.y - 16}>
+          {points.length > 1 ? <Polyline fill="none" points={line} stroke={colors.accentText} strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} /> : null}
+          {points.map((point, index) => <Circle cx={point.x} cy={point.y} fill={colors.accentText} key={index} r={index === points.length - 1 ? 5.5 : 3} />)}
+          {/* The latest value sits to the right of the last point, where the line never goes. A dot alone has it above. */}
+          <SvgText fill={colors.ink} fontFamily={fonts.semibold} fontSize={12} textAnchor={points.length > 1 ? "start" : "middle"} x={points.length > 1 ? latest.x + 12 : latest.x} y={points.length > 1 ? latest.y + 4 : latest.y - 12}>
             {`${shown[shown.length - 1].value.toFixed(1)} ${unit}`}
           </SvgText>
         </Svg>
@@ -223,13 +249,15 @@ export function WeightChartCard({ hasWeighIns, initialPoints, units, now }: { ha
       <Stack gap={12}>
         <Txt variant="section">Weight chart</Txt>
         <Segmented label="Chart range" onChange={setRange} options={chartRanges.map((option) => ({ value: option.key, label: option.label }))} value={range} />
-        {body}
+        <View onLayout={(event) => setChartWidth(Math.round(event.nativeEvent.layout.width))} style={{ minHeight: chartHeight }}>
+          {chartWidth > 0 || (result && !result.ok) ? body : null}
+        </View>
       </Stack>
     </Card>
   );
 }
 
-export function WeighInHistory({ history, units }: { history: WeighInRow[]; units: PreferredUnits }) {
+function History({ history, units }: { history: WeighInRow[]; units: PreferredUnits }) {
   const { colors } = useTheme();
   const remove = useAction(deleteWeighIn, "The weigh-in could not be deleted. Please try again.");
 
@@ -240,9 +268,7 @@ export function WeighInHistory({ history, units }: { history: WeighInRow[]; unit
   }
 
   return (
-    <Card>
-      <Fold note={history.length === 0 ? "No weigh-ins yet" : history.length === 1 ? "Last weigh-in" : `Last ${history.length} weigh-ins`} title={<Txt variant="section">History</Txt>}>
-        {history.length === 0 ? <Txt tone="muted">No weigh-ins saved yet.</Txt> : null}
+      <Fold note={history.length === 1 ? "Last weigh-in" : `Last ${history.length} weigh-ins`} title={<Txt variant="label">History</Txt>}>
         {history.map((row, index) => {
           const measurements = [
             row.waist_cm !== null && `Waist ${formatLengthCm(row.waist_cm, units)}`,
@@ -262,41 +288,66 @@ export function WeighInHistory({ history, units }: { history: WeighInRow[]; unit
         })}
         {remove.error ? <Alert tone="danger">{remove.error}</Alert> : null}
       </Fold>
-    </Card>
   );
 }
 
-// Eaten calories for the last 7 days. Plain numbers, no good or bad colours. Nothing ticked shows a dash.
+// Bars in both charts: today or this week is Fit Green, the ones before it a dimmer green, and an empty one a thin grey line.
+function ChartBar({ current, height }: { current: boolean; height: number }) {
+  const { colors } = useTheme();
+  const empty = height === 0;
+  return (
+    <View style={{ width: "100%", borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: empty ? colors.track : current ? colors.accent : colors.accentText, opacity: empty || current ? 1 : 0.6, height: empty ? 2 : Math.max(4, height) }} />
+  );
+}
+
+const kcalBars = 112;
+
+// Eaten calories for the last 7 days with a line at the target. Plain numbers, no good or bad colours. Nothing ticked shows
+// a dash. The numbers sit under the bars, clear of the line.
 export function KcalStrip({ days, targetKcal }: { days: KcalDay[]; targetKcal: number | null | "error" }) {
   const { colors } = useTheme();
-  const most = Math.max(1, typeof targetKcal === "number" ? targetKcal : 0, ...days.map((day) => day.kcal));
+  const target = typeof targetKcal === "number" ? targetKcal : null;
+  const most = Math.max(1, target ?? 0, ...days.map((day) => day.kcal));
+  const anyLogged = days.some((day) => day.logged);
+  const dashes = { height: 0, borderTopWidth: 2, borderStyle: "dashed", borderColor: colors.ink } as const;
   return (
     <Card>
-      <Stack gap={16}>
+      <Stack gap={12}>
         <Stack gap={4}>
           <Txt variant="section">Calories, last 7 days</Txt>
-          <Txt tone="muted" variant="small">{targetKcal === "error" ? "Your target could not be loaded." : targetKcal === null ? "Meals ticked as eaten" : <>Target <Txt variant="small" weight="semibold">{formatKcal(targetKcal)}</Txt> a day</>}</Txt>
+          <Row gap={8}>
+            {target !== null && anyLogged ? <View style={[dashes, { width: 20 }]} /> : null}
+            <Txt tone="muted" variant="small">{targetKcal === "error" ? "Your target could not be loaded." : target === null ? "Meals ticked as eaten" : <>Target <Txt variant="small" weight="semibold">{formatKcal(target)}</Txt> a day</>}</Txt>
+          </Row>
         </Stack>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, height: 150 }}>
-          {days.map((day, index) => {
-            const today = index === days.length - 1;
-            return (
-              <View accessibilityLabel={`${formatCalendarDate(day.date)}: ${day.logged ? formatKcal(day.kcal) : "nothing ticked as eaten"}`} accessible key={day.date} style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4, height: "100%" }}>
-                <Txt numberOfLines={1} style={{ fontSize: 12 }} tone={today ? "ink" : "muted"} variant="xs" weight={today ? "semibold" : "regular"}>{day.logged ? day.kcal.toLocaleString("en-US") : "—"}</Txt>
-                <View style={{ width: "100%", borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: today ? colors.accent : colors.track, height: day.logged ? Math.max(4, (day.kcal / most) * 100) : 4 }} />
-                <Txt tone="muted" variant="xs">{today ? "Today" : weekdayFormat.format(plainDate(day.date))}</Txt>
-              </View>
-            );
-          })}
-        </View>
+        {anyLogged ? (
+          <View>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {days.map((day, index) => {
+                const today = index === days.length - 1;
+                return (
+                  <View accessibilityLabel={`${formatCalendarDate(day.date)}: ${day.logged ? formatKcal(day.kcal) : "nothing ticked as eaten"}`} accessible key={day.date} style={{ flex: 1, alignItems: "center" }}>
+                    <View style={{ width: "100%", height: kcalBars, justifyContent: "flex-end", marginBottom: 8 }}>
+                      <ChartBar current={today} height={day.logged ? Math.max(4, (day.kcal / most) * kcalBars) : 0} />
+                    </View>
+                    <Txt numberOfLines={1} variant="xs" weight="semibold">{day.logged ? day.kcal.toLocaleString("en-US") : "—"}</Txt>
+                    <Txt numberOfLines={1} tone={today ? "ink" : "muted"} variant="xs" weight={today ? "semibold" : "regular"}>{today ? "Today" : weekdayFormat.format(plainDate(day.date))}</Txt>
+                  </View>
+                );
+              })}
+            </View>
+            {target !== null ? <View style={[dashes, { position: "absolute", left: 0, right: 0, top: (1 - target / most) * kcalBars, pointerEvents: "none" }]} /> : null}
+          </View>
+        ) : <Txt tone="muted">Tick a meal as eaten and your days show here.</Txt>}
       </Stack>
     </Card>
   );
 }
 
-// Steps or Sleep: the 7-day average (3 days minimum), then the last 7 dates, newest first.
+// Steps or Sleep: the 7-day average (3 days minimum), then the last 7 dates, newest first. Hidden when all 7 days are empty.
 export function ActivityListCard({ title, block, format }: { title: string; block: ActivityBlock; format: (value: number) => string }) {
   const { colors } = useTheme();
+  if (block.days.every((day) => day.value === null)) return null;
   return (
     <Card>
       <Stack gap={8}>
@@ -314,8 +365,9 @@ export function ActivityListCard({ title, block, format }: { title: string; bloc
   );
 }
 
+// Hidden until a workout is logged in one of the weeks: "Workouts this week" already says 0.
 export function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
-  const { colors } = useTheme();
+  if (weeks.every((week) => week.count === 0)) return null;
   const ordered = [...weeks].reverse();
   const most = Math.max(1, ...ordered.map((week) => week.count));
   return (
@@ -328,7 +380,7 @@ export function WorkoutBars({ weeks }: { weeks: WeekCount[] }) {
             return (
               <View accessibilityLabel={`Week of ${formatCalendarDate(week.week_start)}: ${week.count} ${week.count === 1 ? "workout" : "workouts"}${current ? " (this week)" : ""}`} accessible key={week.week_start} style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4, height: "100%" }}>
                 <Txt tone={current ? "ink" : "muted"} weight={current ? "semibold" : "regular"}>{week.count}</Txt>
-                <View style={{ width: "100%", borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: current ? colors.accent : colors.track, height: Math.max(4, (week.count / most) * 100) }} />
+                <ChartBar current={current} height={(week.count / most) * 100} />
                 {/* Every second week, ending with this one: eight dates do not fit side by side at 12 px. */}
                 <Txt center style={{ width: 56 }} tone="muted" variant="xs">{(ordered.length - index) % 2 === 1 ? shortDateFormat.format(plainDate(week.week_start)) : " "}</Txt>
               </View>

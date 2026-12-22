@@ -15,7 +15,8 @@ import type { PreferredUnits } from "@/lib/weigh-in";
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 // The Use button. The server works the suggestion out again before saving it.
-function AcceptSuggestion({ kcal, onSaved }: { kcal: number; onSaved: (kcal: number) => void }) {
+// main: on Change target it is the main button. On Progress that is Save weigh-in.
+function AcceptSuggestion({ kcal, main, onSaved }: { kcal: number; main: boolean; onSaved: (kcal: number) => void }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -32,7 +33,7 @@ function AcceptSuggestion({ kcal, onSaved }: { kcal: number; onSaved: (kcal: num
   return (
     <>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button className="btn-primary btn-sm disabled:cursor-not-allowed disabled:opacity-60" disabled={saving} onClick={accept} type="button">
+        <button className={`${main ? "btn-primary" : "btn-secondary"} btn-sm disabled:cursor-not-allowed disabled:opacity-60`} disabled={saving} onClick={accept} type="button">
           {saving ? "Saving…" : `Use ${formatKcal(kcal)}`}
         </button>
         <span className="side-note">Saves a new target. Your goal, pace and macro split stay the same.</span>
@@ -141,7 +142,7 @@ export function CheckInCard({ checkIn, units, className = "mt-8", onSaved, formB
               {adjustReason(checkIn)}{" "}
               Daily weight swings with water and food, so give any change 2–3 weeks before judging it.
             </p>
-            <AcceptSuggestion kcal={checkIn.suggestedKcal} onSaved={saved} />
+            <AcceptSuggestion kcal={checkIn.suggestedKcal} main={formBelow} onSaved={saved} />
             <p className="mt-3 side-note">
               Prefer another number? <Link className="font-semibold text-ink underline" href={formBelow ? "#update-target" : "/profile/target#update-target"}>{editTargetWords("target", formBelow)}</Link>.
             </p>
